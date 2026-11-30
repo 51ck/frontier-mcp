@@ -32,6 +32,29 @@ const BODY = [
   '',
 ].join('\n');
 
+/** A Ticket with these lines as its body, under the fence `withBody` expects. */
+function fencedTicket(...body: string[]): string {
+  return [
+    '---',
+    'frontier: ticket',
+    'id: T1',
+    'title: Work',
+    'kind: build',
+    'status: open',
+    'blocked_by: []',
+    '---',
+    '',
+    ...body,
+    '',
+  ].join('\n');
+}
+
+/** The criteria a failed tick lists after `marker`, read back as a caller would. */
+function listedAfter(error: string, marker: string): string[] {
+  const list = error.slice(error.indexOf(marker) + marker.length).replace(/ and \d+ more$/, '');
+  return JSON.parse(`[${list}]`) as string[];
+}
+
 async function withBody(contents = BODY) {
   const root = await makeFixtureTree({
     '.scratch/alpha/map.md': map('Somewhere.'),
@@ -137,6 +160,150 @@ describe('ticking an acceptance criterion', () => {
     });
 
     expect(error).toContain('A criterion that does not exist');
+    expect(await read()).toBe(before);
+  });
+
+  it('quotes the criteria, in file order and case kept, when nothing matches', async () => {
+    const { frontier, read } = await withBody();
+
+    const before = await read();
+    const error = await frontier.callExpectingError('update_ticket', {
+      id: 'T1',
+      tick: ['A criterion that does not exist'],
+    });
+
+    expect(error).toContain(
+      'No acceptance criterion matches "A criterion that does not exist" — the criteria are: ' +
+        '"The first criterion", "The second criterion", "A nested one, indented", "Already done"',
+    );
+    expect(await read()).toBe(before);
+  });
+
+  it('quotes a wrapped criterion on one line, which tick then accepts as quoted', async () => {
+    const wrapped = [
+      '---',
+      'frontier: ticket',
+      'id: T1',
+      'title: Work',
+      'kind: build',
+      'status: open',
+      'blocked_by: []',
+      '---',
+      '',
+      '- [ ] A single-line neighbour',
+      '- [ ] The workflow authenticates through one path; an absent `NPM_TOKEN` does not leave an empty',
+      '      `_authToken` in `.npmrc`, and does not shadow OIDC',
+      '',
+    ].join('\n');
+    const { frontier, read } = await withBody(wrapped);
+
+    const error = await frontier.callExpectingError('update_ticket', {
+      id: 'T1',
+      tick: ['authenticates twice'],
+    });
+    const quoted = listedAfter(error, 'the criteria are: ');
+    expect(quoted).toEqual([
+      'A single-line neighbour',
+      'The workflow authenticates through one path; an absent `NPM_TOKEN` does not leave an empty ' +
+        '`_authToken` in `.npmrc`, and does not shadow OIDC',
+    ]);
+
+    await frontier.call('update_ticket', { id: 'T1', tick: [quoted[1] ?? ''] });
+
+    const onDisk = await read();
+    expect(onDisk).toContain(
+      '- [x] The workflow authenticates through one path; an absent `NPM_TOKEN` does not leave an empty\n' +
+        '      `_authToken` in `.npmrc`, and does not shadow OIDC',
+    );
+    expect(onDisk).toContain('- [ ] A single-line neighbour');
+  });
+
+  it('quotes a criterion holding a quote or a list separator as one entry that ticks it', async () => {
+    const quoting = fencedTicket('- [ ] Output says "done"', '- [ ] A", "B', '- [ ] Plain');
+    const { frontier, read } = await withBody(quoting);
+
+    const error = await frontier.callExpectingError('update_ticket', {
+      id: 'T1',
+      tick: ['Nothing like it'],
+    });
+    expect(error).toContain(
+      String.raw`the criteria are: "Output says \"done\"", "A\", \"B", "Plain"`,
+    );
+    const listed = listedAfter(error, 'the criteria are: ');
+    expect(listed).toEqual(['Output says "done"', 'A", "B', 'Plain']);
+
+    await frontier.call('update_ticket', { id: 'T1', tick: listed.slice(0, 2) });
+    expect(await read()).toBe(
+      fencedTicket('- [x] Output says "done"', '- [x] A", "B', '- [ ] Plain'),
+    );
+  });
+
+  it('names all ten criteria of a Ticket with ten, counting none', async () => {
+    const ten = fencedTicket(
+      ...Array.from({ length: 10 }, (_, index) => `- [ ] Criterion ${String(index + 1)}`),
+    );
+    const { frontier } = await withBody(ten);
+
+    const error = await frontier.callExpectingError('update_ticket', {
+      id: 'T1',
+      tick: ['Nothing like it'],
+    });
+
+    expect(listedAfter(error, 'the criteria are: ')).toEqual(
+      Array.from({ length: 10 }, (_, index) => `Criterion ${String(index + 1)}`),
+    );
+    expect(error).not.toContain('more');
+  });
+
+  it('names ten criteria and counts the rest', async () => {
+    const many = [
+      '---',
+      'frontier: ticket',
+      'id: T1',
+      'title: Work',
+      'kind: build',
+      'status: open',
+      'blocked_by: []',
+      '---',
+      '',
+      ...Array.from({ length: 13 }, (_, index) => `- [ ] Criterion ${String(index + 1)}`),
+      '',
+    ].join('\n');
+    const { frontier } = await withBody(many);
+
+    const error = await frontier.callExpectingError('update_ticket', {
+      id: 'T1',
+      tick: ['Nothing like it'],
+    });
+
+    expect(error).toContain('"Criterion 1", "Criterion 2", ');
+    expect(error).toContain('"Criterion 10" and 3 more');
+    expect(error).not.toContain('"Criterion 11"');
+  });
+
+  it('says so when the Ticket has no criteria', async () => {
+    const none = [
+      '---',
+      'frontier: ticket',
+      'id: T1',
+      'title: Work',
+      'kind: build',
+      'status: open',
+      'blocked_by: []',
+      '---',
+      '',
+      'Prose and no checkbox.',
+      '',
+    ].join('\n');
+    const { frontier, read } = await withBody(none);
+
+    const before = await read();
+    const error = await frontier.callExpectingError('update_ticket', {
+      id: 'T1',
+      tick: ['Anything'],
+    });
+
+    expect(error).toContain('No acceptance criterion matches "Anything" — this Ticket has none.');
     expect(await read()).toBe(before);
   });
 
@@ -326,6 +493,32 @@ describe('an ambiguous criterion reference', () => {
 
     expect(error).toContain('matches 2 criteria');
     expect(await read()).toBe(before);
+  });
+
+  it('quotes its candidates with their case kept', async () => {
+    const { frontier } = await withBody();
+
+    const error = await frontier.callExpectingError('update_ticket', {
+      id: 'T1',
+      tick: ['criterion'],
+    });
+
+    expect(error).toContain('name one exactly: "The first criterion", "The second criterion"');
+  });
+
+  it('quotes a candidate holding a quote or a list separator as one entry that ticks it', async () => {
+    const quoting = fencedTicket('- [ ] Output says "done"', '- [ ] Output says A", "B');
+    const { frontier, read } = await withBody(quoting);
+
+    const error = await frontier.callExpectingError('update_ticket', {
+      id: 'T1',
+      tick: ['output says'],
+    });
+    const listed = listedAfter(error, 'name one exactly: ');
+    expect(listed).toEqual(['Output says "done"', 'Output says A", "B']);
+
+    await frontier.call('update_ticket', { id: 'T1', tick: [listed[1] ?? ''] });
+    expect(await read()).toBe(fencedTicket('- [ ] Output says "done"', '- [x] Output says A", "B'));
   });
 
   it('still accepts an exact match that is a prefix of another', async () => {
