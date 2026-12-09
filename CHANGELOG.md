@@ -2,6 +2,12 @@
 
 Package release notes for `frontier-mcp` (npm). Not part of the `.scratch/` issue tracker.
 
+## [4.1.0](https://github.com/51ck/frontier-mcp/compare/v4.0.0...v4.1.0) (2026-12-09)
+
+### Features
+
+* **update_ticket:** add or remove one Edge without replacing blocked_by ([#59](https://github.com/51ck/frontier-mcp/issues/59)) ([562d150](https://github.com/51ck/frontier-mcp/commit/562d1506cbcf3f18867185c3b095aa3f3f7834bd)), closes [#58](https://github.com/51ck/frontier-mcp/issues/58)
+
 ## [4.0.0](https://github.com/51ck/frontier-mcp/compare/v3.0.0...v4.0.0) (2026-11-24)
 
 ### ⚠ BREAKING CHANGES
