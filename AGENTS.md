@@ -503,6 +503,16 @@ Rendering rules that are load-bearing, not cosmetic:
   carry no answer_gist`, likewise `dropped` / `dropped_reason` and `claimed` / `claimed_by` and `claimed_at`. M is
   that Status's count; no Tickets are listed. Computed from the cached scan. `list_efforts` stays
   silent on it.
+- **A write that changes Edges shows the Edges it left.** Every `update_ticket` call passing
+  `blocked_by`, `add_blocked_by` or `remove_blocked_by` carries `blocked_by=…` on the line after
+  the status fields, before any `now takeable` line and the warnings: each Edge as a Board
+  renders a blocker, empty when none is left, so a replace that drops some is visible in the same
+  turn (`edgesLine` in `src/tools/update-ticket.ts`, resolved against the workspace the driver's
+  settle pass read, `TicketWriteResult.settledAgainst`, with the written Ticket swapped in). No
+  other write carries it. A call the driver finds already as asked writes nothing and returns
+  `<name> unchanged`, the status fields as the driver read them and that line, with no `root:`
+  line, since it wrote nothing. Measured: 3 tokens at one Edge, 8 at
+  six, pinned in `test/read-path-cost.test.ts`.
 - **A `create_tickets` result lists each Ticket by full name**, `<effort>.<name>`, with its Edges as
   the Board renders them, so a dangling one shows as `name?` at once. It carries no warning: the
   ignored-`frontier.yml` line belongs to Boards.
@@ -732,8 +742,8 @@ Write rules, equally load-bearing:
   the node being written. A cycle already in the workspace is somebody's hand edit; refusing it here
   would make an unrelated Effort unwritable, and the Board already reports the damage it does.
 - **A dangling Edge is refused only when it reads as a slip.** `Names.stored()` in `src/names.ts`
-  is the one check, run by `create_tickets` and `update_ticket` `blocked_by` on the Edges the call
-  supplies. A reference that resolves to nothing is `ProbableTypo` when it is a near miss of a name
+  is the one check, run by `create_tickets` and `update_ticket` `blocked_by` and `add_blocked_by`
+  on the Edges the call supplies. A reference that resolves to nothing is `ProbableTypo` when it is a near miss of a name
   in the writing Ticket's Effort (siblings of the same call included), of any id, or — for
   `<effort>.<name>` on a known Effort — of a name there: 1 edit when the shorter string has 4–6
   characters, 2 from 7 up, never at 1–3, an adjacent swap counting as one, case folded. The
@@ -749,6 +759,31 @@ Write rules, equally load-bearing:
   twice: on the cached scan, then inside the driver on the read it writes from
   (`CreateOptions.settle`, `updateTicket`'s `settle`), and what the second pass returns is what is
   written — a scan taken before a hand-written file landed never decides a stored form.
+- **`update_ticket` adds or removes Edges without restating the rest** (`frontier-v1.edge-add-remove`). `blocked_by` stays a
+  whole replace; `add_blocked_by` and `remove_blocked_by` combine with each other but not with
+  `blocked_by`, which the schema's own refinement refuses at input, as it refuses an empty list
+  on either. Both start from the stored list. Removals apply first, each judged against the
+  stored list, so a repeat within one call removes once: each matches the stored Edges leading to
+  the Ticket it resolves to, else those spelled the same, case ignored, so a dangling Edge can be
+  removed. One matching nothing fails the whole call and writes nothing; the message names the
+  stored form when it was given a Board's rendering (`T9@beta`, `name?`), else lists the Edges
+  held. Each addition is judged and stored as a supplied Edge, then appended unless a kept Edge
+  already leads to the same Ticket, so an Edge removed and added in one call moves to the end.
+  Removing the last Edge removes the key as an empty `blocked_by` does. The driver's settle pass
+  rebuilds the list from its own read (`incremental` in `src/tools/update-ticket.ts`).
+- **An Edge list equal to the stored one is not written**, on all three arguments: same entries in
+  the same order, as the reader reads them. The driver decides, after its settle pass, against
+  the file it is about to write: the tool layer always hands the Edge change down, and
+  `updateTicket` drops a settled list equal to the one it read; when nothing is then left, it
+  writes nothing and returns `TicketWriteResult.unchanged`, so neither the bytes nor the revision
+  move. A repeated add leaves the file byte-identical, and is a success rather than
+  `Nothing to do`, because agents repeat calls. So `blocked_by: []` on a Ticket storing
+  `blocked_by: []` or a null `blocked_by:` is `unchanged` and the key stays; only a list that
+  held Edges loses the key. A list that does change is written as any field write is: the `blocked_by` entry
+  is re-rendered whole, and every byte outside it stays. Inside it, each kept Edge keeps its name
+  and order and the list keeps its flow or block style, but quoting and comments are not kept
+  (`'api'` comes back `api`, `02` comes back `"02"`), as with `blocked_by`. The two arguments cost
+  88 tokens and the tool description 6 more, pinned in `test/read-path-cost.test.ts`.
 
 Annotation rules — a comment, an added or ticked criterion, and a Triage role are records of work,
 not moves in the graph:

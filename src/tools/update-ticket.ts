@@ -5,7 +5,7 @@ import { STATUSES, TRIAGE_ROLES } from '../domain.ts';
 import type { TriageRole } from '../domain.ts';
 import { cycleThrough, renderCycle, type EdgesOf } from '../edges.ts';
 import { frontierOf } from '../frontier.ts';
-import { fullNameOf, indexNames } from '../names.ts';
+import { fullNameOf, indexNames, type Names } from '../names.ts';
 import {
   extraInput,
   extraProblems,
@@ -14,10 +14,10 @@ import {
   reservedKeyMessage,
   UPDATE_ARGUMENTS,
 } from './extra.ts';
-import { renderNamedFrom } from './get-board.ts';
+import { renderEdge, renderNamedFrom } from './get-board.ts';
 import { tagsInput } from './tags.ts';
 
-export const updateTicketInputSchema = z.strictObject({
+const updateTicketFields = z.strictObject({
   id: z.string().describe('Ticket id or name; <effort>.<name> when several Efforts have the name.'),
   claim: z
     .strictObject({ by: z.string().min(1).describe('Who is taking it.') })
@@ -61,6 +61,16 @@ export const updateTicketInputSchema = z.strictObject({
       'Replace the Edges outright, each a Ticket id, a name in this Effort, or ' +
         '<effort>.<name>. An empty list clears them. A cycle is refused.',
     ),
+  add_blocked_by: z
+    .array(z.string().min(1))
+    .min(1)
+    .optional()
+    .describe('Edges to add, keeping the others. One already held is not stored twice.'),
+  remove_blocked_by: z
+    .array(z.string().min(1))
+    .min(1)
+    .optional()
+    .describe('Edges to remove, keeping the others. One not held fails the whole call.'),
   tags: tagsInput.describe(
     'Replace the tags outright, each kept exactly as given. An empty list removes them. ' +
       'No effect on what is takeable.',
@@ -109,10 +119,26 @@ export const updateTicketInputSchema = z.strictObject({
   root: z.string().optional().describe('Workspace directory. Defaults to the session workspace.'),
 });
 
+// blocked_by replaces the list the other two edit, so a call naming both says two things at once.
+export const updateTicketInputSchema = updateTicketFields.superRefine((input, context) => {
+  if (
+    input.blocked_by !== undefined &&
+    (input.add_blocked_by !== undefined || input.remove_blocked_by !== undefined)
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['blocked_by'],
+      message:
+        'blocked_by replaces every Edge, so it cannot be combined with add_blocked_by or ' +
+        'remove_blocked_by; pass one or the other.',
+    });
+  }
+});
+
 export const updateTicketDescription =
   'Change one Ticket. Lifecycle: claim, resolve with a one-line gist, drop with a reason, reopen ' +
   'with a reason, or release a claim — at most one of those per call. Graph: replace the Edges, ' +
-  'refused if they close a cycle. Identity: title, kind, and type. Annotations: triage role, tags, a ' +
+  'or add and remove some, refused if they close a cycle. Identity: title, kind, and type. Annotations: triage role, tags, a ' +
   'comment, adding or ticking acceptance criteria, setting extra keys or dropping them; these touch no part of the graph. Any of the four groups ' +
   'may accompany the others or stand alone.';
 
@@ -125,6 +151,8 @@ export interface UpdateRequest {
   readonly triage?: TriageRole | undefined;
   readonly status?: string | undefined;
   readonly blocked_by?: readonly string[] | undefined;
+  readonly add_blocked_by?: readonly string[] | undefined;
+  readonly remove_blocked_by?: readonly string[] | undefined;
   readonly tags?: readonly string[] | undefined;
   readonly comment?: string | undefined;
   readonly tick?: readonly string[] | undefined;
@@ -152,6 +180,7 @@ export function editFor(
   reserved: ReadonlySet<string>,
 ): TicketEdit {
   refuseReserved(ticket, request, reserved);
+  const edges = changesEdges(request) ? edgesFor(ticket, all, request) : undefined;
   // Identity and annotations are not graph operations. They carry no lifecycle
   // meaning, so they ride along with a transition or stand on their own. An Edge
   // change is a graph operation and rides along the same way, having been
@@ -167,7 +196,9 @@ export function editFor(
     ...(request.extra === undefined || Object.keys(request.extra).length === 0
       ? {}
       : { extra: request.extra }),
-    ...(request.blocked_by === undefined ? {} : { blockedBy: edgesFor(ticket, all, request) }),
+    // Handed down even when equal to the cached list: only the driver's own
+    // read can say whether it is, and it drops an equal one.
+    ...(edges === undefined ? {} : { blockedBy: edges }),
   };
 
   // Status is derived from the transition, never assigned. Saying so beats
@@ -192,10 +223,11 @@ export function editFor(
   }
 
   if (actions.length === 0) {
-    if (Object.keys(annotations).length === 0) {
+    // Edges already as asked is a success, because agents repeat calls.
+    if (Object.keys(annotations).length === 0 && edges === undefined) {
       throw new Error(
-        'Nothing to do: pass a lifecycle change, or title, kind, type, blocked_by, triage, tags, ' +
-          'comment, tick, add_criteria, drop_keys, or extra.',
+        'Nothing to do: pass a lifecycle change, or title, kind, type, blocked_by, add_blocked_by, ' +
+          'remove_blocked_by, triage, tags, comment, tick, add_criteria, drop_keys, or extra.',
       );
     }
     return annotations;
@@ -301,6 +333,11 @@ function identityFor(ticket: TicketSummary, request: UpdateRequest): TicketEdit 
  *
  * An Edge that resolves to nothing dangles, a Board warning, unless it reads as
  * a slip of a name that exists. One the Ticket already carried is never judged.
+ *
+ * `add_blocked_by` and `remove_blocked_by` start from the Edges as stored and
+ * leave every one they do not name in its spelling and place. A removal is
+ * applied first, then each addition is judged as a supplied Edge and appended
+ * unless one held already means the same Ticket.
  */
 function edgesFor(
   ticket: TicketSummary,
@@ -308,7 +345,10 @@ function edgesFor(
   request: UpdateRequest,
 ): readonly string[] {
   const names = indexNames(all);
-  const blockedBy = names.stored(request.blocked_by ?? [], ticket, ticket.blockedBy);
+  const blockedBy =
+    request.blocked_by === undefined
+      ? incremental(ticket, names, request)
+      : names.stored(request.blocked_by, ticket, ticket.blockedBy);
   const self = names.nodeOf(ticket);
   const proposed = blockedBy.map(edge => names.node(edge, ticket.effort));
   const edgesOf: EdgesOf = node => (node === self ? proposed : names.edgesFrom(node));
@@ -322,6 +362,64 @@ function edgesFor(
   }
 
   return blockedBy;
+}
+
+export function changesEdges(request: UpdateRequest): boolean {
+  return (
+    request.blocked_by !== undefined ||
+    request.add_blocked_by !== undefined ||
+    request.remove_blocked_by !== undefined
+  );
+}
+
+/**
+ * The stored Edges less those removed, plus those added. A removal matches a
+ * stored Edge leading to the Ticket it resolves to, else one spelled the same,
+ * case ignored, so a dangling Edge can be removed; one matching nothing fails
+ * the whole call, naming the Edges held, so the caller corrects in one turn.
+ */
+function incremental(
+  ticket: TicketSummary,
+  names: Names,
+  request: UpdateRequest,
+): readonly string[] {
+  const effort = ticket.effort;
+  const key = (edge: string): string => names.node(edge, effort).toLowerCase();
+
+  let kept: readonly string[] = ticket.blockedBy;
+  for (const reference of request.remove_blocked_by ?? []) {
+    const leads = names.edge(reference, effort).length > 0;
+    const matches = (edge: string): boolean =>
+      (leads && key(edge) === key(reference)) || edge.toLowerCase() === reference.toLowerCase();
+    // Judged against the stored list, so a repeat within one call removes once.
+    if (!ticket.blockedBy.some(matches)) throw notHeld(ticket, names, reference);
+    kept = kept.filter(edge => !matches(edge));
+  }
+
+  const held = new Set(kept.map(key));
+  const added = names
+    .stored(request.add_blocked_by ?? [], ticket, ticket.blockedBy)
+    .filter(edge => !held.has(key(edge)));
+  return [...kept, ...added];
+}
+
+/**
+ * A removal matching no stored Edge. A Board's rendering of one it holds —
+ * `T9@beta`, `name?` — is display, never input, so the message names the
+ * stored form to pass instead.
+ */
+function notHeld(ticket: TicketSummary, names: Names, reference: string): Error {
+  const subject = `${fullNameOf(ticket)} holds no Edge to ${reference}, so nothing was written.`;
+  const shown = ticket.blockedBy.find(
+    edge => renderEdge(edge, ticket, names).toLowerCase() === reference.toLowerCase(),
+  );
+  if (shown !== undefined) {
+    return new Error(
+      `${subject} '${reference}' is how a Board shows the Edge ${shown}; pass '${shown}'.`,
+    );
+  }
+  const held = ticket.blockedBy.length === 0 ? '(none)' : ticket.blockedBy.join(', ');
+  return new Error(`${subject} Its Edges: ${held}.`);
 }
 
 /**
@@ -424,10 +522,25 @@ export function graphEffect(
     : `${label}: ${renderNamedFrom(named, written.effort, ', ')}`;
 }
 
+/**
+ * The Edges a write left, as a Board renders a blocker, resolved against the
+ * workspace the driver settled them on with `written` in place of its own read.
+ * Shown on every call that changes Edges, so a replace that drops some is
+ * visible in its result.
+ */
+export function edgesLine(scan: readonly TicketSummary[], written: TicketSummary): string {
+  const same = (ticket: TicketSummary): boolean =>
+    ticket.effort === written.effort && ticket.name === written.name;
+  const names = indexNames(scan.map(ticket => (same(ticket) ? written : ticket)));
+  return `blocked_by=${written.blockedBy.map(edge => renderEdge(edge, written, names)).join(',')}`;
+}
+
 export function renderUpdate(
   ticket: TicketSummary,
   warnings: readonly string[] = [],
   effect?: string,
+  edges?: string,
+  outcome: 'updated' | 'unchanged' = 'updated',
 ): string {
   const fields = [
     `status=${ticket.status}`,
@@ -437,7 +550,7 @@ export function renderUpdate(
     ticket.droppedReason === undefined ? undefined : `dropped_reason=${ticket.droppedReason}`,
   ].filter(field => field !== undefined);
 
-  const body = [`${fullNameOf(ticket)} updated`, fields.join('  '), effect]
+  const body = [`${fullNameOf(ticket)} ${outcome}`, fields.join('  '), edges, effect]
     .filter(line => line !== undefined)
     .join('\n');
   if (warnings.length === 0) return body;
