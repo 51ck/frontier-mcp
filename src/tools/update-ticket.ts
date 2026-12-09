@@ -63,10 +63,12 @@ const updateTicketFields = z.strictObject({
     ),
   add_blocked_by: z
     .array(z.string().min(1))
+    .min(1)
     .optional()
     .describe('Edges to add, keeping the others. One already held is not stored twice.'),
   remove_blocked_by: z
     .array(z.string().min(1))
+    .min(1)
     .optional()
     .describe('Edges to remove, keeping the others. One not held fails the whole call.'),
   tags: tagsInput.describe(
@@ -178,6 +180,7 @@ export function editFor(
   reserved: ReadonlySet<string>,
 ): TicketEdit {
   refuseReserved(ticket, request, reserved);
+  const edges = changesEdges(request) ? edgesFor(ticket, all, request) : undefined;
   // Identity and annotations are not graph operations. They carry no lifecycle
   // meaning, so they ride along with a transition or stand on their own. An Edge
   // change is a graph operation and rides along the same way, having been
@@ -193,7 +196,9 @@ export function editFor(
     ...(request.extra === undefined || Object.keys(request.extra).length === 0
       ? {}
       : { extra: request.extra }),
-    ...(changesEdges(request) ? { blockedBy: edgesFor(ticket, all, request) } : {}),
+    // A list equal to the stored one is not written: a write re-renders the
+    // whole entry, losing quoting and comments inside it for no change.
+    ...(edges === undefined || sameEdges(edges, ticket.blockedBy) ? {} : { blockedBy: edges }),
   };
 
   // Status is derived from the transition, never assigned. Saying so beats
@@ -218,7 +223,8 @@ export function editFor(
   }
 
   if (actions.length === 0) {
-    if (Object.keys(annotations).length === 0) {
+    // Edges already as asked is a success, because agents repeat calls.
+    if (Object.keys(annotations).length === 0 && edges === undefined) {
       throw new Error(
         'Nothing to do: pass a lifecycle change, or title, kind, type, blocked_by, add_blocked_by, ' +
           'remove_blocked_by, triage, tags, comment, tick, add_criteria, drop_keys, or extra.',
@@ -358,6 +364,10 @@ function edgesFor(
   return blockedBy;
 }
 
+function sameEdges(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((edge, index) => edge === b[index]);
+}
+
 export function changesEdges(request: UpdateRequest): boolean {
   return (
     request.blocked_by !== undefined ||
@@ -385,13 +395,8 @@ function incremental(
     const leads = names.edge(reference, effort).length > 0;
     const matches = (edge: string): boolean =>
       (leads && key(edge) === key(reference)) || edge.toLowerCase() === reference.toLowerCase();
-    if (!kept.some(matches)) {
-      const held = ticket.blockedBy.length === 0 ? '(none)' : ticket.blockedBy.join(', ');
-      throw new Error(
-        `${fullNameOf(ticket)} holds no Edge to ${reference}, so nothing was written. ` +
-          `Its Edges: ${held}.`,
-      );
-    }
+    // Judged against the stored list, so a repeat within one call removes once.
+    if (!ticket.blockedBy.some(matches)) throw notHeld(ticket, names, reference);
     kept = kept.filter(edge => !matches(edge));
   }
 
@@ -400,6 +405,25 @@ function incremental(
     .stored(request.add_blocked_by ?? [], ticket, ticket.blockedBy)
     .filter(edge => !held.has(key(edge)));
   return [...kept, ...added];
+}
+
+/**
+ * A removal matching no stored Edge. A Board's rendering of one it holds —
+ * `T9@beta`, `name?` — is display, never input, so the message names the
+ * stored form to pass instead.
+ */
+function notHeld(ticket: TicketSummary, names: Names, reference: string): Error {
+  const subject = `${fullNameOf(ticket)} holds no Edge to ${reference}, so nothing was written.`;
+  const shown = ticket.blockedBy.find(
+    edge => renderEdge(edge, ticket, names).toLowerCase() === reference.toLowerCase(),
+  );
+  if (shown !== undefined) {
+    return new Error(
+      `${subject} '${reference}' is how a Board shows the Edge ${shown}; pass '${shown}'.`,
+    );
+  }
+  const held = ticket.blockedBy.length === 0 ? '(none)' : ticket.blockedBy.join(', ');
+  return new Error(`${subject} Its Edges: ${held}.`);
 }
 
 /**
@@ -521,6 +545,7 @@ export function renderUpdate(
   warnings: readonly string[] = [],
   effect?: string,
   edges?: string,
+  outcome: 'updated' | 'unchanged' = 'updated',
 ): string {
   const fields = [
     `status=${ticket.status}`,
@@ -530,7 +555,7 @@ export function renderUpdate(
     ticket.droppedReason === undefined ? undefined : `dropped_reason=${ticket.droppedReason}`,
   ].filter(field => field !== undefined);
 
-  const body = [`${fullNameOf(ticket)} updated`, fields.join('  '), edges, effect]
+  const body = [`${fullNameOf(ticket)} ${outcome}`, fields.join('  '), edges, effect]
     .filter(line => line !== undefined)
     .join('\n');
   if (warnings.length === 0) return body;

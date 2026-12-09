@@ -504,10 +504,13 @@ Rendering rules that are load-bearing, not cosmetic:
   that Status's count; no Tickets are listed. Computed from the cached scan. `list_efforts` stays
   silent on it.
 - **A write that changes Edges shows the Edges it left.** Every `update_ticket` call passing
-  `blocked_by`, `add_blocked_by` or `remove_blocked_by` ends its result with `blocked_by=…`, each
-  Edge as a Board renders a blocker, empty when none is left, so a replace that drops some is
-  visible in the same turn (`edgesLine` in `src/tools/update-ticket.ts`, from the cached scan with
-  the written Ticket swapped in). No other write carries it. Measured: 3 tokens at one Edge, 8 at
+  `blocked_by`, `add_blocked_by` or `remove_blocked_by` carries `blocked_by=…` on the line after
+  the status fields, before any `now takeable` line and the warnings: each Edge as a Board
+  renders a blocker, empty when none is left, so a replace that drops some is visible in the same
+  turn (`edgesLine` in `src/tools/update-ticket.ts`, from the cached scan with the written Ticket
+  swapped in). No other write carries it. A call that asked only for Edges the Ticket already
+  holds as asked writes nothing and returns `<name> unchanged`, the status fields and that line,
+  with no `root:` line, since it wrote nothing. Measured: 3 tokens at one Edge, 8 at
   six, pinned in `test/read-path-cost.test.ts`.
 - **A `create_tickets` result lists each Ticket by full name**, `<effort>.<name>`, with its Edges as
   the Board renders them, so a dangling one shows as `name?` at once. It carries no warning: the
@@ -757,17 +760,24 @@ Write rules, equally load-bearing:
   written — a scan taken before a hand-written file landed never decides a stored form.
 - **`update_ticket` adds or removes Edges without restating the rest** (`frontier-v1.edge-add-remove`). `blocked_by` stays a
   whole replace; `add_blocked_by` and `remove_blocked_by` combine with each other but not with
-  `blocked_by`, which the schema's own refinement refuses at input. Both start from the
-  stored list, and every Edge they do not name keeps its spelling and place, so the entry is
-  re-rendered with those entries byte-identical. Removals apply first: each matches the stored
-  Edges leading to the Ticket it resolves to, else those spelled the same, case ignored, so a
-  dangling Edge can be removed; one matching nothing fails the whole call, writes nothing, and the
-  message lists the Edges held. Each addition is judged and stored as a supplied Edge, then
-  appended unless a kept Edge already leads to the same Ticket — a repeated add succeeds and
-  stores nothing twice. Removing the last Edge removes the key as an empty `blocked_by` does. The
-  driver's settle pass rebuilds the list from its own read (`incremental` in
-  `src/tools/update-ticket.ts`). The two arguments cost 81 tokens and the tool description 6 more,
-  pinned in `test/read-path-cost.test.ts`.
+  `blocked_by`, which the schema's own refinement refuses at input, as it refuses an empty list
+  on either. Both start from the stored list. Removals apply first, each judged against the
+  stored list, so a repeat within one call removes once: each matches the stored Edges leading to
+  the Ticket it resolves to, else those spelled the same, case ignored, so a dangling Edge can be
+  removed. One matching nothing fails the whole call and writes nothing; the message names the
+  stored form when it was given a Board's rendering (`T9@beta`, `name?`), else lists the Edges
+  held. Each addition is judged and stored as a supplied Edge, then appended unless a kept Edge
+  already leads to the same Ticket, so an Edge removed and added in one call moves to the end.
+  Removing the last Edge removes the key as an empty `blocked_by` does. The driver's settle pass
+  rebuilds the list from its own read (`incremental` in `src/tools/update-ticket.ts`).
+- **An Edge list equal to the stored one is not written**, on all three arguments: same entries in
+  the same order, as the reader reads them. A repeated add leaves the file byte-identical, and is
+  a success rather than `Nothing to do`, because agents repeat calls; the decision is made on the
+  cached scan. A list that does change is written as any field write is: the `blocked_by` entry
+  is re-rendered whole, and every byte outside it stays. Inside it, each kept Edge keeps its name
+  and order and the list keeps its flow or block style, but quoting and comments are not kept
+  (`'api'` comes back `api`, `02` comes back `"02"`), as with `blocked_by`. The two arguments cost
+  88 tokens and the tool description 6 more, pinned in `test/read-path-cost.test.ts`.
 
 Annotation rules — a comment, an added or ticked criterion, and a Triage role are records of work,
 not moves in the graph:

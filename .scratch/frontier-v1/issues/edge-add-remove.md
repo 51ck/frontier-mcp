@@ -5,7 +5,7 @@ kind: build
 status: resolved
 triage: ready-for-agent
 blocked_by: []
-answer_gist: update_ticket takes add_blocked_by and remove_blocked_by; every Edge-changing call ends with a blocked_by= line
+answer_gist: update_ticket takes add_blocked_by and remove_blocked_by; Edge changes print blocked_by=, an unchanged list is not written
 ---
 
 GitHub issue #58 (https://github.com/51ck/frontier-mcp/issues/58), filed 2026-12-09 against 4.0.0 from
@@ -88,3 +88,8 @@ cost on this tool (85).
 Decision, maintainer, 2026-12-09: build the two incremental arguments, `add_blocked_by` and `remove_blocked_by`, and print the full `blocked_by=` line in the result of every call that changes Edges. `blocked_by` stays a whole replace. No guard argument. Two behaviours settled with it: adding an Edge the Ticket already holds succeeds and stores nothing twice, because agents repeat calls after a failure; removing an Edge the Ticket does not hold fails the whole call, writes nothing, and lists the Ticket's current Edges in the message so the caller corrects in one turn. If 88 schema tokens can be cut, cut the descriptions, not the arguments.
 
 Built, implementer-opus, 2026-12-09. Proof per criterion is test/edge-add-remove.test.ts (14 tests), except the costs, which are pinned in test/read-path-cost.test.ts. The stale-scan test fails when the driver's settle is switched off, so it does bite. Measured with test/support/tokens.ts: add_blocked_by is 40 schema tokens, remove_blocked_by 41, 81 for the pair. The tool description's mention adds 6, so update_ticket's entry goes from 1115 to 1202. The result line is 3 tokens at one Edge and 8 at six, below the draft's 8 and 24. Removing an Edge the Ticket does not hold shows its Edges as stored, not as a Board shows them, because the stored spelling is what remove_blocked_by accepts. After the last Edge is removed the result reads `blocked_by=` with nothing after it.
+
+Reopened: Independent review of 8497ec1 failed: Edges a call did not name lost their in-list quoting and comments, and a call that changed nothing still wrote.
+Previous answer_gist: update_ticket takes add_blocked_by and remove_blocked_by; every Edge-changing call ends with a blocked_by= line
+
+Scope of criteria 2 and 3, by the orchestrator's ruling, pending the maintainer's confirmation: they hold for every byte of the file outside the `blocked_by` entry, and for the names and order of the Edges inside it. They do not hold for quoting or comments inside the entry. When the list really changes, the entry is re-rendered whole, as a `blocked_by` replace always has been, so `'api'` comes back `api`, `02` comes back `"02"`, and in-list comments are dropped; the flow or block style is kept. When the resulting list equals the stored one, nothing is written, so a repeated add leaves the file byte-identical and returns `<name> unchanged`. Fixed in the same pass: an empty list on either argument is refused at input, which brings the two arguments to 88 schema tokens. Naming an Edge twice in one remove removes it once. A remove given a Board form (`T9@beta`, `name?`) names the stored form to pass. The docs now say the `blocked_by=` line comes after the status fields and before any `now takeable` line and the warnings. CRLF fences and duplicated ids hold, and both are tested.

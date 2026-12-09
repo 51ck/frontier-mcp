@@ -379,9 +379,9 @@ describe('the cost of extra', () => {
     // checked in code, not in the schema, which would add the JSON grammar.
     // Declaring no additional properties took them to 540 and 1075; update_ticket
     // add_criteria took it to 1115, +40; add_blocked_by and remove_blocked_by
-    // to 1202, +87.
+    // to 1209, +94.
     expect(entry('create_tickets')).toBeCloseTo(540, -1.5);
-    expect(entry('update_ticket')).toBeCloseTo(1202, -1.5);
+    expect(entry('update_ticket')).toBeCloseTo(1209, -1.5);
   });
 });
 
@@ -402,9 +402,10 @@ describe('the cost of adding and removing one Edge', () => {
       JSON.stringify({ ...tool, inputSchema: { ...tool.inputSchema, properties: rest } }),
     );
 
-    // Paid in every session. Measured: 81 for the two arguments, of 87 they
-    // and the tool description's mention of them added.
-    expect(whole - without).toBeCloseTo(81, -1);
+    // Paid in every session. Measured: 88 for the two arguments, of 94 they
+    // and the tool description's mention of them added; refusing an empty
+    // list cost 7 of the 88.
+    expect(whole - without).toBeCloseTo(88, -1);
 
     // Paid only on a call that changes Edges. Measured: 3 tokens at one Edge, 8 at six.
     for (const [edges, cost] of [

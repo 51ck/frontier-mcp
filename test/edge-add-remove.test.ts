@@ -104,14 +104,81 @@ describe('update_ticket add_blocked_by', () => {
     expect(text).toContain('blocked_by=api,host,socket,Tq7w2xz@beta,later?,retry');
   });
 
-  it('succeeds and writes the same bytes when every Edge named is already held', async () => {
-    const { root, frontier } = await start();
-    const before = await holder(root);
+  it('writes nothing when every Edge named is already held, and says so without failing', async () => {
+    const quoted = named('Holder', `['api', "host"]`);
+    const { root, frontier } = await start({ ...WORKSPACE, [HOLDER]: quoted });
 
     const text = await frontier.call('update_ticket', { id: 'holder', add_blocked_by: ['api'] });
 
-    expect(await holder(root)).toBe(before);
-    expect(text).toContain('blocked_by=api,host,socket,Tq7w2xz@beta,later?');
+    expect(await holder(root)).toBe(quoted);
+    expect(text).toBe('alpha.holder unchanged\nstatus=open\nblocked_by=api,host');
+  });
+
+  it('still writes the rest of a call whose Edges are already as asked', async () => {
+    const quoted = named('Holder', `['api', "host"]`);
+    const { root, frontier } = await start({ ...WORKSPACE, [HOLDER]: quoted });
+
+    const text = await frontier.call('update_ticket', {
+      id: 'holder',
+      add_blocked_by: ['host'],
+      triage: 'ready-for-agent',
+    });
+
+    expect(await holder(root)).toBe(
+      quoted.replace('\n---\n\n', '\ntriage: ready-for-agent\n---\n\n'),
+    );
+    expect(text).toContain('alpha.holder updated\n');
+    expect(text).toContain('\nblocked_by=api,host');
+  });
+
+  it('re-renders the entry on a real change: names and order kept, quoting and comments not', async () => {
+    const cases: readonly (readonly [string, Record<string, string[]>, string])[] = [
+      [`['api', "host", 02]`, { add_blocked_by: ['gateway'] }, '[api, host, "02", gateway]'],
+      ['[+03, api, host]', { remove_blocked_by: ['api'] }, '["+03", host]'],
+      [
+        '\n  # why api\n  - api # load-bearing\n  - host',
+        { add_blocked_by: ['gateway'] },
+        '\n  - api\n  - host\n  - gateway',
+      ],
+    ];
+    for (const [stored, args, written] of cases) {
+      const fixture = (edges: string) =>
+        edges.startsWith('\n') ? block('Holder', edges) : named('Holder', edges);
+      const { root, frontier } = await start({ ...WORKSPACE, [HOLDER]: fixture(stored) });
+
+      await frontier.call('update_ticket', { id: 'holder', ...args });
+
+      expect(await holder(root)).toBe(fixture(written));
+    }
+  });
+
+  it('keeps a CRLF fence CRLF, outside the entry byte for byte', async () => {
+    const crlf = named('Holder', '[api, host]').replaceAll('\n', '\r\n');
+    const { root, frontier } = await start({ ...WORKSPACE, [HOLDER]: crlf });
+
+    await frontier.call('update_ticket', { id: 'holder', add_blocked_by: ['gateway'] });
+    expect(await holder(root)).toBe(crlf.replace('[api, host]', '[api, host, gateway]'));
+
+    await frontier.call('update_ticket', { id: 'holder', remove_blocked_by: ['api'] });
+    expect(await holder(root)).toBe(crlf.replace('[api, host]', '[host, gateway]'));
+  });
+
+  it('adds and removes an Edge to a duplicated id as one Edge', async () => {
+    const { root, frontier } = await start({
+      ...WORKSPACE,
+      '.scratch/alpha/issues/03-T380-here.md': ticket('T380', 'Here'),
+      '.scratch/beta/issues/03-T380-there.md': ticket('T380', 'There'),
+    });
+
+    const added = await frontier.call('update_ticket', {
+      id: 'holder',
+      add_blocked_by: ['beta.T380', 'alpha.t380'],
+    });
+    expect(await holder(root)).toBe(named('Holder', '[api, host, socket, Tq7w2xz, later, T380]'));
+    expect(added).toContain('\nblocked_by=api,host,socket,Tq7w2xz@beta,later?,T380');
+
+    await frontier.call('update_ticket', { id: 'holder', remove_blocked_by: ['beta.T380'] });
+    expect(await holder(root)).toBe(named('Holder', '[api, host, socket, Tq7w2xz, later]'));
   });
 
   it('is refused exactly as blocked_by refuses a cycle, a typo or another Effort’s name', async () => {
@@ -214,6 +281,51 @@ describe('update_ticket remove_blocked_by', () => {
     expect(await snapshot(root)).toEqual(before);
   });
 
+  it('names the stored form when given the form a Board shows', async () => {
+    const { root, frontier } = await start();
+    const before = await snapshot(root);
+
+    expect(
+      await frontier.callExpectingError('update_ticket', {
+        id: 'holder',
+        remove_blocked_by: ['Tq7w2xz@beta'],
+      }),
+    ).toContain(
+      'alpha.holder holds no Edge to Tq7w2xz@beta, so nothing was written. ' +
+        "'Tq7w2xz@beta' is how a Board shows the Edge Tq7w2xz; pass 'Tq7w2xz'.",
+    );
+    expect(
+      await frontier.callExpectingError('update_ticket', {
+        id: 'holder',
+        remove_blocked_by: ['later?'],
+      }),
+    ).toContain("'later?' is how a Board shows the Edge later; pass 'later'.");
+    expect(await snapshot(root)).toEqual(before);
+  });
+
+  it('removes once an Edge named twice in one call', async () => {
+    const { root, frontier } = await start();
+
+    await frontier.call('update_ticket', {
+      id: 'holder',
+      remove_blocked_by: ['api', 'api', 'alpha.API'],
+    });
+
+    expect(await holder(root)).toBe(named('Holder', '[host, socket, Tq7w2xz, later]'));
+  });
+
+  it('moves an Edge removed and added in one call to the end', async () => {
+    const { root, frontier } = await start();
+
+    await frontier.call('update_ticket', {
+      id: 'holder',
+      remove_blocked_by: ['api'],
+      add_blocked_by: ['api'],
+    });
+
+    expect(await holder(root)).toBe(named('Holder', '[host, socket, Tq7w2xz, later, api]'));
+  });
+
   it('says so when the Ticket holds no Edge at all', async () => {
     const { frontier } = await start();
 
@@ -242,6 +354,20 @@ describe('update_ticket blocked_by beside the incremental arguments', () => {
           'remove_blocked_by',
       );
       expect(error).not.toContain('no-such-ticket');
+    }
+    expect(await snapshot(root)).toEqual(before);
+  });
+
+  it('refuses an empty list on either argument at input', async () => {
+    const { root, frontier } = await start();
+    const before = await snapshot(root);
+
+    for (const argument of ['add_blocked_by', 'remove_blocked_by']) {
+      const error = await frontier.callExpectingError('update_ticket', {
+        id: 'retry',
+        [argument]: [],
+      });
+      expect(error).toContain(argument);
     }
     expect(await snapshot(root)).toEqual(before);
   });

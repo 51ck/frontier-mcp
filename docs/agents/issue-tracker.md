@@ -120,14 +120,27 @@ can point at a Ticket not yet written. Three kinds are refused instead, writing 
 
 **Change one Edge without restating the rest.** `update_ticket` `blocked_by` replaces the whole
 list: `blocked_by: ["x"]` on a Ticket holding five leaves one. To add or remove, pass
-`add_blocked_by` or `remove_blocked_by` instead; the two combine with each other, never with
-`blocked_by`. Every Edge they do not name keeps its spelling and place. An added Edge is judged as
-above and appended; one the Ticket already holds, in any spelling, is not stored twice and the call
-still succeeds. A removed one matches the stored Edge leading to the same Ticket, else the stored
-spelling, case ignored, so a dangling Edge can be removed; one the Ticket does not hold fails the
-whole call, writes nothing, and the message lists the Edges it does hold. Removing the last Edge
-removes the key. Every call that changes Edges, `blocked_by` included, ends its result with
-`blocked_by=…`, the Edges it left as a Board shows them — empty after the last is removed.
+`add_blocked_by` or `remove_blocked_by` instead, each a non-empty list; the two combine with each
+other, never with `blocked_by`. Every Edge they do not name keeps its name and place. An added
+Edge is judged as above and appended; one the Ticket already holds, in any spelling, is not stored
+twice and the call still succeeds. An Edge removed and added in one call moves to the end.
+`remove_blocked_by` takes an Edge as stored, or any name that resolves to its Ticket, never a
+Board's `T9@beta` or a trailing `?`: given one of those, the refusal names the form to pass. It
+matches the stored Edge leading to the same Ticket, else the stored spelling, case ignored, so a
+dangling Edge can be removed; naming one twice removes it once. One the Ticket does not hold fails
+the whole call, writes nothing, and the message lists the Edges it does hold. Removing the last
+Edge removes the key.
+
+When the resulting list differs from the stored one, the `blocked_by` entry is rewritten whole,
+as on a `blocked_by` replace: names, order and the list's flow or block style are kept, quoting
+and comments inside the entry are not, and nothing outside the entry changes. When it is the
+same, nothing is written. A call that asked only for Edges already held returns
+`<name> unchanged` with no `root:` line, because it wrote nothing.
+
+Every call passing `blocked_by`, `add_blocked_by` or `remove_blocked_by` carries `blocked_by=…`
+on the line after the status fields, before any `now takeable` line and the warnings: the Edges
+it left as a Board shows them, empty after the last is removed. That line is display: pass
+`remove_blocked_by` the stored name, not its `T9@beta` or `name?` rendering.
 
 **Edges are followed both ways.** A `get_tickets` header shows `blocks=`, the Tickets whose
 `blocked_by` names this one, as a Board shows a blocker: bare in the same Effort, `T9@beta` or
