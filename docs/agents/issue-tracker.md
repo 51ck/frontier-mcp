@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 18. To check a vendored copy, compare this number with the one in the
+Tracker doc revision 19. To check a vendored copy, compare this number with the one in the
 `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale.
 
@@ -62,7 +62,7 @@ takes keys of your choosing.
 | `get_board` | See the whole Effort cheaply — Destination, one summary line per Ticket, Frontier marked. Never returns bodies. |
 | `get_tickets` | Fetch full bodies for specific Tickets, by name or id, after the Board tells you which matter. The header's `blocks=` lists the Tickets naming it in `blocked_by`. `sections` (e.g. `["Acceptance criteria"]`) returns only the `##` sections with those headings, case ignored, under the same header; a Ticket lacking one says `no section: ## <name>`. Text above the first heading is left out, and `Unimported frontmatter` is kept only when named. Given the name of an excluded file, returns its diagnostics. |
 | `create_tickets` | Publish a breakdown in one call. You give each Ticket its `name`, and optionally `tags` and `extra` keys; Edges may name a sibling from the same call. All are written or none. |
-| `update_ticket` | Claim, resolve, drop, reopen, release, set title/kind/type, set triage, replace Edges or tags, comment, `add_criteria` to append unticked acceptance criteria, tick them, set `extra` keys, or `drop_keys` to delete Unimported frontmatter keys. One Ticket per call. |
+| `update_ticket` | Claim, resolve, drop, reopen, release, set title/kind/type, set triage, replace Edges or add and remove some (`add_blocked_by`, `remove_blocked_by`), replace tags, comment, `add_criteria` to append unticked acceptance criteria, tick them, set `extra` keys, or `drop_keys` to delete Unimported frontmatter keys. One Ticket per call. |
 | `edit_map` | Edit Map sections — Destination, Notes, fog, Out of scope. Decisions-so-far regenerates from resolved Tickets. A read returns the typed sections without Decisions-so-far or any generated block. |
 | `spec` | Read or write a Spec as a whole document. |
 | `check_tracker` | Learn how to write a Ticket and what is wrong with the files there: the frontmatter schema, the layout contract and its version, a valid example, and every diagnostic itemized with file, key, expected, found and fix. `effort` narrows the diagnostics to one Effort. Reads only; fix files by hand. |
@@ -117,6 +117,17 @@ can point at a Ticket not yet written. Three kinds are refused instead, writing 
   create the new Ticket first if the new name was meant.
 - `NameInAnotherEffort` — a bare name only another Effort has. Write it in full.
 - `BoardFormAsEdge` — `T9@beta` is how a Board shows an Edge into another Effort. Write `T9`.
+
+**Change one Edge without restating the rest.** `update_ticket` `blocked_by` replaces the whole
+list: `blocked_by: ["x"]` on a Ticket holding five leaves one. To add or remove, pass
+`add_blocked_by` or `remove_blocked_by` instead; the two combine with each other, never with
+`blocked_by`. Every Edge they do not name keeps its spelling and place. An added Edge is judged as
+above and appended; one the Ticket already holds, in any spelling, is not stored twice and the call
+still succeeds. A removed one matches the stored Edge leading to the same Ticket, else the stored
+spelling, case ignored, so a dangling Edge can be removed; one the Ticket does not hold fails the
+whole call, writes nothing, and the message lists the Edges it does hold. Removing the last Edge
+removes the key. Every call that changes Edges, `blocked_by` included, ends its result with
+`blocked_by=…`, the Edges it left as a Board shows them — empty after the last is removed.
 
 **Edges are followed both ways.** A `get_tickets` header shows `blocks=`, the Tickets whose
 `blocked_by` names this one, as a Board shows a blocker: bare in the same Effort, `T9@beta` or

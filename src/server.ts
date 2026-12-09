@@ -45,6 +45,8 @@ import { renderSpec, specDescription, specInputSchema } from './tools/spec.ts';
 import { withWorkspace } from './tools/workspace-line.ts';
 import {
   editFor,
+  changesEdges,
+  edgesLine,
   graphEffect,
   renderUpdate,
   updateTicketDescription,
@@ -326,6 +328,8 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
       status,
       triage,
       blocked_by,
+      add_blocked_by,
+      remove_blocked_by,
       tags,
       comment,
       tick,
@@ -357,6 +361,8 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
         status,
         triage,
         blocked_by,
+        add_blocked_by,
+        remove_blocked_by,
         tags,
         comment,
         tick,
@@ -386,11 +392,10 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
       // Edges are settled against other Tickets, which the revision does not
       // guard, so the driver settles them again on the read it writes from.
       const at = now();
-      const settle =
-        blocked_by === undefined
-          ? undefined
-          : (fresh: readonly TicketSummary[]) =>
-              editFor(find(fresh)[0], fresh, request, at, reserved);
+      const settle = !changesEdges(request)
+        ? undefined
+        : (fresh: readonly TicketSummary[]) =>
+            editFor(find(fresh)[0], fresh, request, at, reserved);
 
       let written: TicketWriteResult;
       try {
@@ -425,6 +430,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
                 resolve === undefined && drop === undefined
                   ? undefined
                   : graphEffect(tickets, ticket, written.ticket),
+                changesEdges(request) ? edgesLine(tickets, ticket, written.ticket) : undefined,
               ),
             ),
           },

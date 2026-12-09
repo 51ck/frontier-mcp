@@ -378,8 +378,44 @@ describe('the cost of extra', () => {
     // update_ticket 957; after: 525 and 1042, +65 and +85. The values are
     // checked in code, not in the schema, which would add the JSON grammar.
     // Declaring no additional properties took them to 540 and 1075; update_ticket
-    // add_criteria took it to 1115, +40.
+    // add_criteria took it to 1115, +40; add_blocked_by and remove_blocked_by
+    // to 1202, +87.
     expect(entry('create_tickets')).toBeCloseTo(540, -1.5);
-    expect(entry('update_ticket')).toBeCloseTo(1115, -1.5);
+    expect(entry('update_ticket')).toBeCloseTo(1202, -1.5);
+  });
+});
+
+describe('the cost of adding and removing one Edge', () => {
+  it('is two arguments on update_ticket and one line on a write that changes Edges', async () => {
+    const root = await makeMarkedWorkspace({ telegram: 'sobrina-telegram' });
+    const frontier = await connectFrontier({ cwd: root, env: {} });
+    const { tools } = await frontier.client.listTools();
+    const tool = structuredClone(tools.find(one => one.name === 'update_ticket'));
+    if (tool === undefined) throw new Error('update_ticket is not listed');
+    const whole = tokens(JSON.stringify(tool));
+    const {
+      add_blocked_by: _add,
+      remove_blocked_by: _remove,
+      ...rest
+    } = tool.inputSchema.properties ?? {};
+    const without = tokens(
+      JSON.stringify({ ...tool, inputSchema: { ...tool.inputSchema, properties: rest } }),
+    );
+
+    // Paid in every session. Measured: 81 for the two arguments, of 87 they
+    // and the tool description's mention of them added.
+    expect(whole - without).toBeCloseTo(81, -1);
+
+    // Paid only on a call that changes Edges. Measured: 3 tokens at one Edge, 8 at six.
+    for (const [edges, cost] of [
+      [['T30'], 3],
+      [['T30', 'T31', 'T32', 'T33', 'T34', 'T35'], 8],
+    ] as const) {
+      // oxlint-disable-next-line no-await-in-loop -- each write replaces the Edges the last one left
+      const text = await frontier.call('update_ticket', { id: 'T44', blocked_by: [...edges] });
+      const line = `blocked_by=${edges.join(',')}`;
+      expect(text.split('\n').at(-1)).toBe(line);
+      expect(tokens(text) - tokens(text.replace(`\n${line}`, ''))).toBe(cost);
+    }
   });
 });
