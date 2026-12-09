@@ -1,5 +1,5 @@
 // oxlint-disable no-await-in-loop -- each refusal is judged against the files the one before left
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -203,6 +203,48 @@ describe('update_ticket add_blocked_by', () => {
       }),
     ).toContain('would close a cycle');
     expect(await snapshot(root)).toEqual(before);
+  });
+
+  it('is written when the driver’s own read lacks it, though a stale scan held it', async () => {
+    const { root, frontier } = await start({
+      ...WORKSPACE,
+      [HOLDER]: named('Holder', '[Tq7w2xz]'),
+    });
+    await frontier.call('get_board', { effort: 'alpha' });
+    // A local name now shadows the id: the stored Edge no longer reaches beta.
+    await writeFile(join(root, '.scratch', 'alpha', 'issues', 'tq7w2xz.md'), named('Shadow'));
+
+    const text = await frontier.call('update_ticket', {
+      id: 'holder',
+      add_blocked_by: ['beta.Tq7w2xz'],
+    });
+
+    expect(await holder(root)).toBe(named('Holder', '[Tq7w2xz, beta.Tq7w2xz]'));
+    expect(text).toContain('alpha.holder updated\n');
+    expect(text.split('\n').at(-1)).toBe('blocked_by=tq7w2xz,Tq7w2xz@beta');
+  });
+
+  it('writes nothing when the driver’s own read already holds it, though a stale scan did not', async () => {
+    const stored = named('Holder', '[Tq7w2xz]');
+    const { root, frontier } = await start({
+      ...WORKSPACE,
+      [HOLDER]: stored,
+      '.scratch/alpha/issues/tq7w2xz.md': named('Shadow'),
+    });
+    await frontier.call('get_board', { effort: 'alpha' });
+    const before = await stat(join(root, HOLDER));
+    // The shadow goes, so the stored Edge reaches beta again.
+    await rm(join(root, '.scratch', 'alpha', 'issues', 'tq7w2xz.md'));
+
+    const text = await frontier.call('update_ticket', {
+      id: 'holder',
+      add_blocked_by: ['beta.Tq7w2xz'],
+    });
+
+    const after = await stat(join(root, HOLDER));
+    expect(await holder(root)).toBe(stored);
+    expect([after.mtimeMs, after.size]).toEqual([before.mtimeMs, before.size]);
+    expect(text).toBe('alpha.holder unchanged\nstatus=open\nblocked_by=Tq7w2xz@beta');
   });
 
   it('is stored in the form the driver’s own read gives, not a stale scan’s', async () => {

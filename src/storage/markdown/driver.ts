@@ -310,7 +310,10 @@ export function createMarkdownDriver(
       const settled =
         settle === undefined
           ? undefined
-          : async () => settle((await walk()).flatMap(entry => summariesOf(entry)));
+          : async () => {
+              const tickets = (await walk()).flatMap(entry => summariesOf(entry));
+              return { edit: settle(tickets), tickets };
+            };
       return moved(() => serialized(() => write(storage, handle, edit, expectedRevision, settled)));
     },
 
@@ -452,7 +455,7 @@ async function write(
   handle: string,
   requested: TicketEdit,
   expectedRevision: string,
-  settled: (() => Promise<TicketEdit>) | undefined,
+  settled: (() => Promise<{ edit: TicketEdit; tickets: readonly TicketSummary[] }>) | undefined,
 ): Promise<TicketWriteResult> {
   const located = await locate(storage, handle);
   if (located === undefined) throw new NoSuchTicket(handle);
@@ -464,7 +467,13 @@ async function write(
   // against the file as it is right now, immediately before the write.
   if ((await currentRevision(path)) !== expectedRevision) throw new RevisionMismatch(handle);
 
-  const edit = settled === undefined ? requested : await settled();
+  const settle = settled === undefined ? undefined : await settled();
+  const edit = withoutHeldEdges(settle?.edit ?? requested, ticket);
+  const settledAgainst = settle === undefined ? {} : { settledAgainst: settle.tickets };
+  if (Object.keys(edit).length === 0) {
+    return { ticket, warnings: [], unchanged: true, ...settledAgainst };
+  }
+
   const contents = await readUtf8ForWrite(path, `${effort}/${ISSUES_DIR}/${filename}`);
   const updated = applyEdit(contents, edit, defaultsFor(ticket));
   assertStillATicket(handle, effort, filename, updated);
@@ -510,7 +519,17 @@ async function write(
     }
   }
 
-  return { ticket: written, warnings };
+  return { ticket: written, warnings, ...settledAgainst };
+}
+
+/** The edit less an Edge list equal, entry for entry, to the one the file holds. */
+function withoutHeldEdges(edit: TicketEdit, ticket: TicketSummary): TicketEdit {
+  const { blockedBy, ...rest } = edit;
+  if (blockedBy === undefined) return edit;
+  const held =
+    blockedBy.length === ticket.blockedBy.length &&
+    blockedBy.every((edge, index) => edge === ticket.blockedBy[index]);
+  return held ? rest : edit;
 }
 
 /** A file's text for a write that edits it: refused, never repaired, when it is not UTF-8. */

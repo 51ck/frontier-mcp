@@ -134,8 +134,10 @@ Edge removes the key.
 When the resulting list differs from the stored one, the `blocked_by` entry is rewritten whole,
 as on a `blocked_by` replace: names, order and the list's flow or block style are kept, quoting
 and comments inside the entry are not, and nothing outside the entry changes. When it is the
-same, nothing is written. A call that asked only for Edges already held returns
-`<name> unchanged` with no `root:` line, because it wrote nothing.
+same, judged on the file as the server is about to write it, nothing is written: a call that
+asked only for Edges already held returns `<name> unchanged` with no `root:` line, because it
+wrote nothing. That includes `blocked_by: []` on a Ticket whose `blocked_by` is already `[]` or
+empty: the key stays as it is. An empty list removes the key only from a Ticket that held Edges.
 
 Every call passing `blocked_by`, `add_blocked_by` or `remove_blocked_by` carries `blocked_by=…`
 on the line after the status fields, before any `now takeable` line and the warnings: the Edges

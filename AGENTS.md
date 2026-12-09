@@ -507,10 +507,11 @@ Rendering rules that are load-bearing, not cosmetic:
   `blocked_by`, `add_blocked_by` or `remove_blocked_by` carries `blocked_by=…` on the line after
   the status fields, before any `now takeable` line and the warnings: each Edge as a Board
   renders a blocker, empty when none is left, so a replace that drops some is visible in the same
-  turn (`edgesLine` in `src/tools/update-ticket.ts`, from the cached scan with the written Ticket
-  swapped in). No other write carries it. A call that asked only for Edges the Ticket already
-  holds as asked writes nothing and returns `<name> unchanged`, the status fields and that line,
-  with no `root:` line, since it wrote nothing. Measured: 3 tokens at one Edge, 8 at
+  turn (`edgesLine` in `src/tools/update-ticket.ts`, resolved against the workspace the driver's
+  settle pass read, `TicketWriteResult.settledAgainst`, with the written Ticket swapped in). No
+  other write carries it. A call the driver finds already as asked writes nothing and returns
+  `<name> unchanged`, the status fields as the driver read them and that line, with no `root:`
+  line, since it wrote nothing. Measured: 3 tokens at one Edge, 8 at
   six, pinned in `test/read-path-cost.test.ts`.
 - **A `create_tickets` result lists each Ticket by full name**, `<effort>.<name>`, with its Edges as
   the Board renders them, so a dangling one shows as `name?` at once. It carries no warning: the
@@ -771,9 +772,14 @@ Write rules, equally load-bearing:
   Removing the last Edge removes the key as an empty `blocked_by` does. The driver's settle pass
   rebuilds the list from its own read (`incremental` in `src/tools/update-ticket.ts`).
 - **An Edge list equal to the stored one is not written**, on all three arguments: same entries in
-  the same order, as the reader reads them. A repeated add leaves the file byte-identical, and is
-  a success rather than `Nothing to do`, because agents repeat calls; the decision is made on the
-  cached scan. A list that does change is written as any field write is: the `blocked_by` entry
+  the same order, as the reader reads them. The driver decides, after its settle pass, against
+  the file it is about to write: the tool layer always hands the Edge change down, and
+  `updateTicket` drops a settled list equal to the one it read; when nothing is then left, it
+  writes nothing and returns `TicketWriteResult.unchanged`, so neither the bytes nor the revision
+  move. A repeated add leaves the file byte-identical, and is a success rather than
+  `Nothing to do`, because agents repeat calls. So `blocked_by: []` on a Ticket storing
+  `blocked_by: []` or a null `blocked_by:` is `unchanged` and the key stays; only a list that
+  held Edges loses the key. A list that does change is written as any field write is: the `blocked_by` entry
   is re-rendered whole, and every byte outside it stays. Inside it, each kept Edge keeps its name
   and order and the list keeps its flow or block style, but quoting and comments are not kept
   (`'api'` comes back `api`, `02` comes back `"02"`), as with `blocked_by`. The two arguments cost

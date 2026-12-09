@@ -166,6 +166,11 @@ export interface StorageDriver {
    * place of `edit`. It is for an edit that depends on Tickets other than this
    * one — its Edges — which `expectedRevision` does not guard. Throwing
    * abandons the write.
+   *
+   * An Edge list equal to the one the driver reads is dropped from the edit,
+   * entry for entry as the reader reads them: rewriting it would only lose the
+   * entry's quoting and comments. When nothing is then left, nothing is written
+   * and the result says `unchanged`.
    */
   updateTicket(
     handle: string,
@@ -239,6 +244,13 @@ export interface StorageDriver {
 export interface TicketWriteResult {
   readonly ticket: TicketSummary;
   readonly warnings: readonly string[];
+  /**
+   * True when the edit, once settled, asked for nothing the file does not
+   * already hold, so nothing was written and `ticket` is the Ticket as read.
+   */
+  readonly unchanged?: true;
+  /** The workspace the `settle` pass read, when one ran. */
+  readonly settledAgainst?: readonly TicketSummary[];
 }
 
 /** Thrown when the stored Ticket moved on since the caller read it. */

@@ -397,21 +397,14 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
         : (fresh: readonly TicketSummary[]) =>
             editFor(find(fresh)[0], fresh, request, at, reserved);
 
-      const edit = editFor(ticket, tickets, request, at, reserved);
-      // Only Edges were asked for, and the Ticket already holds them as asked.
-      // Nothing is written, so no root line: a read names no workspace.
-      if (Object.keys(edit).length === 0) {
-        const edges = edgesLine(tickets, ticket, ticket);
-        return {
-          content: [
-            { type: 'text', text: renderUpdate(ticket, [], undefined, edges, 'unchanged') },
-          ],
-        };
-      }
-
       let written: TicketWriteResult;
       try {
-        written = await driver.updateTicket(address, edit, ticket.revision, settle);
+        written = await driver.updateTicket(
+          address,
+          editFor(ticket, tickets, request, at, reserved),
+          ticket.revision,
+          settle,
+        );
       } catch (error) {
         if (!(error instanceof RevisionMismatch)) throw error;
 
@@ -423,6 +416,22 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
         const fresh = await driver.listTickets();
         editFor(find(fresh)[0], fresh, request, now(), reserved);
         throw error;
+      }
+
+      const edges = changesEdges(request)
+        ? edgesLine(written.settledAgainst ?? tickets, written.ticket)
+        : undefined;
+      // The driver found the Ticket already as asked and wrote nothing, so the
+      // result names no workspace, as a read does not.
+      if (written.unchanged === true) {
+        return {
+          content: [
+            {
+              type: 'text',
+              text: renderUpdate(written.ticket, [], undefined, edges, 'unchanged'),
+            },
+          ],
+        };
       }
 
       return {
@@ -437,7 +446,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
                 resolve === undefined && drop === undefined
                   ? undefined
                   : graphEffect(tickets, ticket, written.ticket),
-                changesEdges(request) ? edgesLine(tickets, ticket, written.ticket) : undefined,
+                edges,
               ),
             ),
           },

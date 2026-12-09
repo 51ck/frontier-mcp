@@ -196,9 +196,9 @@ export function editFor(
     ...(request.extra === undefined || Object.keys(request.extra).length === 0
       ? {}
       : { extra: request.extra }),
-    // A list equal to the stored one is not written: a write re-renders the
-    // whole entry, losing quoting and comments inside it for no change.
-    ...(edges === undefined || sameEdges(edges, ticket.blockedBy) ? {} : { blockedBy: edges }),
+    // Handed down even when equal to the cached list: only the driver's own
+    // read can say whether it is, and it drops an equal one.
+    ...(edges === undefined ? {} : { blockedBy: edges }),
   };
 
   // Status is derived from the transition, never assigned. Saying so beats
@@ -364,10 +364,6 @@ function edgesFor(
   return blockedBy;
 }
 
-function sameEdges(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((edge, index) => edge === b[index]);
-}
-
 export function changesEdges(request: UpdateRequest): boolean {
   return (
     request.blocked_by !== undefined ||
@@ -527,16 +523,15 @@ export function graphEffect(
 }
 
 /**
- * The Edges a write left, as a Board renders a blocker, from the scan the write
- * was checked against with `written` in place of `read`. Shown on every call
- * that changes Edges, so a replace that drops some is visible in its result.
+ * The Edges a write left, as a Board renders a blocker, resolved against the
+ * workspace the driver settled them on with `written` in place of its own read.
+ * Shown on every call that changes Edges, so a replace that drops some is
+ * visible in its result.
  */
-export function edgesLine(
-  scan: readonly TicketSummary[],
-  read: TicketSummary,
-  written: TicketSummary,
-): string {
-  const names = indexNames(scan.map(ticket => (ticket === read ? written : ticket)));
+export function edgesLine(scan: readonly TicketSummary[], written: TicketSummary): string {
+  const same = (ticket: TicketSummary): boolean =>
+    ticket.effort === written.effort && ticket.name === written.name;
+  const names = indexNames(scan.map(ticket => (same(ticket) ? written : ticket)));
   return `blocked_by=${written.blockedBy.map(edge => renderEdge(edge, written, names)).join(',')}`;
 }
 
