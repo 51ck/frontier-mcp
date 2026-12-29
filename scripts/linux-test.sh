@@ -37,14 +37,22 @@ echo "docker context $context, image node:$node"
 
 cd "$(dirname "$0")/.."
 name=frontier-linux-test-$$
-client=
+finished=
+removed() { [ "$(docker --context "$context" rm -f "$name" 2>/dev/null)" = "$name" ]; }
 cleanup() {
-  # The client first, so it cannot create the container after the removal.
-  if [ -n "$client" ]; then
-    kill "$client" 2>/dev/null || true
-    wait "$client" 2>/dev/null || true
-  fi
-  docker --context "$context" rm -f "$name" >/dev/null 2>&1 || true
+  trap '' HUP INT TERM
+  # A finished run was removed by --rm, or never made a container.
+  if removed || [ -n "$finished" ]; then return; fi
+  # Interrupted before the container exists. The engine finishes a creation
+  # whose client is gone, and --rm never removes a container that did not
+  # start, so stop the client and keep looking for a while.
+  set +u # $! is unset when the interrupt came before the client started
+  kill $! 2>/dev/null || true
+  wait $! 2>/dev/null || true
+  for _ in {1..30}; do
+    if removed; then return; fi
+    sleep 0.1
+  done
 }
 trap cleanup EXIT
 trap 'exit 129' HUP
@@ -85,5 +93,7 @@ git ls-files -z --cached --others --exclude-standard |
     ' bash "$@" &
 # In the background, because bash holds a trap until a foreground command ends,
 # and Ctrl-C does not end this one: the container's shell outlives a SIGINT.
-client=$!
-wait "$client"
+status=0
+wait $! || status=$?
+finished=1
+exit "$status"

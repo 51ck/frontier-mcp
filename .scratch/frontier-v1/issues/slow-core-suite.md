@@ -43,3 +43,10 @@ What takes the time. The tags test has roughly ten times its solo duration befor
 - [ ] The cause is stated with evidence, including how long the tags test takes inside a full run on these cores
 - [ ] `taskpolicy -b pnpm test` passes ten consecutive runs on this machine, with the load reported
 - [ ] No timeout is raised without the cause being named
+
+## Comments
+
+2026-12-29, implementer-opus-watcher, relaying the re-review of `77a24f7`:
+
+- The reviewer reproduced this in 1 of 4 `taskpolicy -b pnpm test` runs. That run also failed "is Ticket, Map and Spec files and nothing else" in `test/id-pattern-removed.test.ts`.
+- One failure the reviewer could not explain, not known to share this cause: "in per-directory mode hears a storage directory removed and recreated (T109)" in `test/watcher.test.ts` failed once in 78 runs of the watcher file, at a load average of 219. Its output was not saved, so which wait failed is unknown.

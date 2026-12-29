@@ -489,6 +489,8 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
     // Past the first attach's own settle, with a scan cached after it.
     await sleep(settleMs + 50);
     await frontier.call('list_efforts');
+    // And until the first watches are live, which no fixed wait promises on macOS.
+    await probeUntilShown(frontier, root, 'alpha', debounceMs + 500);
 
     mkdirSync(join(root, '.scratch/beta/issues'), { recursive: true });
     await probeUntilShown(frontier, root, 'beta', debounceMs + 500);
