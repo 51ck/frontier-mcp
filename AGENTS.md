@@ -466,7 +466,9 @@ Rendering rules that are load-bearing, not cosmetic:
 - **A blocker in another Effort with an id renders `T9@beta`, one named by its file `beta.token-cache`, a
   local one bare.** The full name is valid input. The
   `@<effort>` is never input: a pasted `T9@beta` fails — `NoSuchTicket` on a write, the `not found:` line on
-  `get_tickets` — and both name `T9` back.
+  `get_tickets` — and both name `T9` back. A name or Edge holding a control character or a line
+  separator is quoted as a tag is (`onOneLine` in `src/tools/tags.ts`), there and in the Board's
+  dangling warning, so a stored value never forges a line; any other renders as it stands.
 - **A Ticket read shows what it blocks; a resolve or a drop says what it moved.** The
   `get_tickets` header carries `blocks=` after `blocked_by=`: every Ticket with a stored Edge
   resolving to this one (`Names.dependents` in `src/names.ts`), each rendered as a Board renders a
@@ -515,12 +517,13 @@ Rendering rules that are load-bearing, not cosmetic:
   six, pinned in `test/read-path-cost.test.ts`.
 - **A re-claim says the Ticket was already held** (`frontier-v1.reclaim-says-held`). MCP over stdio
   carries no session identity, so two sessions passing one `by` are one holder to the server, and
-  the second would otherwise read a fresh claim's result. A claim on a Ticket whose stored
+  the second would otherwise read a fresh claim's result. A claim on a `claimed` Ticket whose stored
   `claimed_by` is its `by` adds `already held by <holder> since <claimed_at>`, the time stored
   before the call, after the status fields and any `blocked_by=` line and before the warnings
   (`claimEffect` in `src/tools/update-ticket.ts`). It comes from the Ticket as read, which the
   revision check guarantees is the one replaced. The time is left out when missing or when
-  `Date.parse`, the stale flag's own test, rejects it. A fresh claim is unchanged. 15 tokens,
+  `Date.parse`, the stale flag's own test, rejects it. A `claimed_by` a hand edit left on an open Ticket
+  is no claim and adds nothing. A fresh claim is unchanged. 15 tokens,
   pinned in `test/read-path-cost.test.ts`.
 - **A claim on a blocked Ticket says what holds it; it is never refused**
   (`frontier-v1.claim-blockers`). `claimed while blocked by: T9 (open), cache? (no such Ticket),
@@ -532,8 +535,8 @@ Rendering rules that are load-bearing, not cosmetic:
   every claimant is resolved, and shows `duplicated` and the Statuses of those that are not. Each
   blocker renders as on a Board, once; the line names ten and counts the rest. `claimEffect` in
   `src/tools/update-ticket.ts` reads no file: it uses the cached scan the write was checked against
-  or, when the call changes Edges, `TicketWriteResult.settledAgainst`, with the written Ticket
-  swapped in, so the Edges judged are those written. 19 tokens at two blockers, 71 at ten, pinned in
+  or, when the call changes Edges, `TicketWriteResult.settledAgainst`. The Edges judged are those
+  written and every Status is as read, so a Ticket blocked by itself shows the one it had. 19 tokens at two blockers, 71 at ten, pinned in
   `test/read-path-cost.test.ts`.
 - **A `create_tickets` result lists each Ticket by full name**, `<effort>.<name>`, with its Edges as
   the Board renders them, so a dangling one shows as `name?` at once. It carries no warning: the

@@ -5,6 +5,7 @@ import { boardOrder } from '../board-order.ts';
 import { frontierOf } from '../frontier.ts';
 import { fullNameOf, indexNames, type Names } from '../names.ts';
 import { groupedDiagnostics } from './diagnostics.ts';
+import { onOneLine } from './tags.ts';
 
 export const getBoardInputSchema = z.strictObject({
   effort: z.string().describe('Effort slug, as reported by list_efforts.'),
@@ -148,17 +149,20 @@ function renderLine(ticket: TicketSummary, board: Board): string {
 /**
  * A blocker in this Effort shows bare. One living in another Effort has to stay
  * followable: an id is annotated with its owning Effort, which is decoration
- * and never input, and a name shows in full, which is input.
+ * and never input, and a name shows in full, which is input. An Edge or a name
+ * that would span lines is quoted, so it cannot forge one.
  */
 export function renderEdge(edge: string, from: TicketSummary, names: Names): string {
   const [blocker] = names.edge(edge, from.effort);
-  return blocker === undefined ? `${edge}?` : shownFrom(blocker, from.effort);
+  return blocker === undefined ? `${onOneLine(edge)}?` : shownFrom(blocker, from.effort);
 }
 
 /** A Ticket as a Ticket of `effort` shows it: the rendering {@link renderEdge} gives a blocker. */
 function shownFrom(ticket: TicketSummary, effort: string): string {
-  if (ticket.effort === effort) return ticket.name;
-  return ticket.id === undefined ? fullNameOf(ticket) : `${ticket.id}@${ticket.effort}`;
+  if (ticket.effort === effort) return onOneLine(ticket.name);
+  return ticket.id === undefined
+    ? onOneLine(fullNameOf(ticket))
+    : `${onOneLine(ticket.id)}@${ticket.effort}`;
 }
 
 const NAMED = 10;
@@ -217,7 +221,7 @@ function collectWarnings(board: Board): string[] {
     for (const edge of ticket.blockedBy) {
       const [blocker] = board.names.edge(edge, ticket.effort);
 
-      if (blocker === undefined) dangling.add(edge);
+      if (blocker === undefined) dangling.add(onOneLine(edge));
       else if (blocker.status === 'dropped') orphaned.add(ticket.name);
     }
 

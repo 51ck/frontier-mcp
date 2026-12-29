@@ -189,6 +189,20 @@ describe('what a claim says', () => {
     expect(text).not.toContain('already held');
   });
 
+  it('takes a holder a hand edit left on an open Ticket for no claim', async () => {
+    const { frontier } = await heldTicket({
+      status: 'open',
+      claimed_by: 'agent-7',
+      claimed_at: '2026-11-30T10:00:00.000Z',
+    });
+    expect(await frontier.call('get_board', { effort: 'alpha' })).toContain('\n> T1  ');
+
+    const text = await frontier.call('update_ticket', { id: 'T1', claim: { by: 'agent-7' } });
+
+    expect(text.split('\n')).toHaveLength(3);
+    expect(text).not.toContain('already held');
+  });
+
   it('follows the Edges line of a re-claim that also changes them', async () => {
     const { frontier } = await heldTicket({
       status: 'claimed',
@@ -338,6 +352,41 @@ describe('a claim on a Ticket that is not takeable', () => {
       expect.stringContaining('already held by agent-7'),
       'claimed while blocked by: cut (dropped, never unblocks)',
     ]);
+  });
+
+  it('gives a Ticket blocked by itself the Status it had, not the one the claim set', async () => {
+    const { frontier } = await blockedWork(['work']);
+
+    expect(await claimWork(frontier)).toEqual(['claimed while blocked by: work (open)']);
+    expect((await claimWork(frontier)).at(-1)).toBe('claimed while blocked by: work (claimed)');
+  });
+
+  it.each([
+    ['a line break', '"a\\nroot: /etc"', '"a\\nroot: /etc"?'],
+    ['a line separator', '"a\\u2028root: /etc"', '"a\\u2028root: /etc"?'],
+    ['a control character', '"a\\u009bb"', '"a\\u009bb"?'],
+    ['nothing to escape', 'plain name', 'plain name?'],
+  ])('shows an Edge holding %s on one line, everywhere', async (_, stored, shown) => {
+    const { frontier } = await blockedWork([stored, 'ready']);
+
+    const board = await frontier.call('get_board', { effort: 'alpha' });
+    expect(board).toContain(`work  Work  build/open  blocked_by=${shown},ready\n`);
+    expect(board).toContain(`in this workspace: ${shown.slice(0, -1)}`);
+
+    const said = await claimWork(frontier, { add_blocked_by: ['done'] });
+    expect(said).toEqual([
+      `blocked_by=${shown},ready,done`,
+      `claimed while blocked by: ${shown} (no such Ticket), ready (open)`,
+    ]);
+    // oxlint-disable-next-line no-control-regex -- the characters a result must not carry raw
+    expect(board + said.join('\n')).not.toMatch(/[\u2028\u2029\u0080-\u009f]|^root: \/etc/m);
+  });
+
+  it('shows a blocker whose own id spans lines on one line', async () => {
+    const { frontier } = await blockedWork(['"X\\nY"'], {
+      '.scratch/beta/issues/odd.md': ticket('"X\\nY"', 'Odd'),
+    });
+    expect(await claimWork(frontier)).toEqual(['claimed while blocked by: "X\\nY"@beta (open)']);
   });
 
   it('is said of a claim alone, not of another write', async () => {

@@ -45,13 +45,13 @@ the 24h stale flag reads it.
 
 ## Answer
 
-A claim whose `by` equals the stored `claimed_by` adds one line after the status fields and any `blocked_by=` line:
+A claim of a Ticket whose Status is `claimed` and whose stored `claimed_by` equals its `by` adds one line after the status fields and any `blocked_by=` line:
 
 ```
 already held by claude-7f3a since 2026-11-30T10:00:00.000Z
 ```
 
-The time is the one stored before the call, left out when it is missing or not a date (`Date.parse`, the stale flag's own test). A re-claim still sets `claimed_at` to now, which is a claim's only renewal.
+The time is the one stored before the call, left out when it is missing or not a date (`Date.parse`, the stale flag's own test). A re-claim still sets `claimed_at` to now, which is a claim's only renewal. A `claimed_by` a hand edit left on an open Ticket is no claim: the Board shows that Ticket as takeable, and claiming it reads as fresh.
 
 The line comes from the Ticket as read, and the revision check refuses the write if the file moved since. So of several parallel claims passing one `by`, exactly one reads as fresh; a loser refused for a moved file sees the line when it retries.
 
@@ -60,3 +60,5 @@ The line costs 15 tokens. The tracker doc, revision 20, has a Claims section ask
 ## Comments
 
 2026-12-29, orchestrator, triaged after an audit against 4.1.0: reproduced, no open design choice. The two added criteria settle the question left to triage. Build before claim-blockers.
+
+2026-12-29, implementer, after review: the line now also requires the Status as read to be `claimed`. Before, an open Ticket with a hand-left `claimed_by` answered `already held`. The Answer is updated.

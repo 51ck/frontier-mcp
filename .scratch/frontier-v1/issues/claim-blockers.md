@@ -54,7 +54,9 @@ claimed while blocked by: T9 (open), cache? (no such Ticket), beta.auth (dropped
 
 What holds is `holding` in `src/frontier.ts`, which the Frontier itself asks. A blocker renders as on a Board. A duplicated name holds until every claimant is resolved and reads `T5 (duplicated, open)`. The line names ten and counts the rest.
 
-It is built from the cached scan, so it is as stale about other Tickets as a Board. A call that also changes Edges is judged on the Edges written, against the driver's own read (`settledAgainst`).
+It is built from the cached scan, so it is as stale about other Tickets as a Board. A call that also changes Edges is judged on the Edges written, against the driver's own read (`settledAgainst`). Every Status is as read, so a Ticket blocked by itself shows the one it had before the claim.
+
+An Edge or name holding a control character or line separator is quoted as a tag is, in `renderEdge`, so it stays on one line here, on a Board and in `blocked_by=`; any other renders as before.
 
 A re-claim shows this line below the `already held by …` line that `reclaim-says-held` decided. The line costs 19 tokens at two blockers and 71 at ten; a fresh claim of a takeable Ticket is unchanged. The tracker doc's Claims section, revision 20, describes it.
 
@@ -63,3 +65,5 @@ A re-claim shows this line below the `already held by …` line that `reclaim-sa
 2026-11-30, orchestrator: the criterion "What a re-claim by the same holder says is decided and stated" is now the subject of `reclaim-says-held`, filed from `docs/research/2026-11-30-worktree-claims.md`. That Ticket settles the re-claim line; this one keeps the blockers line. Both change the claim result in `claimEdit`, so build them in sequence and tick this criterion by citing that Ticket's answer.
 
 2026-12-29, orchestrator, triaged after an audit against 4.1.0: reproduced. A line, not a refusal, for the reason the Ticket gives.
+
+2026-12-29, implementer, after review: a self-blocked Ticket gives the Status it had, not the `claimed` this call set, and a stored Edge holding a line break can no longer forge a line in a result or on a Board. The Answer is updated.

@@ -203,7 +203,8 @@ sessions apart. **Pass a `by` no other session uses**, such as `claude-7f3a`: th
 few random characters, chosen once and kept for the whole session. A bare `claude` or `codex-ship`
 is the same holder in every session that passes it.
 
-A claim by the `by` already stored succeeds and adds a line, giving the time it had until then:
+A claim of a Ticket already `claimed` by the same `by` succeeds and adds a line, giving the time it
+had until then:
 
 ```
 already held by claude-7f3a since 2026-11-30T10:00:00.000Z
@@ -227,7 +228,8 @@ claimed while blocked by: T9 (open), cache? (no such Ticket), beta.auth (dropped
 A blocker shows as on a Board, `T9@beta` or `beta.auth` from another Effort; `duplicated` marks a
 name several files have, which holds until all of them are resolved. The line names ten and counts
 the rest. A re-claim shows it too, below the `already held` line, and a claim of a takeable Ticket
-has neither. Unless the claim was deliberate, `release` it and take a Ticket from the Frontier. The
+has neither. An Edge holding a line break or control character shows as a JSON string, here and on a
+Board. Unless the claim was deliberate, `release` it and take a Ticket from the Frontier. The
 line is computed from the server's cached view of the other Tickets, or from a fresh read when the
 same call changes Edges, which are then judged as the call left them.
 

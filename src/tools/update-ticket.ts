@@ -489,13 +489,13 @@ function releaseEdit(ticket: TicketSummary): TicketEdit {
 
 /**
  * What a claim says when `read`, the Ticket as the write found it, was already
- * held. Only its own holder gets that far, but two sessions passing one `by`
- * are one holder here, so the second is told rather than left to believe it
- * took the Ticket. The earlier time shows as stored, and only when it reads as
- * one.
+ * held: claimed, not merely naming a holder a hand edit left on an open one.
+ * Only its own holder gets that far, but two sessions passing one `by` are one
+ * holder here, so the second is told rather than left to believe it took the
+ * Ticket. The earlier time shows as stored, and only when it reads as one.
  */
 function alreadyHeld(read: TicketSummary): string | undefined {
-  if (read.claimedBy === undefined) return undefined;
+  if (read.status !== 'claimed' || read.claimedBy === undefined) return undefined;
   const since =
     read.claimedAt === undefined || Number.isNaN(Date.parse(read.claimedAt))
       ? ''
@@ -522,14 +522,16 @@ function whyHeld({ claimants }: Hold): string {
  *
  * Neither refuses. `scan` is as stale about other Tickets as a Board, unless the
  * call changed Edges and the driver read the workspace to settle them, and a
- * blocked Ticket may be claimed on purpose.
+ * blocked Ticket may be claimed on purpose. The Edges are those written, and
+ * every Status is as read, so a Ticket blocked by itself does not give the
+ * Status this claim set as the reason.
  */
 export function claimEffect(
   scan: readonly TicketSummary[],
   read: TicketSummary,
   written: TicketSummary,
 ): string | undefined {
-  const names = namesWith(scan, written);
+  const names = indexNames(scan);
   const holds = holding(written, names).map(
     hold => `${renderEdge(hold.edge, written, names)} (${whyHeld(hold)})`,
   );
@@ -576,15 +578,6 @@ export function graphEffect(
     : `${label}: ${renderNamedFrom(named, written.effort, ', ')}`;
 }
 
-/** Names over `scan` with `written` in place of the Ticket it was read as. */
-function namesWith(scan: readonly TicketSummary[], written: TicketSummary): Names {
-  return indexNames(
-    scan.map(ticket =>
-      ticket.effort === written.effort && ticket.name === written.name ? written : ticket,
-    ),
-  );
-}
-
 /**
  * The Edges a write left, as a Board renders a blocker, resolved against the
  * workspace the driver settled them on with `written` in place of its own read.
@@ -592,7 +585,9 @@ function namesWith(scan: readonly TicketSummary[], written: TicketSummary): Name
  * visible in its result.
  */
 export function edgesLine(scan: readonly TicketSummary[], written: TicketSummary): string {
-  const names = namesWith(scan, written);
+  const same = (ticket: TicketSummary): boolean =>
+    ticket.effort === written.effort && ticket.name === written.name;
+  const names = indexNames(scan.map(ticket => (same(ticket) ? written : ticket)));
   return `blocked_by=${written.blockedBy.map(edge => renderEdge(edge, written, names)).join(',')}`;
 }
 
