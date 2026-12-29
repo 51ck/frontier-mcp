@@ -115,23 +115,32 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
     edit.answer !== undefined ||
     edit.comment !== undefined;
   let body = split.body;
+  // A body written uniformly in CRLF is edited as LF and written back in CRLF,
+  // so a tick matches its line and an append keeps every existing ending. A
+  // body with no line ending of its own takes the fence's, as `raw` has it:
+  // without the ending of the fence's last line. A body mixing both
+  // is edited as it stands.
+  const fenceEol = lineEnding(raw ?? '');
+  const crlf = body.includes('\n') ? !/(?<!\r)\n/.test(body) : fenceEol === '\r\n';
+  const eol = crlf ? '\r\n' : fenceEol;
   if (bodyEdited) {
-    // A body written uniformly in CRLF is edited as LF and written back in CRLF,
-    // so a tick matches its line and an append keeps every existing ending. A
-    // body mixing both is edited as it stands.
-    const crlf = /\r\n/.test(body) && !/(?<!\r)\n/.test(body);
-    if (crlf) body = body.replaceAll('\r\n', '\n');
+    // The values too, or a CRLF of their own would come back as `\r\r\n`.
+    const asEdited = (prose: string | undefined) =>
+      crlf ? prose?.replaceAll('\r\n', '\n') : prose;
+    body = asEdited(body) ?? '';
     // Only the outer edges are trimmed: whole blank lines at the start, never the
     // first line's indentation, and only newlines at the end — trailing spaces on
-    // the last line of a comment are part of what the author wrote.
-    body = withoutLeadingBlankLines(body).replace(/(?:\r?\n)+$/, '');
+    // the last line of a comment are part of what the author wrote. So is a `\r`
+    // there: what is cut is the ending this write puts back, or a later edit
+    // would take the `\r` for half of it.
+    body = withoutLeadingBlankLines(body).replace(trailingEndings(crlf, eol), '');
     // Before the ticks, so a criterion this call adds is one it may tick.
-    body = withAddedCriteria(body, edit.addCriteria);
+    body = withAddedCriteria(body, edit.addCriteria, crlf);
     body = withTicks(body, edit.tick);
     // The answer goes in before the comment log so the log stays at the bottom,
     // which is where the skills append and where a reader looks for it.
-    body = withAnswer(body, edit.answer);
-    body = withComment(body, edit.comment);
+    body = withAnswer(body, asEdited(edit.answer));
+    body = withComment(body, asEdited(edit.comment));
     if (crlf) body = body.replaceAll('\n', '\r\n');
   }
 
@@ -151,7 +160,6 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
       contents.slice(0, bounds.rawStart) + fence + contents.slice(closeStart, bounds.bodyStart);
     if (!bodyEdited) updated = head + body;
     else {
-      const eol = lineEnding(raw);
       updated = `${head.endsWith('\n') ? head : head + eol}${eol}${body}${eol}`;
     }
   }
@@ -181,6 +189,18 @@ function listWrite(document: Document, key: string, entries: readonly string[]):
 
 function lineEnding(raw: string): string {
   return raw.includes('\r\n') ? '\r\n' : '\n';
+}
+
+/**
+ * What to cut from the end of a body before it is edited: its trailing blank
+ * lines, and from the last line above them only the ending the write puts back.
+ * In a body edited as LF any `\r` left is content. In one edited as it stands
+ * under an LF fence that ending is `\n`, so a last line closed by `\r\n` is
+ * edited still holding its `\r`; under a CRLF fence the whole `\r\n` is cut.
+ */
+function trailingEndings(editedAsLf: boolean, eol: string): RegExp {
+  if (editedAsLf) return /\n+$/;
+  return eol === '\n' ? /\n(?:\r?\n)*$/ : /(?:\r?\n)+$/;
 }
 
 /** The fence's text as the reader parses it: without the line ending closing its last line. */
@@ -764,7 +784,8 @@ function withTicks(body: string, tick: readonly string[] | undefined): string {
   return ticked.join('\n');
 }
 
-const CHECKBOX = /^(\s*[-*]\s*\[)( |x|X)(\]\s*)(.*)$/;
+/** `.` stops at a `\r`, which a line of a body edited as it stands may end in. */
+const CHECKBOX = /^(\s*[-*]\s*\[)( |x|X)(\]\s*)(.*\r*)$/;
 
 interface Criterion {
   /** Index of the checkbox line — the only line a tick may rewrite. */
@@ -851,7 +872,11 @@ function findCriteria(lines: readonly string[]): Criterion[] {
  * Every value is checked first, against every criterion `tick` could match,
  * so a refusal leaves the body as it was.
  */
-function withAddedCriteria(body: string, add: readonly string[] | undefined): string {
+function withAddedCriteria(
+  body: string,
+  add: readonly string[] | undefined,
+  editedAsLf: boolean,
+): string {
   if (add === undefined || add.length === 0) return body;
 
   const lines = body === '' ? [] : body.split('\n');
@@ -887,8 +912,11 @@ function withAddedCriteria(body: string, add: readonly string[] | undefined): st
     const list = listed.filter(criterion => sectionOf[criterion.line] === sectionOf[first.line]);
     const last = list.at(-1) ?? first;
     const [, indent, bullet] = /^(\s*)([-*])/.exec(lines[first.line] ?? '') ?? [];
-    // In a body mixing endings, a new line ends as the line it follows does.
-    const eol = (lines[last.end] ?? '').endsWith('\r') ? '\r' : '';
+    // In a body mixing endings, a new line ends as the line it follows does,
+    // except below the body's last line under a CRLF fence: its `\r\n` is cut
+    // by now, so it ends in `\n` and the new line takes the `\r\n`. In a body
+    // edited as LF, a `\r` there is that line's content and not copied.
+    const eol = !editedAsLf && (lines[last.end] ?? '').endsWith('\r') ? '\r' : '';
     const added = add.map(value => `${indent ?? ''}${bullet ?? '-'} [ ] ${value}${eol}`);
     return [...lines.slice(0, last.end + 1), ...added, ...lines.slice(last.end + 1)].join('\n');
   };
@@ -975,8 +1003,9 @@ function quoteCriteria(criteria: readonly Criterion[]): string {
 
 /**
  * Append to the comment log, creating its heading the first time. The comment
- * is stored exactly as written — nothing is prepended, appended, or reformatted
- * around it, including `/triage`'s mandatory disclaimer, which is the skill's
+ * is stored exactly as written, but for the line endings {@link applyEdit} gives
+ * it in a CRLF body — nothing is prepended, appended, or reformatted around it,
+ * including `/triage`'s mandatory disclaimer, which is the skill's
  * own to write and not ours to inject.
  */
 function withComment(body: string, comment: string | undefined): string {

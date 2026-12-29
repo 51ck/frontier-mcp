@@ -167,7 +167,10 @@ export interface TicketEdit {
   readonly blockedBy?: readonly string[];
   /** Replaces the tags outright. An empty list removes the key. */
   readonly tags?: readonly string[];
-  /** Appended to the comment log, verbatim. Nothing is added around it. */
+  /**
+   * Appended to the comment log as written, except that a store may give it the
+   * line endings of the body it joins. Nothing is added around it.
+   */
   readonly comment?: string;
   /** Acceptance criteria to tick, addressed by their text. */
   readonly tick?: readonly string[];

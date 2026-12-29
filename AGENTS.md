@@ -837,14 +837,29 @@ Annotation rules — a comment, an added or ticked criterion, and a Triage role 
 not moves in the graph:
 
 - **Nothing is injected into content an agent wrote.** A comment is stored byte-for-byte, including
-  `/triage`'s mandatory disclaimer, which is the skill's own to write.
+  `/triage`'s mandatory disclaimer, which is the skill's own to write. The one exception is its line
+  endings in a CRLF body, below.
 - **A comment, a tick, an added criterion or an answer leaves every fence byte alone, CRLF
   included**, pinned in
   `test/fence-edit.test.ts`. The one exception is at the body's edges: the blank lines between
   the closing fence and the first body line become exactly one, and the body's trailing blank
   lines become one line ending. A body written uniformly in CRLF is edited as LF and written back
   in CRLF, so a tick finds its line and an append keeps every existing ending; a body mixing both
-  is edited as it stands. A field write leaves the body whole.
+  is edited as it stands, its criteria found by `tick` and `add_criteria` whichever ending their
+  lines have. Under an LF fence its last line keeps a `\r\n`; under a CRLF fence
+  the file ends in `\r\n`, and text put below the last line leaves that line ending in `\n`.
+  A body holding no line ending — empty, spaces, one unended line — is
+  CRLF when a line between the fence's delimiters, the last one aside, ends in `\r\n`; the endings of
+  that last line and of the delimiters are not looked at. A field write leaves the body whole.
+- **A comment or an answer written to a CRLF body takes its line endings**, whatever the fence
+  uses: each `\r\n` and each `\n` in the value is written `\r\n`. A `\r` with no `\n` after it is
+  content, not a line ending, and stays, a comment's last character included: no later body edit
+  takes it for part of the ending after it. In an LF or a mixed body the value's endings are written
+  as given, so a CRLF value leaves an LF body mixed.
+- **A value's trailing edge is trimmed.** An answer loses the blank lines around it as it is written,
+  and a lone `\r` ending it with them; spaces ending its last line stay. A comment is written whole,
+  but line endings closing it at the end of the body are the body's trailing blank lines, which the
+  next body edit makes one line ending.
 - **Ticking a criterion changes only its checkbox.** Every other line of the body stays
   byte-identical, its edges aside, and the criterion keeps its own indentation and wording. Wrapped criteria
   match both as `get_tickets` returns them and re-joined onto one line — comparison collapses
@@ -861,7 +876,9 @@ not moves in the graph:
   none: `## Acceptance criteria` when it holds one; else that section, empty, when it exists; else
   the first section that holds one. `## Answer` and `## Comments` never count, since a resolve
   replaces the one and the other is a record. Each value becomes `<indent><bullet> [ ] <text>` after
-  the list's last criterion and its continuations, at its first criterion's indentation and bullet;
+  the list's last criterion and its continuations, at its first criterion's indentation and bullet,
+  and in a body mixing endings with the ending of the line it follows, except below the body's last
+  line under a CRLF fence, where that line then ends in `\n` and the added one in `\r\n`;
   into an empty `## Acceptance criteria` it goes at the section's end; with neither, into a new one
   above the Answer and the comment log, else at the end. A value holding `\n`, `\r`, U+2028 or U+2029 is
   `MultiLineCriterion`; one equal to any checkbox `tick` could match, or to another of the call,

@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 21. To check a vendored copy, compare this number with the one in the
+Tracker doc revision 23. To check a vendored copy, compare this number with the one in the
 `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale.
 
@@ -385,6 +385,10 @@ the last checkbox of the first section holding one, never in `## Answer` or `## 
 of these it adds `## Acceptance criteria` above those two. A `##` line inside a code fence starts no
 section. A value spanning lines, or one matching a checkbox already there or another of the call as
 `tick` matches, is refused and nothing is written.
+
+A comment is stored as written and an answer less the blank lines around it, with one exception: in a
+body written in CRLF, or one with no line ending under a CRLF fence, every line ending in the value
+is written as CRLF.
 
 ### Status
 

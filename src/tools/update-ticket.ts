@@ -27,7 +27,7 @@ const updateTicketFields = z.strictObject({
   resolve: z
     .strictObject({
       answer_gist: z.string().min(1).describe('One line: what landed, or what was decided.'),
-      answer: z.string().optional().describe('The full answer, written into the body verbatim.'),
+      answer: z.string().optional().describe('The full answer, written into the body.'),
     })
     .optional()
     .describe('Close the Ticket as a step on the route.'),
@@ -80,7 +80,7 @@ const updateTicketFields = z.strictObject({
     .string()
     .min(1)
     .optional()
-    .describe('Append to the comment log, stored exactly as written.'),
+    .describe('Append to the comment log; only line ends may change.'),
   tick: z
     .array(z.string().min(1))
     .optional()
