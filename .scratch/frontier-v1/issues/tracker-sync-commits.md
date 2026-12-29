@@ -43,10 +43,10 @@ The orchestration rules in `AGENTS.md` User Preferences are a further commit of 
 
 ## Acceptance criteria
 
-- [ ] The maintainer has said to execute
-- [ ] Each group above is its own commit, staged by name, on one branch off `master`
-- [ ] A file in two groups (marker line plus another change) has its hunks split between them
-- [ ] `git status` in the main checkout is clean afterwards, with nothing discarded
+- [x] The maintainer has said to execute
+- [x] Each group above is its own commit, staged by name, on one branch off `master`
+- [x] A file in two groups (marker line plus another change) has its hunks split between them
+- [x] `git status` in the main checkout is clean afterwards, with nothing discarded
 - [ ] One PR, opened only on the maintainer's word
 
 ## Comments
@@ -70,3 +70,12 @@ These two join the commit list: the search document as its own commit (credit `d
 - New Tickets: `frontier-v1`: `map-revision-stale`, `watcher-move-flaky`, `reclaim-says-held`, `worktree-claims`, `sibling-claims`; `frontier-search.search-capabilities`.
 - Comments or Edges on existing Tickets: `claim-blockers`, `tag-filter-rules` (now blocked by `search-capabilities`), `windows-test-ci` (retitled).
 - Separate and not part of this set: commit `8918d18` on `worktree-agent-a0df0c78b5f7bd546` (the `tick-lists-criteria` build with its Ticket), local and unpushed.
+
+2026-12-29, implementer: committed on `chore/tracker-sync`, rebased onto v4.1.0, after the maintainer's go-ahead of 2026-12-29 relayed by the orchestrator. Differences from the lists above:
+
+- `.agents/mcp.json` is pinned to 4.1.0, not 4.0.0. The direct install pins in `README.md` and `docs/installation.md` move to 4.1.0 in the next commit. The setup bootstrap commands stay on 0.5.0: the published 0.5.0 bootstrap refuses a 4.1.0 server, because it expects `migrate_effort` among the eight tools.
+- The architecture discussion is now `docs/research/2026-11-25-frontier-architecture-discussion.md`. The document already stated its date; no Ticket owns it, and its header says so.
+- `docs/research/2026-11-30-claim-coordination-stores.md` was on no list. It is committed with `2026-11-30-worktree-claims.md`.
+- An untracked draft of `edge-add-remove` was deleted. The version on `master` holds all of it, apart from the Status and the ticks the build changed.
+
+The PR is still open work.
