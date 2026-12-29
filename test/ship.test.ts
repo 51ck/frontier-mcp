@@ -23,8 +23,8 @@ function shippedTrackerDoc(): string {
 
 /**
  * Every object schema reachable from `node`, by path, with what it says of
- * additional properties. A union branch reads `path(anyOf 0)`, the values of an
- * open object `path{}`.
+ * additional properties. A union branch reads `path(anyOf 0)`, a tuple entry
+ * `path[0]`, the values of an open object `path{}`.
  */
 function objectsIn(node: unknown, path: string): Array<[string, unknown]> {
   if (typeof node !== 'object' || node === null) return [];
@@ -36,6 +36,9 @@ function objectsIn(node: unknown, path: string): Array<[string, unknown]> {
       : []),
     ...properties.flatMap(([key, child]) => objectsIn(child, `${path}.${key}`)),
     ...objectsIn(schema['items'], `${path}[]`),
+    ...((schema['prefixItems'] ?? []) as unknown[]).flatMap((entry, index) =>
+      objectsIn(entry, `${path}[${String(index)}]`),
+    ),
     ...['anyOf', 'oneOf', 'allOf'].flatMap(combinator =>
       ((schema[combinator] ?? []) as unknown[]).flatMap((branch, index) =>
         objectsIn(branch, `${path}(${combinator} ${String(index)})`),
@@ -392,6 +395,17 @@ describe('tool annotations', () => {
       [`tool.match(${combinator} 1)`, false],
       [`tool.match(${combinator} 2)`, undefined],
       [`tool.match(${combinator} 2).deep(${combinator} 0)`, undefined],
+    ]);
+  });
+
+  it('finds a loose object in a tuple, its rest entries included', () => {
+    const strict = { type: 'object', additionalProperties: false };
+    const loose = { type: 'object' };
+    const tuple = { type: 'array', prefixItems: [{ type: 'string' }, strict, loose], items: loose };
+    expect(objectsIn(tuple, 'tool.pair')).toEqual([
+      ['tool.pair[]', undefined],
+      ['tool.pair[1]', false],
+      ['tool.pair[2]', undefined],
     ]);
   });
 

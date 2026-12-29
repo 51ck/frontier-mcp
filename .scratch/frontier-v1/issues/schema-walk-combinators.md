@@ -61,3 +61,5 @@ The installed zod merges an intersection of two plain objects into one object sc
 ## Comments
 
 2026-12-29, orchestrator, triaged after an audit against 4.1.0: a loose object under a union escapes today's walk; a loose intersection is already caught. Test only. Wanted before the search builds, whose match argument is specified as a string or an array.
+
+2026-12-29, implementer-opus-small, after an independent review of `1ad59ad`: the walk skipped `prefixItems`, so a loose object in a tuple escaped. It now walks them, with paths such as `path[1]`, and a permanent test pins it. Checked with a temporary `z.tuple` of a string and a loose object on `get_board`, since removed: the new walk fails on `get_board.match[1]`, the walk of `1ad59ad` passes.
