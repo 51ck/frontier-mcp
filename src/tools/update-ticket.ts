@@ -6,7 +6,7 @@ import type { TriageRole } from '../domain.ts';
 import { cycleThrough, renderCycle, type EdgesOf } from '../edges.ts';
 import { frontierOf, holding, type Hold } from '../frontier.ts';
 import { fullNameOf, indexNames, type Names } from '../names.ts';
-import { flat, onOneLine, proseOnOneLine } from '../one-line.ts';
+import { flat, onOneLine, onOneLineOrFlat, proseOnOneLine } from '../one-line.ts';
 import {
   extraInput,
   extraProblems,
@@ -508,7 +508,7 @@ function alreadyHeld(read: TicketSummary): string | undefined {
     read.claimedAt === undefined || Number.isNaN(Date.parse(read.claimedAt))
       ? ''
       : ` since ${onOneLine(flat(read.claimedAt))}`;
-  return `already held by ${flat(onOneLine(read.claimedBy))}${since}`;
+  return `already held by ${onOneLineOrFlat(read.claimedBy)}${since}`;
 }
 
 /** Why an Edge holds: it names no Ticket, or the Status of each claimant not resolved. */

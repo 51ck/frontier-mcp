@@ -4,7 +4,7 @@ import type { Effort, Status, TicketSummary } from '../domain.ts';
 import { boardOrder } from '../board-order.ts';
 import { frontierOf } from '../frontier.ts';
 import { fullNameOf, indexNames, type Names } from '../names.ts';
-import { flat, onOneLine } from '../one-line.ts';
+import { flat, onOneLine, onOneLineOrFlat } from '../one-line.ts';
 import { groupedDiagnostics } from './diagnostics.ts';
 
 export const getBoardInputSchema = z.strictObject({
@@ -143,7 +143,7 @@ function renderLine(ticket: TicketSummary, board: Board): string {
       : undefined,
     ticket.answerGist === undefined ? undefined : `gist=${cell(ticket.answerGist)}`,
     ticket.droppedReason === undefined ? undefined : `dropped=${cell(ticket.droppedReason)}`,
-    ticket.claimedBy === undefined ? undefined : `claimed_by=${flat(onOneLine(ticket.claimedBy))}`,
+    ticket.claimedBy === undefined ? undefined : `claimed_by=${onOneLineOrFlat(ticket.claimedBy)}`,
   ].filter(part => part !== undefined);
 
   return parts.join('  ');

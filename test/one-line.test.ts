@@ -322,6 +322,30 @@ describe('stored text with a line break', () => {
     ).toContain(`\nalready held by ${shown}`);
   });
 
+  it('keeps every space of a quoted holder, and collapses them in one shown as it stands', async () => {
+    const { frontier } = await workspace({
+      [`${ISSUES}/T1.md`]: ticket('T1', 'Work', {
+        status: 'claimed',
+        claimed_by: y('ag\t  ent  x'),
+        claimed_at: '2026-01-01T00:00:00Z',
+      }),
+      [`${ISSUES}/T2.md`]: ticket('T2', 'More', {
+        status: 'claimed',
+        claimed_by: y('ag  ent  x'),
+        claimed_at: '2026-01-01T00:00:00Z',
+      }),
+    });
+    const board = await frontier.call('get_board', { effort: 'alpha' });
+    expect(board).toMatch(/^T1 .*  claimed_by="ag\\t  ent  x"$/m);
+    expect(board).toMatch(/^T2 .*  claimed_by=ag ent x$/m);
+    expect(
+      await frontier.call('update_ticket', { id: 'T1', claim: { by: 'ag\t  ent  x' } }),
+    ).toContain('\nalready held by "ag\\t  ent  x" since ');
+    expect(
+      await frontier.call('update_ticket', { id: 'T2', claim: { by: 'ag  ent  x' } }),
+    ).toContain('\nalready held by ag ent x since ');
+  });
+
   it('is named by the refusal when a quoted fog patch is typed back', async () => {
     const { frontier } = await workspace({
       '.scratch/alpha/map.md': `${map('There.')}\n## Not yet specified\n\n- a\tb\n`,

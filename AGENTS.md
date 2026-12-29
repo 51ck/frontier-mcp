@@ -483,8 +483,9 @@ Rendering rules that are load-bearing, not cosmetic:
   `onOneLine`: a JSON string with every such character escaped, so its exact text survives. One that
   is only read — title, gist, reason, `claimed_at` — is folded by `proseOnOneLine`, every whitespace
   run to one space, and quoted only if a control character is left. A Board line and a Map's
-  generated pointer fold the second group whatever it holds, and a Board line collapses whitespace
-  in `claimed_by` too. A filesystem error quotes the paths Node put in its message, at the one place
+  generated pointer fold the second group whatever it holds. A Board line and the `already held` line
+  also collapse whitespace in a `claimed_by` shown as it stands, never inside a quoted one
+  (`onOneLineOrFlat`), so a quoted holder is exact everywhere. A filesystem error quotes the paths Node put in its message, at the one place
   every tool registers (`registerTool` in `src/server.ts`). `graduate_fog` given a patch's quoted
   form is refused saying so, as a removed Edge is. A new
   field takes one of the two, and a message quoting text as JSON uses `quoted` there, never a bare

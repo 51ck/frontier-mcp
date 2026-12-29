@@ -33,6 +33,15 @@ export function flat(prose: string): string {
 }
 
 /**
+ * {@link onOneLine} for a place that collapses whitespace: only the text shown
+ * as it stands is folded, never the inside of a quoted one, which would then
+ * stand for some other text.
+ */
+export function onOneLineOrFlat(text: string): string {
+  return SPLITS_A_LINE.test(text) ? quoted(text) : flat(text);
+}
+
+/**
  * What is only read — a title, a gist, a reason, a time — as it
  * stands under the same test as {@link onOneLine}, else folded by {@link flat},
  * which reads better than escapes. A control character that is not whitespace
