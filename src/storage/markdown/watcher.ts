@@ -34,16 +34,17 @@ const DEFAULT_DEBOUNCE_MS = 50;
  *
  * Measured on macOS with twelve probe processes writing in parallel, 180
  * samples per bucket: a write 0ms after `watch()` returned lost the event 14%
- * of the time, 1ms lost 7%, 5ms lost 1%, and 25ms lost none — the window
- * closes before 25ms even under that load. These three sit at 2x, 10x and 40x
- * that margin, so a slower machine has room too. What these cost is bounded by
- * three re-scans — 13ms each at this repo's size on a fast core and 18ms on a
- * slow one, per the scan-cost paragraph in AGENTS.md, which is where the
- * hardware spread is recorded — but only a caller reading between every pair of them
- * pays all three. An invalidation drops the scan rather than taking one, so two
- * firing with no read between them cost one re-scan, not two, and a session
- * that first reads after the schedule has run out pays exactly one. Either way
- * it is per watch, not per event.
+ * of the time, 1ms lost 7%, 5ms lost 1%, and 25ms lost none. Under this
+ * repository's whole test suite the window is wider: 3 first watches in 15
+ * lost every write for 206ms, 257ms and 345ms, which only the last of these
+ * three outlasts. What they cost is bounded by three re-scans — 13ms each at
+ * this repo's size on a fast core and 18ms on a slow one, per the scan-cost
+ * paragraph in AGENTS.md, which is where the hardware spread is recorded — but
+ * only a caller reading between every pair of them pays all three. An
+ * invalidation drops the scan rather than taking one, so two firing with no
+ * read between them cost one re-scan, not two, and a session that first reads
+ * after the schedule has run out pays exactly one. Either way it is per
+ * attach, not per event.
  */
 const DEFAULT_SETTLE_MS: readonly number[] = [50, 250, 1000];
 
@@ -72,12 +73,16 @@ const NATIVE_RECURSIVE = process.platform === 'darwin' || process.platform === '
  * under the watched directory's own name, provided no watch on another path
  * held the inode when this one attached, which closing before attaching
  * ensures; an entry of the same name inside it reads the same, and costs only
- * a re-attach. Comparing inodes at re-sync
+ * a re-attach and the settle that follows one. Comparing inodes at re-sync
  * instead would miss an `rm -rf` and `mkdir` that reuses the inode number.
+ *
+ * `onAttach` is called after a re-sync that attached any watch, never for the
+ * first set: that one is settled by the caller, which attached it.
  */
 function watchDirectories(
   dir: string,
   onEvent: () => void,
+  onAttach: () => void,
 ): (StorageWatcher & { resync(): boolean }) | undefined {
   const watchers = new Map<string, FSWatcher>();
   const drop = (path: string) => {
@@ -127,7 +132,9 @@ function watchDirectories(
       return false;
     }
   };
+  let started = false;
   const resync = (): boolean => {
+    let attachedAny = false;
     // A directory can appear between a listing and its parent's attach, unseen
     // by any watch, so list again while the last pass attached anything.
     for (let pass = 0; pass < 4; pass++) {
@@ -151,14 +158,18 @@ function watchDirectories(
         if (!watchers.has(path) && attach(path)) attached = true;
       }
       if (!attached) break;
+      attachedAny = true;
     }
+    if (attachedAny && started) onAttach();
     return watchers.has(dir);
   };
   const close = () => {
     for (const watcher of watchers.values()) watcher.close();
     watchers.clear();
   };
-  return resync() ? { close, resync } : (close(), undefined);
+  const live = resync();
+  started = true;
+  return live ? { close, resync } : (close(), undefined);
 }
 
 /**
@@ -183,9 +194,10 @@ function watchDirectories(
  * added or removed. A change landing in that gap is dropped outright, never
  * replayed — so waiting longer can never recover it, and a server started and
  * hand-edited immediately would serve a stale Board until the *next* edit. So
- * every successful attach schedules an unconditional invalidation at each delay
- * in the settle schedule: the watcher assumes it missed an event while warming
- * up, rather than trusting a window it cannot observe.
+ * every successful attach, a re-sync's included, schedules an unconditional
+ * invalidation at each delay in the settle schedule: the watcher assumes it
+ * missed an event while warming up, rather than trusting a window it cannot
+ * observe.
  */
 export function watchStorage(
   root: string,
@@ -257,7 +269,7 @@ export function watchStorage(
         });
         storageWatcher = watcher;
       } else {
-        const tree = watchDirectories(storagePath, scheduleInvalidate);
+        const tree = watchDirectories(storagePath, scheduleInvalidate, settle);
         if (tree === undefined) return;
         storageWatcher = tree;
         resyncDirectories = tree.resync;
