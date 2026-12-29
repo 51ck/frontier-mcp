@@ -2,9 +2,10 @@
 frontier: ticket
 title: The strict-schema test does not walk anyOf, oneOf or allOf
 kind: build
-status: open
+status: resolved
 triage: ready-for-agent
 blocked_by: []
+answer_gist: The strict-schema test walks anyOf, oneOf, allOf and object-valued additionalProperties, and fails on a loose object under each.
 ---
 
 First noted in thread `43541d43-821f-40dc-95b1-fac2ab201fdc`, position 127, in the review of
@@ -38,9 +39,24 @@ loose union.
 
 ## Acceptance criteria
 
-- [ ] The walker descends into `anyOf`, `oneOf` and `allOf` entries and into an object-valued `additionalProperties`, with a readable path for each
-- [ ] Checked against a temporary non-strict object under a union, the test fails, and the result is recorded on this Ticket
-- [ ] The two assertions pass unchanged against today's schemas
+- [x] The walker descends into `anyOf`, `oneOf` and `allOf` entries and into an object-valued `additionalProperties`, with a readable path for each
+- [x] Checked against a temporary non-strict object under a union, the test fails, and the result is recorded on this Ticket
+- [x] The two assertions pass unchanged against today's schemas
+
+## Answer
+
+The walk is now `objectsIn` in `test/ship.test.ts`. A branch reads `path(anyOf 0)` and the values of an open object `path{}`. Two permanent tests check the walk on hand-made schemas, since no shipped schema holds a combinator.
+
+Checked by adding a temporary `match` argument to `get_board`, since removed, and running `test/ship.test.ts` with each walk:
+
+| Temporary argument | New walk reports as open | Old walk |
+| --- | --- | --- |
+| `z.union` of a string and a loose object | `get_board.match(anyOf 1)` | passes |
+| `z.discriminatedUnion` with one loose branch | `get_board.match(oneOf 0)` | passes |
+| `z.intersection` of two arrays of loose objects | `get_board.match(allOf 0)[]`, `get_board.match(allOf 1)[]` | passes |
+| `z.record` of loose objects | `get_board.match`, `get_board.match{}` | fails on `get_board.match` alone |
+
+The installed zod merges an intersection of two plain objects into one object schema, which the old walk already caught. `allOf` appears when the sides cannot be merged.
 
 ## Comments
 
