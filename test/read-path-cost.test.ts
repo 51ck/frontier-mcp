@@ -6,6 +6,7 @@ import { SERVER_VERSION } from '../src/server.ts';
 import {
   cleanupFixtures,
   connectFrontier,
+  makeFixtureTree,
   makeLegacyWorkspace,
   makeMarkedWorkspace,
 } from './support/harness.ts';
@@ -418,5 +419,62 @@ describe('the cost of adding and removing one Edge', () => {
       expect(text.split('\n').at(-1)).toBe(line);
       expect(tokens(text) - tokens(text.replace(`\n${line}`, ''))).toBe(cost);
     }
+  });
+});
+
+// The message has no worst case: it quotes each criterion whole, so it grows
+// with criterion length without bound, and a cut criterion could not be passed
+// back to tick. What is pinned is its size at ten 160-character criteria, and
+// that more criteria do not grow it. Checkbox lines under this repo's .scratch/
+// measured median 91 characters, p90 132, max 529, over 730. Every criterion
+// here also fits the ambiguous reference, so both failures list ten.
+function longCriterion(index: number): string {
+  return `Criterion ${String(index).padStart(2, '0')} is long enough to stand for a long one, padded`.padEnd(
+    160,
+    '.',
+  );
+}
+
+async function tickFailures(count: number): Promise<{ unmatched: string; ambiguous: string }> {
+  const ticket = [
+    '---',
+    'frontier: ticket',
+    'id: T1',
+    'title: Work',
+    'status: open',
+    '---',
+    '',
+    '## Acceptance criteria',
+    '',
+    ...Array.from({ length: count }, (_, index) => `- [ ] ${longCriterion(index + 1)}`),
+    '',
+  ].join('\n');
+  const root = await makeFixtureTree({ '.scratch/alpha/issues/T1.md': ticket });
+  const frontier = await connectFrontier({ cwd: root, env: {} });
+  return {
+    unmatched: await frontier.callExpectingError('update_ticket', {
+      id: 'T1',
+      tick: ['A criterion this Ticket does not hold'],
+    }),
+    ambiguous: await frontier.callExpectingError('update_ticket', {
+      id: 'T1',
+      tick: ['padded'],
+    }),
+  };
+}
+
+describe('the cost of a tick that matches nothing', () => {
+  it('is the same at ten 160-character criteria listed whether the Ticket holds eleven or forty', async () => {
+    const eleven = await tickFailures(11);
+    const forty = await tickFailures(40);
+    expect(forty.unmatched).toContain(' and 30 more');
+    expect(forty.ambiguous).toContain(' and 30 more');
+    // Only the count grows, "1 more" to "30 more".
+    expect(Math.abs(tokens(forty.unmatched) - tokens(eleven.unmatched))).toBeLessThanOrEqual(1);
+    expect(Math.abs(tokens(forty.ambiguous) - tokens(eleven.ambiguous))).toBeLessThanOrEqual(1);
+
+    // Measured: 436 tokens unmatched, 425 ambiguous, at eleven criteria or forty.
+    expect(tokens(forty.unmatched)).toBeCloseTo(436, -1);
+    expect(tokens(forty.ambiguous)).toBeCloseTo(425, -1);
   });
 });

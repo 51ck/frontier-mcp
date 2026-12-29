@@ -809,6 +809,12 @@ not moves in the graph:
   match both as `get_tickets` returns them and re-joined onto one line — comparison collapses
   whitespace, so house-style continuations are not a silent miss.
 - **Naming a criterion that does not exist fails**, rather than writing nothing and reporting success.
+  The failure lists the criteria `tick` could have matched, in file order, whitespace collapsed
+  onto one line and case kept, each a JSON string, so a `"` or `", "` inside one never blurs the
+  entries and one read back and passed to `tick` ticks it; a Ticket with none says so. A reference
+  fitting several quotes those candidates the same way. Each list names ten and counts the rest
+  (`quoteCriteria` in `serialize.ts`), so its size grows with criterion length, never count: ~435
+  tokens at ten 160-character criteria, pinned in `test/read-path-cost.test.ts`.
 - **Adding a criterion inserts lines and changes none** (`update_ticket` `add_criteria`). The criteria
   list is the checkboxes, outside code fences, of one `##` section, a `##` line in a fence starting
   none: `## Acceptance criteria` when it holds one; else that section, empty, when it exists; else
@@ -858,8 +864,8 @@ the run, so a dispatch from a feature branch would rewrite that branch. That job
 then commits, tags, pushes, and opens a GitHub Release. **Publishing genuinely comes before the
 commit** — release-it runs its plugins in the order `['npm', 'git', 'github', …]` — which is why the
 tree is dirty at publish time and why `--no-git-checks` is needed; see the release-it bullet in Work
-Guidance. Do not treat that changelog as tracker vocabulary — see `CONTEXT.md`. MCP install pins in
-the README stay manual after each release.
+Guidance. Do not treat that changelog as tracker vocabulary — see `CONTEXT.md`. The install
+pins and setup commands in the README and `docs/installation.md` stay manual after each release.
 
 The dispatch takes an increment of `auto`, `patch`, `minor` or `major`, defaulting to `auto`. `auto`
 passes **no** `--increment`, which is what hands the decision to `@release-it/conventional-changelog`
