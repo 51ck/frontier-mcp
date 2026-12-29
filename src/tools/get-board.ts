@@ -124,7 +124,7 @@ function labelled(label: string, prose: string): string {
  * whitespace collapsed first — a title containing a double space would
  * otherwise forge a field boundary that is not there.
  */
-function flat(prose: string): string {
+export function flat(prose: string): string {
   return prose.replace(/\s+/g, ' ').trim();
 }
 

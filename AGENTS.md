@@ -513,6 +513,15 @@ Rendering rules that are load-bearing, not cosmetic:
   `<name> unchanged`, the status fields as the driver read them and that line, with no `root:`
   line, since it wrote nothing. Measured: 3 tokens at one Edge, 8 at
   six, pinned in `test/read-path-cost.test.ts`.
+- **A re-claim says the Ticket was already held** (`frontier-v1.reclaim-says-held`). MCP over stdio
+  carries no session identity, so two sessions passing one `by` are one holder to the server, and
+  the second would otherwise read a fresh claim's result. A claim on a Ticket whose stored
+  `claimed_by` is its `by` adds `already held by <holder> since <claimed_at>`, the time stored
+  before the call, after the status fields and any `blocked_by=` line and before the warnings
+  (`alreadyHeld` in `src/tools/update-ticket.ts`). It comes from the Ticket as read, which the
+  revision check guarantees is the one replaced. The time is left out when missing or when
+  `Date.parse`, the stale flag's own test, rejects it. A fresh claim is unchanged. 15 tokens,
+  pinned in `test/read-path-cost.test.ts`.
 - **A `create_tickets` result lists each Ticket by full name**, `<effort>.<name>`, with its Edges as
   the Board renders them, so a dangling one shows as `name?` at once. It carries no warning: the
   ignored-`frontier.yml` line belongs to Boards.
@@ -688,6 +697,7 @@ Write rules, equally load-bearing:
   failure. The tool returns success with a warning that those blocks may be stale; a later
   successful refresh or Map mutation catches them up.
 - **Claims are flagged when stale, never auto-released.** 24h; use `release` to drop a claim explicitly.
+  A re-claim by the holder sets `claimed_at` to now, and is a claim's only renewal.
 - **A batch creation is all or none.** Every name and Edge is checked before anything is written,
   above the seam and again by the driver on a fresh read, so one refused name or a cycle leaves the
   workspace untouched. Siblings name each other by `name`; a call still passing `key` is refused.

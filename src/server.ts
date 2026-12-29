@@ -44,6 +44,7 @@ import {
 import { renderSpec, specDescription, specInputSchema } from './tools/spec.ts';
 import { withWorkspace } from './tools/workspace-line.ts';
 import {
+  alreadyHeld,
   editFor,
   changesEdges,
   edgesLine,
@@ -434,20 +435,19 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
         };
       }
 
+      let effect: string | undefined;
+      if (claim !== undefined) effect = alreadyHeld(ticket);
+      else if (resolve !== undefined || drop !== undefined) {
+        effect = graphEffect(tickets, ticket, written.ticket);
+      }
+
       return {
         content: [
           {
             type: 'text',
             text: withWorkspace(
               workspace,
-              renderUpdate(
-                written.ticket,
-                written.warnings,
-                resolve === undefined && drop === undefined
-                  ? undefined
-                  : graphEffect(tickets, ticket, written.ticket),
-                edges,
-              ),
+              renderUpdate(written.ticket, written.warnings, effect, edges),
             ),
           },
         ],

@@ -14,7 +14,7 @@ import {
   reservedKeyMessage,
   UPDATE_ARGUMENTS,
 } from './extra.ts';
-import { renderEdge, renderNamedFrom } from './get-board.ts';
+import { flat, renderEdge, renderNamedFrom } from './get-board.ts';
 import { tagsInput } from './tags.ts';
 
 const updateTicketFields = z.strictObject({
@@ -425,7 +425,8 @@ function notHeld(ticket: TicketSummary, names: Names, reference: string): Error 
 /**
  * Claiming is compare-and-set. A Ticket someone else holds is refused rather
  * than taken, so two parallel sessions can never both believe they hold it.
- * Re-claiming your own is allowed — it refreshes the timestamp.
+ * Re-claiming your own is allowed: it renews `claimed_at`, a claim's only
+ * renewal, and {@link alreadyHeld} says so.
  */
 function claimEdit(ticket: TicketSummary, by: string, now: string): TicketEdit {
   if (ticket.claimedBy !== undefined && ticket.claimedBy !== by) {
@@ -484,6 +485,22 @@ function releaseEdit(ticket: TicketSummary): TicketEdit {
   }
 
   return { status: 'open', claimedBy: null, claimedAt: null };
+}
+
+/**
+ * What a claim says when `read`, the Ticket as the write found it, was already
+ * held. Only its own holder gets that far, but two sessions passing one `by`
+ * are one holder here, so the second is told rather than left to believe it
+ * took the Ticket. The earlier time shows as stored, and only when it reads as
+ * one.
+ */
+export function alreadyHeld(read: TicketSummary): string | undefined {
+  if (read.claimedBy === undefined) return undefined;
+  const since =
+    read.claimedAt === undefined || Number.isNaN(Date.parse(read.claimedAt))
+      ? ''
+      : ` since ${flat(read.claimedAt)}`;
+  return `already held by ${flat(read.claimedBy)}${since}`;
 }
 
 /**
