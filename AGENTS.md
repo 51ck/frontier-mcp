@@ -18,7 +18,7 @@ Vocabulary is defined in [CONTEXT.md](./CONTEXT.md) and is binding on code, tool
 
 Root owns the application, tracker, and project configuration. The children
 [.agents/skills/AGENTS.md](./.agents/skills/AGENTS.md) and [scripts/AGENTS.md](./scripts/AGENTS.md)
-own installed upstream skills and runtime/setup scripts respectively.
+own installed upstream skills and runtime, setup and Linux-test scripts respectively.
 
 ## Core Contract
 
@@ -301,9 +301,12 @@ Stack, settled:
   below — cheap enough that the watcher debounces and drops the driver's whole scan; per-file event
   granularity, which is what chokidar actually buys, is worth nothing here. A watch is **not live
   when `watch()` returns** — on macOS libuv registers the FSEvents stream off-thread, and a change
-  landing in that window is dropped outright rather than replayed. So every attach also schedules a
-  few unconditional invalidations on a settle schedule; without them a server started and
-  hand-edited immediately serves a stale Board until the next edit.
+  landing in that window is dropped outright rather than replayed. So every attach, a per-directory
+  re-sync that attaches any watch included, also schedules a few unconditional invalidations on a
+  settle schedule; without them a server started and hand-edited immediately serves a stale Board
+  until the next edit. The window was measured at up to 345ms while this suite runs, so no fixed
+  wait makes a macOS watch live: `quiesce` in `test/watcher.test.ts` rewrites a probe Ticket there
+  until a watch carries it.
   `{ recursive: true }` is used only on macOS and Windows, where it is native. On Linux it is
   Node's JavaScript emulation, which from 24.22.0 throws `ENOTDIR` inside its own event callback
   when a watched directory is replaced by a same-named file — uncatchable, so the server died
@@ -317,9 +320,13 @@ Stack, settled:
   registered it first; a storage directory that can no longer be listed hands back to the root watch
   until it reappears (T109). `watcherPerDirectory` exists so `test/watcher.test.ts` runs that mode
   on macOS; it accepts only `true`, so no option can select the recursive watch where it is not
-  native. How many watches it holds is counted there, as Node's active `FSEventWrap` handles and,
-  on Linux, the process's inotify watches in `/proc/self/fdinfo`; which directories they cover is
-  not observable through the harness and is held by code inspection alone.
+  native. After a re-sync those tests prove different things by platform: on Linux they outwait the
+  settle before writing, so only the new watch can surface the write; on macOS they write at once,
+  so a pass proves the write surfaces, whether the watch or the settle carried it. The settle after
+  a re-sync has a test of its own on every platform, whose debounce outlasts it. How many watches
+  it holds is counted there, as Node's active `FSEventWrap` handles and, on Linux, the process's
+  inotify watches in `/proc/self/fdinfo`; which directories they cover is not observable through
+  the harness and is held by code inspection alone.
 - **`tsc` alone** for the build, no bundler. The SDK stopped being a heavy dependency at the scoped
   split: `/server` brings a runtime closure of three packages — itself, `/core` and zod — where the
   v1 monolith brought 91, express and hono among them. There is nothing left that bundling would
@@ -1052,7 +1059,8 @@ rules:
   to the implementer.
 - **Environment knowledge.** Reusable environment knowledge and reproducible infrastructure fixes
   are documented, not rediscovered. This covers a Docker context preflight (`docker context ls`,
-  not only the default daemon) and a reusable Linux testing script.
+  not only the default daemon) and a reusable Linux testing script; `scripts/linux-test.sh` is that
+  script and makes that preflight itself.
 - **Session closeout.** Research is preserved and completed work integrated. Merged branches and
   worktrees are cleaned up only after checking that no unique or uncommitted work would be lost.
   Material untracked findings are filed in FrontierMCP.
@@ -1065,8 +1073,8 @@ rules:
   an unrelated change needs none. Code inspection is not a runtime test: a relevant platform
   acceptance criterion that could not be run on that platform stays unticked and is stated as
   unverified. Resolving a Ticket with such a criterion unverified needs an explicit exception
-  documented on the Ticket, never a ticked criterion. Linux runs use the Linux testing script that
-  **Environment knowledge** requires; Windows runs come from CI, since no local Windows machine is
+  documented on the Ticket, never a ticked criterion. Linux runs use `scripts/linux-test.sh` and
+  cite the Node version it prints; Windows runs come from CI, since no local Windows machine is
   available.
 
 ## Child DOX Index
@@ -1075,7 +1083,8 @@ rules:
   maintenance. Root retains ownership of `.agents/mcp.json`, `skills-lock.json`, and `docs/agents/`.
 - `src/` and `test/` remain root-owned; Work Guidance above covers them. `src/storage/` earns its own
   doc the day a second driver lands.
-- [scripts/AGENTS.md](./scripts/AGENTS.md) covers runtime compatibility and setup scripts.
+- [scripts/AGENTS.md](./scripts/AGENTS.md) covers runtime compatibility and setup scripts,
+  and the Linux test script.
 - Root-owned files: [CONTEXT.md](./CONTEXT.md) (glossary), [docs/adr/](./docs/adr/) (decision records),
   [docs/agents/](./docs/agents/) (skill configuration — tracker conventions, triage labels, domain docs,
   FrontierMCP consumer friction), [docs/research/](./docs/research/) (dated findings behind a decision
