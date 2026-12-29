@@ -3,9 +3,10 @@ frontier: ticket
 id: T4pe7az
 title: A tool result tells the agent which server version it is talking to
 kind: build
-status: open
+status: resolved
 triage: ready-for-agent
 blocked_by: []
+answer_gist: Every list_efforts result (populated, empty, no tracker) ends its root line with `frontier-mcp <version>`, from the SERVER_VERSION the handshake reports. 5 tokens, pinned. No other result changes. Tracker doc revision 15. Commit 222a316.
 ---
 
 goals: usable, effective
@@ -22,10 +23,25 @@ Workaround taken: inspect the OS process and the package cache by hand.
 
 ## Done when
 
-- [ ] An agent can learn the running server version from a tool result, without a client-side resource or handshake API
-- [ ] The version shown is the one the handshake reports, from the same single source
-- [ ] The cost is one short line at most, on a call an agent makes once per session rather than on every read
-- [ ] The tracker doc says where to look
+- [x] An agent can learn the running server version from a tool result, without a client-side resource or handshake API
+- [x] The version shown is the one the handshake reports, from the same single source
+- [x] The cost is one short line at most, on a call an agent makes once per session rather than on every read
+- [x] The tracker doc says where to look
+
+## Answer
+
+Commit `222a316`.
+
+- **Shapes:**
+  - Populated: `root: /r  frontier-mcp 3.0.0`
+  - Empty: `root: /r  frontier-mcp 3.0.0` then `(no efforts)`
+  - No tracker: `root: /r (resolved by .git)  frontier-mcp 3.0.0`, still four lines
+- **Why a suffix, not a line.** It adds no line, so the no-tracker result stays four lines. The version has no spaces, so it is always the last token, and a root path with spaces still parses.
+- **One source.** `SERVER_VERSION` (`src/server.ts`) is read from the package's own `package.json`, which npm always ships. The handshake uses the same constant. `test/list-efforts.test.ts` compares the line with `client.getServerVersion()?.version`. `workspaceLine` is unchanged, so a write's `root:` line is too.
+- **Cost.** 5 tokens, on `list_efforts` only, pinned in `test/read-path-cost.test.ts` with room for pre-release versions.
+- **Docs.** AGENTS.md gains a rendering-rule bullet, and its `node:fs` paragraph now names `src/server.ts` as the third exception (it already read `package.json` before this change). The tracker doc is at revision 15.
+
+Checks: `pnpm run check`, `pnpm test` (726) and `taskpolicy -b pnpm test` pass. Reviewed; the two minor findings were fixed.
 
 ## Comments
 
@@ -51,9 +67,9 @@ The version is in the MCP handshake only. Confirmed on 2026-11-13: a session ran
 
 **Acceptance criteria:**
 The four in the body stand. Add:
-- [ ] The version in the result equals `serverInfo.version` from the handshake, asserted in one test
-- [ ] The no-tracker result still reads as four lines of guidance, with the version not displacing any of them
-- [ ] The added cost is measured in tokens and stated
+- [x] The version in the result equals `serverInfo.version` from the handshake, asserted in one test
+- [x] The no-tracker result still reads as four lines of guidance, with the version not displacing any of them
+- [x] The added cost is measured in tokens and stated
 
 **Out of scope:**
 - Checking the registry for a newer version, or warning about staleness
