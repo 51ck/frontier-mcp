@@ -114,9 +114,10 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
     // body mixing both is edited as it stands.
     const crlf = /\r\n/.test(body) && !/(?<!\r)\n/.test(body);
     if (crlf) body = body.replaceAll('\r\n', '\n');
-    // Only the outer edges are trimmed, and only newlines at the end — trailing
-    // spaces on the last line of a comment are part of what the author wrote.
-    body = body.replace(/^\s+/, '').replace(/(?:\r?\n)+$/, '');
+    // Only the outer edges are trimmed: whole blank lines at the start, never the
+    // first line's indentation, and only newlines at the end — trailing spaces on
+    // the last line of a comment are part of what the author wrote.
+    body = withoutLeadingBlankLines(body).replace(/(?:\r?\n)+$/, '');
     // Before the ticks, so a criterion this call adds is one it may tick.
     body = withAddedCriteria(body, edit.addCriteria);
     body = withTicks(body, edit.tick);
@@ -133,7 +134,7 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
     for (const key of removals) target.delete(key);
     for (const write of writes) target.set(write.key, write.node(target));
     const bom = contents.startsWith('\uFEFF') ? '\uFEFF' : '';
-    updated = `${bom}---\n${render(target)}\n---\n\n${body.replace(/^\s+/, '').replace(/\n+$/, '')}\n`;
+    updated = `${bom}---\n${render(target)}\n---\n\n${withoutLeadingBlankLines(body).replace(/\n+$/, '')}\n`;
   } else {
     const fence =
       writes.length === 0 && removals.length === 0
@@ -169,6 +170,11 @@ function listWrite(document: Document, key: string, entries: readonly string[]):
   const flow = isSeq(existing) ? existing.flow === true : true;
   refuseIfAliased(document, key);
   return { key, value: [...entries], node: probe => listNode(probe, entries, flow) };
+}
+
+/** The body from its first line that is not blank, that line's own indentation kept. */
+function withoutLeadingBlankLines(body: string): string {
+  return body.replace(/^\s*(?:\n|$)/, '');
 }
 
 function lineEnding(raw: string): string {
@@ -1004,7 +1010,7 @@ export function serializeNew(
     refuseReserved(key);
     document.set(key, document.createNode(value, { aliasDuplicateObjects: false }));
   }
-  const prose = body?.trim() ?? '';
+  const prose = withoutLeadingBlankLines(body ?? '').trimEnd();
   const rendered = document.toString({ lineWidth: 0, flowCollectionPadding: false });
   const build = (frontmatter: string) =>
     prose === '' ? `---\n${frontmatter}---\n` : `---\n${frontmatter}---\n\n${prose}\n`;

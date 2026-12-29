@@ -2,9 +2,10 @@
 frontier: ticket
 title: A body edit keeps the first body line's indentation
 kind: build
-status: open
+status: resolved
 triage: ready-for-agent
 blocked_by: []
+answer_gist: Body edits and creation strip only whole blank lines above the body, so its first line keeps its indentation.
 ---
 
 ## Problem
@@ -15,10 +16,16 @@ Every body edit (a comment, a tick, a resolve answer, `add_criteria`) runs `body
 
 ## Done when
 
-- [ ] A comment, a tick, an answer and `add_criteria` on a Ticket whose body opens with an indented line keep that indentation byte for byte
-- [ ] The blank lines above the first body line still become exactly one, as AGENTS.md states
-- [ ] Pinned by a test through the harness, beside the existing body-edge tests in `test/fence-edit.test.ts`
-- [ ] `create_tickets` keeps the first body line's indentation too: `serializeNew` trims the body although the argument is described as written verbatim
+- [x] A comment, a tick, an answer and `add_criteria` on a Ticket whose body opens with an indented line keep that indentation byte for byte
+- [x] The blank lines above the first body line still become exactly one, as AGENTS.md states
+- [x] Pinned by a test through the harness, beside the existing body-edge tests in `test/fence-edit.test.ts`
+- [x] `create_tickets` keeps the first body line's indentation too: `serializeNew` trims the body although the argument is described as written verbatim
+
+## Answer
+
+`withoutLeadingBlankLines` in `src/storage/markdown/serialize.ts` replaces the `/^\s+/` trim in both branches of `applyEdit` and the `trim()` in `serializeNew`. A line holding only spaces or tabs is still a blank line. The end of the body is trimmed as before.
+
+`test/fence-edit.test.ts` pins it for LF and CRLF bodies: a comment, a tick, an answer, `add_criteria`, none, one or several blank lines above the body, and `create_tickets`. 20 of the new cases fail on the old code. The branch for a file with no frontmatter has no test, because no tool can write such a file.
 
 ## Comments
 

@@ -619,6 +619,67 @@ describe('a body written in CRLF', () => {
   });
 });
 
+describe.each([
+  ['LF', '\n'],
+  ['CRLF', '\r\n'],
+])('a body opening with an indented line, in %s', (_name, eol) => {
+  const text = (...lines: string[]) => lines.join(eol);
+  const fence = text('---', 'frontier: ticket', 'title: One', 'status: open', '---', '');
+  const nested = text('  - [ ] Outer', '    - [ ] Inner', '', 'Prose.', '');
+  const code = text('\tcode();', '', 'Prose.', '');
+
+  const edits: ReadonlyArray<[string, Record<string, unknown>, string]> = [
+    ['a comment', { comment: 'Noted.' }, text(nested, '## Comments', '', 'Noted.', '')],
+    ['a tick', { tick: ['Inner'] }, nested.replace('[ ] Inner', '[x] Inner')],
+    ['a tick of that line', { tick: ['Outer'] }, nested.replace('[ ] Outer', '[x] Outer')],
+    [
+      'an answer',
+      { resolve: { answer_gist: 'done', answer: 'Did it.' } },
+      text(nested, '## Answer', '', 'Did it.', ''),
+    ],
+    [
+      'add_criteria',
+      { add_criteria: ['Another'] },
+      nested.replace(`Inner${eol}`, `Inner${eol}  - [ ] Another${eol}`),
+    ],
+  ];
+
+  it.each(edits)('keeps the indentation through %s', async (_edit, args, expected) => {
+    const { frontier, read } = await setup({ 'one.md': fence + eol + nested });
+    await frontier.call('update_ticket', { id: 'one', ...args });
+    const after = await read('one.md');
+    expect(after.slice(after.indexOf(`${eol}---${eol}`) + `${eol}---${eol}`.length)).toBe(
+      eol + expected,
+    );
+  });
+
+  it.each([
+    ['no blank line', ''],
+    ['one', eol],
+    ['several, some holding spaces', text('', '   ', '\t', '', '')],
+  ])('makes the blank lines above it exactly one, from %s', async (_blank, above) => {
+    const { frontier, read } = await setup({ 'one.md': fence + above + code });
+    await frontier.call('update_ticket', { id: 'one', comment: 'Noted.' });
+    expect(await read('one.md')).toBe(fence + eol + text(code, '## Comments', '', 'Noted.', ''));
+  });
+
+  it.each([
+    ['as given', ''],
+    ['below blank lines', text('', '  ', '')],
+  ])('keeps the indentation through create_tickets, %s', async (_given, above) => {
+    const { frontier, read } = await setup({});
+    await frontier.call('create_tickets', {
+      effort: 'alpha',
+      tickets: [{ name: 'made', title: 'Made', body: above + nested }],
+    });
+    const after = await read('made.md');
+    // The fence create_tickets writes is LF; the body keeps the endings it was given.
+    expect(after.slice(after.indexOf('\n---\n') + '\n---\n'.length)).toBe(
+      `\n${nested.trimEnd()}\n`,
+    );
+  });
+});
+
 describe('an untouched key named __proto__', () => {
   it('is compared on read-back, so a drop that rebinds its alias is refused', async () => {
     const lines = [
