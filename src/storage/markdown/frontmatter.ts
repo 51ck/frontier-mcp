@@ -56,6 +56,18 @@ export function splitFrontmatter(contents: string): Split {
   };
 }
 
+/** Prose from its first line that is not blank, that line's own indentation kept. */
+export function withoutLeadingBlankLines(prose: string): string {
+  return prose.replace(/^\s*(?:\n|$)/, '');
+}
+
+/** Prose without the blank lines around it, every line it keeps whole: indentation and trailing spaces. */
+export function withoutOuterBlankLines(prose: string): string {
+  const kept = withoutLeadingBlankLines(prose);
+  const lastLine = kept.indexOf('\n', kept.trimEnd().length);
+  return lastLine === -1 ? kept : kept.slice(0, lastLine).replace(/\r$/, '');
+}
+
 /**
  * Frontmatter that is not a YAML mapping — malformed, or a scalar, or a list —
  * reads as no fields rather than failing the whole scan. Whether that excludes

@@ -30,3 +30,12 @@ Every body edit (a comment, a tick, a resolve answer, `add_criteria`) runs `body
 ## Comments
 
 2026-12-29, orchestrator, triaged after an audit against 4.1.0: reproduced on comment, tick, resolve and add_criteria, and at a second place on creation. With nested checkboxes only the first loses its indent, which changes the list's structure.
+
+2026-12-29, implementer-opus-small, after an independent review failed `504eb77`. This adds to the Answer above and replaces its line "The end of the body is trimmed as before", which no longer holds for creation:
+
+- `resolve.answer` was still trimmed whole. It now loses only the blank lines around it, so its first line keeps its indentation and its last line keeps its trailing spaces.
+- `create_tickets` now drops only trailing blank lines from a body. It used to drop trailing spaces on the last line too.
+- `get_tickets` shows the first body line with its indentation. A `sections` read is unchanged, since text above the first heading is in no section.
+- A comment or an answer that opens the body, on an empty or blank-only one included, sits one blank line below the fence. It used to leave three.
+
+Pinned in `test/fence-edit.test.ts` for LF and CRLF. 24 of its cases fail on the source of `504eb77`.
