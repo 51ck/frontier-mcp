@@ -114,12 +114,16 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
     edit.answer !== undefined ||
     edit.comment !== undefined;
   let body = split.body;
+  // A body written uniformly in CRLF is edited as LF and written back in CRLF,
+  // so a tick matches its line and an append keeps every existing ending. A
+  // body with no line ending of its own takes the fence's. A body mixing both
+  // is edited as it stands.
+  const crlf = body.includes('\n') ? !/(?<!\r)\n/.test(body) : lineEnding(raw ?? '') === '\r\n';
   if (bodyEdited) {
-    // A body written uniformly in CRLF is edited as LF and written back in CRLF,
-    // so a tick matches its line and an append keeps every existing ending. A
-    // body mixing both is edited as it stands.
-    const crlf = /\r\n/.test(body) && !/(?<!\r)\n/.test(body);
-    if (crlf) body = body.replaceAll('\r\n', '\n');
+    // The values too, or a CRLF of their own would come back as `\r\r\n`.
+    const asEdited = (prose: string | undefined) =>
+      crlf ? prose?.replaceAll('\r\n', '\n') : prose;
+    body = asEdited(body) ?? '';
     // Only the outer edges are trimmed: whole blank lines at the start, never the
     // first line's indentation, and only newlines at the end — trailing spaces on
     // the last line of a comment are part of what the author wrote.
@@ -129,8 +133,8 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
     body = withTicks(body, edit.tick);
     // The answer goes in before the comment log so the log stays at the bottom,
     // which is where the skills append and where a reader looks for it.
-    body = withAnswer(body, edit.answer);
-    body = withComment(body, edit.comment);
+    body = withAnswer(body, asEdited(edit.answer));
+    body = withComment(body, asEdited(edit.comment));
     if (crlf) body = body.replaceAll('\n', '\r\n');
   }
 
@@ -150,7 +154,7 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
       contents.slice(0, bounds.rawStart) + fence + contents.slice(closeStart, bounds.bodyStart);
     if (!bodyEdited) updated = head + body;
     else {
-      const eol = lineEnding(raw);
+      const eol = crlf ? '\r\n' : lineEnding(raw);
       updated = `${head.endsWith('\n') ? head : head + eol}${eol}${body}${eol}`;
     }
   }
@@ -979,8 +983,9 @@ function quoteCriteria(criteria: readonly Criterion[]): string {
 
 /**
  * Append to the comment log, creating its heading the first time. The comment
- * is stored exactly as written — nothing is prepended, appended, or reformatted
- * around it, including `/triage`'s mandatory disclaimer, which is the skill's
+ * is stored exactly as written, but for the line endings {@link applyEdit} gives
+ * it in a CRLF body — nothing is prepended, appended, or reformatted around it,
+ * including `/triage`'s mandatory disclaimer, which is the skill's
  * own to write and not ours to inject.
  */
 function withComment(body: string, comment: string | undefined): string {

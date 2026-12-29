@@ -47,10 +47,6 @@ function file(lines: readonly string[], eol = '\n', body = 'Body prose.'): strin
   return ['---', ...lines, '---', '', body, ''].join(eol);
 }
 
-function asLf(value: string): string {
-  return value.replaceAll('\r\n', '\n');
-}
-
 /** The fence's lines, by the line ending the file uses. */
 function fenceLines(contents: string, eol = '\n'): string[] {
   const lines = contents.split(eol);
@@ -749,9 +745,130 @@ describe.each([
     const after = await read('one.md');
     const close = `${eol}---${eol}`;
     const written = after.slice(after.indexOf(close) + close.length);
-    expect(written.startsWith(eol)).toBe(true);
-    // Which ending an empty body's new lines take is not this test's question.
-    expect(asLf(written)).toBe(asLf(eol + expected));
+    expect(written).toBe(eol + expected);
+  });
+});
+
+/** What follows the closing `---` line once the call has landed. */
+async function bodyAfter(contents: string, args: Record<string, unknown>): Promise<string> {
+  const { frontier, read } = await setup({ 'one.md': contents });
+  await frontier.call('update_ticket', { id: 'one', ...args });
+  const after = await read('one.md');
+  return after.slice((/\n---\r?\n/.exec(after)?.index ?? 0) + 1).replace(/^---\r?\n/, '');
+}
+
+describe('the line endings of a value written to the body', () => {
+  const lines = ['---', 'frontier: ticket', 'title: One', 'status: open', '---', ''];
+  const CRLF_FENCE = lines.join('\r\n');
+  const LF_FENCE = lines.join('\n');
+
+  const values: ReadonlyArray<[string, string]> = [
+    ['CRLF', 'one\r\n\r\ntwo\r\nthree'],
+    ['LF', 'one\n\ntwo\nthree'],
+    ['both', 'one\r\n\ntwo\nthree'],
+  ];
+  const sections: ReadonlyArray<[string, (value: string) => Record<string, unknown>, string]> = [
+    ['comment', value => ({ comment: value }), '## Comments'],
+    ['answer', value => ({ resolve: { answer_gist: 'done', answer: value } }), '## Answer'],
+  ];
+  const cases = sections.flatMap(([name, args, heading]) =>
+    values.map(([holding, value]) => [name, holding, args(value), heading, value] as const),
+  );
+
+  describe.each([
+    ['CRLF', CRLF_FENCE],
+    ['LF', LF_FENCE],
+  ])('under a fence in %s', (_fence, fence) => {
+    it.each(cases)(
+      'are CRLF in a CRLF body: %s holding %s',
+      async (_name, _holding, args, heading) => {
+        expect(await bodyAfter(`${fence}\r\nBody.\r\n`, args)).toBe(
+          `\r\nBody.\r\n\r\n${heading}\r\n\r\none\r\n\r\ntwo\r\nthree\r\n`,
+        );
+      },
+    );
+  });
+
+  it.each(cases)(
+    'are as given in an LF body: %s holding %s',
+    async (_name, _holding, args, heading, value) => {
+      expect(await bodyAfter(`${LF_FENCE}\nBody.\n`, args)).toBe(
+        `\nBody.\n\n${heading}\n\n${value}\n`,
+      );
+    },
+  );
+
+  it('are CRLF when the value joins or replaces a section already there', async () => {
+    const old = ['', '## Answer', '', 'Old.', '', '## Comments', '', 'First.', ''].join('\r\n');
+    const args = { resolve: { answer_gist: 'done', answer: 'a\r\nb' }, comment: 'c\r\nd\ne' };
+    expect(await bodyAfter(CRLF_FENCE + old, args)).toBe(
+      old.replace('Old.', 'a\r\nb').replace('First.', 'First.\r\n\r\nc\r\nd\r\ne'),
+    );
+  });
+
+  it.each([
+    ['inside a line', 'one\rtwo\r\nthree', 'one\rtwo\r\nthree'],
+    ['before a CRLF', 'one\r\r\ntwo', 'one\r\r\ntwo'],
+    ['at the end', 'one\ntwo\r', 'one\r\ntwo\r'],
+  ])('keep a carriage return that ends no line, %s', async (_where, comment, stored) => {
+    expect(await bodyAfter(`${CRLF_FENCE}\r\nBody.\r\n`, { comment })).toBe(
+      `\r\nBody.\r\n\r\n## Comments\r\n\r\n${stored}\r\n`,
+    );
+  });
+
+  describe.each([
+    ['no body', ''],
+    ['spaces alone', '  '],
+    ['one line with no ending', 'Body.'],
+  ])('are CRLF in a CRLF file with %s', (_body, body) => {
+    const above = body.trim() === '' ? '' : `${body}\r\n\r\n`;
+
+    const edits: ReadonlyArray<[string, Record<string, unknown>, string]> = [
+      ...cases.map(([name, holding, args, heading]): [string, Record<string, unknown>, string] => [
+        `${name} holding ${holding}`,
+        args,
+        `${heading}\r\n\r\none\r\n\r\ntwo\r\nthree\r\n`,
+      ]),
+      [
+        'add_criteria',
+        { add_criteria: ['one', 'two'] },
+        '## Acceptance criteria\r\n\r\n- [ ] one\r\n- [ ] two\r\n',
+      ],
+    ];
+
+    it.each(edits)('%s', async (_name, args, expected) => {
+      const { frontier, read } = await setup({ 'one.md': CRLF_FENCE + body });
+      await frontier.call('update_ticket', { id: 'one', ...args });
+      const after = await read('one.md');
+      expect(after).not.toMatch(/(?<!\r)\n/);
+      expect(after.endsWith(`\r\n---\r\n\r\n${above}${expected}`)).toBe(true);
+    });
+  });
+
+  it('are CRLF in a CRLF file that ends at its closing delimiter', async () => {
+    const { frontier, read } = await setup({ 'one.md': CRLF_FENCE.trimEnd() });
+    await frontier.call('update_ticket', { id: 'one', comment: 'one' });
+    expect(await read('one.md')).toBe(`${CRLF_FENCE}\r\n## Comments\r\n\r\none\r\n`);
+  });
+
+  describe.each([
+    ['no body', ''],
+    ['spaces alone', '  '],
+    ['a criterion', '\r\n- [ ] Old\r\n'],
+  ])('never let a criterion hold one, in a CRLF file with %s', (_body, body) => {
+    it.each([
+      ['CRLF', 'one\r\ntwo'],
+      ['LF', 'one\ntwo'],
+      ['a carriage return', 'one\rtwo'],
+    ])('%s', async (_holding, value) => {
+      const { frontier, read } = await setup({ 'one.md': CRLF_FENCE + body });
+      const error = await frontier.callExpectingError('update_ticket', {
+        id: 'one',
+        add_criteria: [value],
+      });
+      expect(error).toContain('line');
+      expect(await read('one.md')).toBe(CRLF_FENCE + body);
+    });
   });
 });
 
