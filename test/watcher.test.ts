@@ -68,18 +68,53 @@ async function waitFor<T>(
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-/** Short, so {@link quiesce} can outwait it. */
-const SETTLE_MS = [10, 50];
+/**
+ * Short, so {@link quiesce} can outwait it, but reaching past the time a watch
+ * can stay deaf after it attaches: on macOS, while the rest of this suite ran,
+ * a first watch lost every write for up to 345ms.
+ */
+const SETTLE_MS = [10, 50, 500];
 
 /**
  * Outwait the settle, then read, so the cache holds a scan only a watch can
  * drop — and in per-directory mode every drop a watch provokes runs after a
  * re-sync. Without the read, a settle that already dropped the scan lets the
  * next Board show a change no watch heard.
+ *
+ * An inotify watch is live once `watch()` returns, so on Linux that is enough.
+ * An FSEvents one goes live at a moment no wait can bound, and an event before
+ * it is lost for good, so elsewhere a probe Ticket in `effort` is rewritten
+ * until a watch carries one of the rewrites.
  */
-async function quiesce(frontier: ConnectedFrontier): Promise<void> {
-  await sleep(Math.max(...SETTLE_MS) * 2);
+async function quiesce(frontier: ConnectedFrontier, root: string, effort = 'alpha') {
+  await sleep(Math.max(...SETTLE_MS) + 2 * DEBOUNCE_MS);
   await frontier.call('list_efforts');
+  if (process.platform === 'linux') return;
+
+  const deadline = Date.now() + WAIT_MS;
+  const probe = async (attempt: number): Promise<void> => {
+    const title = `Probe ${String(attempt)}.`;
+    writeFileSync(join(root, `.scratch/${effort}/issues/99-probe.md`), ticket('PROBE', title));
+    try {
+      await waitFor(boardOf(frontier, effort), text => text.includes(title), Date.now() + 250);
+    } catch (error) {
+      if (Date.now() >= deadline) throw error;
+      await probe(attempt + 1);
+    }
+  };
+  await probe(1);
+}
+
+/**
+ * Comes between a re-sync and the write that should be heard after it. On
+ * Linux it waits out the settle a re-sync schedules, so only the new watch can
+ * surface the write, which proves the re-synced directory is watched. On macOS
+ * it waits for nothing: a write dropped while FSEvents rebuilds its stream is
+ * the settle's to recover, and a wait would let the settle run out first. So
+ * there a pass proves the write surfaces, not that the watch heard it.
+ */
+async function quiesceWhereProvable(frontier: ConnectedFrontier, root: string) {
+  if (process.platform === 'linux') await quiesce(frontier, root);
 }
 
 function connectWatching(root: string, options: { perDirectory?: true } = {}) {
@@ -224,10 +259,11 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
     // is written with the directory, in one turn, and can only be seen
     // through a watch's invalidation, so the write after it lands in a
     // directory a watch already covers rather than in a scan still to come.
-    await quiesce(frontier);
+    await quiesce(frontier, root);
     mkdirSync(join(root, '.scratch/beta/issues'), { recursive: true });
     writeFileSync(join(root, '.scratch/beta/issues/00-T3-marker.md'), ticket('T3', 'Marker'));
     await waitFor(boardOf(frontier, 'beta'), text => text.includes('Marker'));
+    await quiesceWhereProvable(frontier, root);
     await writeFile(
       join(root, '.scratch/beta/issues/01-T2-later.md'),
       ticket('T2', 'In a new directory'),
@@ -245,13 +281,14 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
     const root = await makeFixtureTree({ [FILE]: ticket('T1', 'Open work') });
     const frontier = await connectWatching(root, { perDirectory: true });
     expect(await frontier.call('get_board', { effort: 'alpha' })).toContain('Open work');
-    await quiesce(frontier);
+    await quiesce(frontier, root);
 
     const issues = join(root, '.scratch/alpha/issues');
     rmSync(issues, { recursive: true });
     mkdirSync(issues);
     writeFileSync(join(issues, '02-T2-new.md'), ticket('T2', 'In the new issues'));
     await waitFor(boardOf(frontier, 'alpha'), text => text.includes('In the new issues'));
+    await quiesceWhereProvable(frontier, root);
 
     writeFileSync(join(issues, '02-T2-new.md'), ticket('T2', 'Edited in the new issues'));
     const board = await waitFor(boardOf(frontier, 'alpha'), text =>
@@ -268,11 +305,12 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
     });
     const frontier = await connectWatching(root, { perDirectory: true });
     expect(await frontier.call('get_board', { effort: 'alpha' })).toContain('Open work');
-    await quiesce(frontier);
+    await quiesce(frontier, root);
 
     renameSync(join(root, '.scratch/alpha'), join(root, '.scratch/old'));
     renameSync(join(root, '.scratch/other'), join(root, '.scratch/alpha'));
     await waitFor(boardOf(frontier, 'alpha'), text => text.includes('Other work'));
+    await quiesceWhereProvable(frontier, root);
 
     writeFileSync(
       join(root, '.scratch/alpha/issues/03-T4-moved.md'),
@@ -296,7 +334,7 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
     });
     const frontier = await connectWatching(root, { perDirectory: true });
     expect(await frontier.call('get_board', { effort: 'other' })).toContain('Other work');
-    await quiesce(frontier);
+    await quiesce(frontier, root, 'other');
 
     writeFileSync(join(root, '.scratch/other/map.md'), map('Moved.'));
     await sleep(5);
@@ -313,13 +351,13 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
       ),
     );
     await waitFor(boardOf(frontier, 'alpha'), text => text.includes('Moved.'));
-    await quiesce(frontier);
+    await quiesce(frontier, root);
 
     rmSync(join(root, '.scratch/alpha'), { recursive: true });
     mkdirSync(join(root, '.scratch/alpha/issues'), { recursive: true });
     writeFileSync(join(root, '.scratch/alpha/map.md'), map('Replaced.'));
     await waitFor(boardOf(frontier, 'alpha'), text => text.includes('Replaced.'));
-    await quiesce(frontier);
+    await quiesce(frontier, root);
 
     writeFileSync(join(root, '.scratch/alpha/map.md'), map('Edited after the replacement.'));
     const board = await waitFor(boardOf(frontier, 'alpha'), text =>
@@ -332,7 +370,7 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
     const root = await makeFixtureTree({ [FILE]: ticket('T1', 'Before removal') });
     const frontier = await connectWatching(root, { perDirectory: true });
     expect(await frontier.call('get_board', { effort: 'alpha' })).toContain('Before removal');
-    await quiesce(frontier);
+    await quiesce(frontier, root);
 
     const storage = join(root, '.scratch');
     rmSync(storage, { recursive: true });
@@ -344,7 +382,7 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
     writeFileSync(join(root, FILE), ticket('T1', 'Recreated'));
     await waitFor(boardOf(frontier, 'alpha'), text => text.includes('Recreated'));
     // Re-attaching settles again.
-    await quiesce(frontier);
+    await quiesce(frontier, root);
     writeFileSync(join(root, FILE), ticket('T1', 'Edited once watched again'));
     await waitFor(boardOf(frontier, 'alpha'), text => text.includes('Edited once watched again'));
 
@@ -353,6 +391,7 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
     mkdirSync(join(storage, 'alpha/issues'), { recursive: true });
     writeFileSync(join(root, FILE), ticket('T1', 'Recreated at once'));
     await waitFor(boardOf(frontier, 'alpha'), text => text.includes('Recreated at once'));
+    await quiesceWhereProvable(frontier, root);
     writeFileSync(join(root, FILE), ticket('T1', 'Edited after the quick swap'));
     const board = await waitFor(boardOf(frontier, 'alpha'), text =>
       text.includes('Edited after the quick swap'),
@@ -368,7 +407,7 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
     });
     const frontier = await connectWatching(root, { perDirectory: true });
     expect(await frontier.call('get_board', { effort: 'alpha' })).toContain('Round 0');
-    await quiesce(frontier);
+    await quiesce(frontier, root);
 
     // The storage directory, two Efforts and their issues/.
     const watching = {

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Reusable executable checks for FrontierMCP runtime compatibility.
+Reusable executable checks for FrontierMCP runtime compatibility, and the Linux run of the test suite.
 
 ## Ownership
 
@@ -132,6 +132,16 @@ These scripts provide runtime probes and setup helpers for T88–T91.
   The `setup-runtime` CI job provisions fnm on macOS, Linux, and Windows before this check and has
   passed on all three; results from other managers remain fixture evidence. It installs the released
   package in a temporary home.
+- `linux-test.sh [--node VERSION] [--runs COUNT] [-- VITEST_ARGS...]` runs vitest in a throwaway
+  container of the official `node:VERSION` image (default 24.15.0; `24` is the newest 24.x) and
+  exits non-zero if any run failed, printing that run's whole output. It uses `DOCKER_CONTEXT` when
+  set, else the first context whose engine answers, the selected one first, and starts no engine.
+  The working tree, uncommitted and untracked files included and ignored ones not, is copied in by
+  `tar` without xattrs rather than bind-mounted, so filesystem events are Linux's own; dependencies
+  are installed there by pnpm 10 as the non-root `node` user, because root ignores the permissions
+  the `EACCES` tests set. It needs a registry for the image and the packages, removes its container
+  on exit and leaves the image cached. CI does not use it: `runtime.yml` already runs the suite on
+  Linux.
 - The compiled package is verified from Node 20.20.2 on 20.x, 22.17.1 on 22.x, and 24.15.0 on 24.x.
   A probe result for another major is evidence to assess, not an expansion of that contract.
 
@@ -147,6 +157,8 @@ These scripts provide runtime probes and setup helpers for T88–T91.
   `node scripts/frontier-setup-offline-check.cjs`.
 - CI `package-runtime` runs `package-runtime-check.mjs` on the built tarball; locally, `pnpm run
   test:runtime`.
+- Manual, for a change Platform acceptance in the root document sends to Linux:
+  `scripts/linux-test.sh --node 24.15.0 --runs 5`, then `--node 24`.
 - Manual only:
   `FRONTIER_NODE16=/path/to/node16 FRONTIER_NODE24=/path/to/node24 pnpm run test:setup` for the
   source-checkout setup smoke, which installs a released package from the registry.

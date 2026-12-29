@@ -2,9 +2,10 @@
 frontier: ticket
 title: The per-directory watcher test for a moved Effort times out under full-suite load
 kind: build
-status: open
+status: resolved
 triage: ready-for-agent
 blocked_by: []
+answer_gist: "Lost events, two causes: a re-sync that attaches a watch now settles like the first attach, and the watcher tests no longer assume a macOS watch is live after 100ms."
 ---
 
 ## Observed
@@ -37,16 +38,58 @@ is asked to meet. Not checked: `taskpolicy -b pnpm test`, Linux, CI history for 
 
 ## Acceptance criteria
 
-- [ ] The cause is stated with evidence: test budget, or a missed event in the watcher
+- [x] The cause is stated with evidence: test budget, or a missed event in the watcher
 - [ ] `pnpm test` passes ten consecutive runs on this machine, and `taskpolicy -b pnpm test` passes
-- [ ] If the watcher was at fault, the fix is run on Linux and that run is cited
-- [ ] No timeout is raised without the cause being named
+- [x] If the watcher was at fault, the fix is run on Linux and that run is cited
+- [x] No timeout is raised without the cause being named
+- [x] The watcher file passes 20 of 20 runs on macOS under the file write/delete churn, which fails the unfixed source
+- [x] Full `pnpm test` passes 20 consecutive runs on macOS
+- [x] Linux, Node 24.15.0 and the newest 24.x: the full suite passes 5 runs and the watcher file 20 runs on each, cited
+- [x] On Linux the moved-Effort test fails when a moved or replaced directory is left unwatched, so the settle does not stand in for the watch
+- [x] The cause of the T99 failure is established separately from the T109 ones
+- [x] No test or wait budget is raised and no vitest group is added
+- [x] `taskpolicy -b pnpm test`: no watcher test fails
+
+## Answer
+
+Built as prototyped, plus a second correction in the tests. The failures had two causes, both an event lost for good rather than a slow one.
+
+**1. A re-sync attach was not settled** (watcher). As the investigation says; `resync()` now calls `settle()` whenever a later pass attached a watch. It accounts for the waits after a re-sync: the second write in "issues/ removed and made again", "an Effort moved into a watched path" and "storage directory removed and recreated", and the swap rounds of "holds one watch per scanned directory".
+
+**2. The tests took a first watch to be live after 100ms** (tests, macOS only). `quiesce` outwaited a 50ms settle and then made the change under test. Measured while the full suite ran, 3 first watches in 15 lost every write for 206, 257 and 345ms. No re-sync comes before these waits, so the first correction cannot reach them. This is the T99 failure (its Marker wait), which runs the recursive mode on macOS and has no re-sync at all, and also the first wait of the T109 tests, "an Effort replaced after a move the re-sync ran ahead of" included. With the first correction alone and the old tests, 6 of 6 full runs under heavy load still failed, T99 among them. Production's last settle, at 1000ms, outlasts the measured window, so its schedule is unchanged. In the tests the settle now reaches 500ms, and off Linux `quiesce` rewrites a probe Ticket until a watch carries it. No wait or test budget was raised.
+
+After a re-sync, on Linux the tests outwait the settle before writing, which proves the new watch heard the write. On macOS they write at once and prove only that the write surfaces, as decided; that immediate write is also what pins correction 1.
+
+Failing runs / runs, 2026-12-29, Apple M4 Pro, macOS Node 24.15.0; load is the 1-minute average:
+
+| Configuration | Unfixed | Fixed |
+|---|---|---|
+| macOS, watcher file, 4 churn loops | 5/6 (load 31-74) | 0/20 (load 14-34) |
+| macOS, full suite, consecutive | 10/10 (load 35-72), 2/6 (load 12-14) | 0/20 (load 10-20) |
+| macOS, full suite, both trees side by side | 7/8 | 0/8 (load 13-22) |
+| macOS, full suite, three suites and 6 churn loops at once | 6/6 | 0/6 (load 25-82) |
+| macOS, new tests on the unfixed source, churn | 5/5 | |
+| Linux, Node 24.15.0, full / watcher file | not run | 0/5, 0/20 |
+| Linux, Node 24.24.0, full / watcher file | not run | 0/5, 0/20 |
+| macOS, `taskpolicy -b`, full suite | 1/1 | 3/5, no watcher test |
+
+Linux is `scripts/linux-test.sh`, written for this Ticket: Docker context `kiri`, aarch64, 2 CPUs.
+
+Mutation on Linux, Node 24.15.0: with the drop of a removed or moved directory's watch taken out, all five T109 tests fail. Take out the quiet wait too and the moved-Effort test passes, so that wait is what keeps it proving the watch.
+
+**Exception: the criterion pairing ten consecutive runs with `taskpolicy -b` stays unticked.** Its first half holds. `taskpolicy -b pnpm test` does not pass reliably: 2 of 4 runs passed at load 10-16, and one started at load 79 failed 58 tests. Every failure is in other files, at vitest's 5s default. The unfixed source, run once at load 14, failed on the same test as the fixed one, "round-trip through update_ticket on a Ticket with an empty list" in `test/tags.test.ts`. That is a separate problem and no budget was raised for it here.
+
+Not verified: Linux under file churn; Windows, where the suite does not run and the watch is one native recursive one, so the source change is not reached.
 
 ## Comments
 
 2026-11-30, orchestrator: investigated on the maintainer's direction (prioritised ahead of routine builds). Opus investigator, throwaway worktree off `67428bf`, left clean. Nothing is built; a prototype exists only as a patch. Triage is `ready-for-human` for the decisions at the end.
 
 Decision, maintainer, 2026-12-29: build the settle-on-re-sync correction as prototyped, with the three sibling tests in the same build. Orchestrator's choice on question 2, open to the maintainer's veto: where inotify runs (Linux) the test waits for quiet before the write and so proves the moved-in directory is watched; on macOS it accepts the weaker proof, stated in the test. New measurements the same day: at 4.1.0 the full suite on this machine fails in most runs (9 of 10 by one agent's count, 3 of 4 by another's), always in the per-directory T109 tests and once in a T99 one, so the scope is every per-directory watcher test, not the one in the title.
+
+2026-12-29, implementer-opus-watcher: the runs in the Answer were made before one last change to the tests. On Linux the T99 test writes into a directory a re-sync has just started watching, so the new settle could carry that write and hide a missing watch. It now waits for quiet there too. Mutation on Linux, Node 24.15.0, new directories never watched: the T99 test passed without that wait and fails with it.
+
+The matrix was run again on the final tree, failing runs / runs: macOS watcher file under 4 churn loops 0/20 (load 5-18); macOS full suite 0/20 consecutive (load 7-20); Linux Node 24.15.0 full 0/5 and watcher file 0/20; Linux Node 24.24.0 full 0/5 and watcher file 0/20; `taskpolicy -b pnpm test` 1/1 at load 8, the same `test/tags.test.ts` test and nothing else. So on the fixed source `-b` failed 4 of 6 runs in all, never in a watcher test.
 
 ## Verdict
 
