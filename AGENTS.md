@@ -834,7 +834,8 @@ not moves in the graph:
   lines have. Under an LF fence its last line keeps a `\r\n`; under a CRLF fence
   the file ends in `\r\n`, and text put below the last line leaves that line ending in `\n`.
   A body holding no line ending — empty, spaces, one unended line — is
-  CRLF when the fence holds a CRLF. A field write leaves the body whole.
+  CRLF when a line between the fence's delimiters, the last one aside, ends in `\r\n`; the endings of
+  that last line and of the delimiters are not looked at. A field write leaves the body whole.
 - **A comment or an answer written to a CRLF body takes its line endings**, whatever the fence
   uses: each `\r\n` and each `\n` in the value is written `\r\n`. A `\r` with no `\n` after it is
   content, not a line ending, and stays, a comment's last character included: no later body edit
@@ -861,7 +862,8 @@ not moves in the graph:
   the first section that holds one. `## Answer` and `## Comments` never count, since a resolve
   replaces the one and the other is a record. Each value becomes `<indent><bullet> [ ] <text>` after
   the list's last criterion and its continuations, at its first criterion's indentation and bullet,
-  and in a body mixing endings with the ending of the line it follows;
+  and in a body mixing endings with the ending of the line it follows, except below the body's last
+  line under a CRLF fence, where that line then ends in `\n` and the added one in `\r\n`;
   into an empty `## Acceptance criteria` it goes at the section's end; with neither, into a new one
   above the Answer and the comment log, else at the end. A value holding `\n`, `\r`, U+2028 or U+2029 is
   `MultiLineCriterion`; one equal to any checkbox `tick` could match, or to another of the call,

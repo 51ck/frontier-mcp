@@ -116,7 +116,8 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
   let body = split.body;
   // A body written uniformly in CRLF is edited as LF and written back in CRLF,
   // so a tick matches its line and an append keeps every existing ending. A
-  // body with no line ending of its own takes the fence's. A body mixing both
+  // body with no line ending of its own takes the fence's, as `raw` has it:
+  // without the ending of the fence's last line. A body mixing both
   // is edited as it stands.
   const fenceEol = lineEnding(raw ?? '');
   const crlf = body.includes('\n') ? !/(?<!\r)\n/.test(body) : fenceEol === '\r\n';
@@ -910,8 +911,10 @@ function withAddedCriteria(
     const list = listed.filter(criterion => sectionOf[criterion.line] === sectionOf[first.line]);
     const last = list.at(-1) ?? first;
     const [, indent, bullet] = /^(\s*)([-*])/.exec(lines[first.line] ?? '') ?? [];
-    // In a body mixing endings, a new line ends as the line it follows does. In
-    // one edited as LF, a `\r` there is that line's content and not copied.
+    // In a body mixing endings, a new line ends as the line it follows does,
+    // except below the body's last line under a CRLF fence: its `\r\n` is cut
+    // by now, so it ends in `\n` and the new line takes the `\r\n`. In a body
+    // edited as LF, a `\r` there is that line's content and not copied.
     const eol = !editedAsLf && (lines[last.end] ?? '').endsWith('\r') ? '\r' : '';
     const added = add.map(value => `${indent ?? ''}${bullet ?? '-'} [ ] ${value}${eol}`);
     return [...lines.slice(0, last.end + 1), ...added, ...lines.slice(last.end + 1)].join('\n');

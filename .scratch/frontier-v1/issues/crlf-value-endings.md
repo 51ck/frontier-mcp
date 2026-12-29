@@ -53,7 +53,7 @@ The last three rows show the result after `body-indent-stripped`. On `975522c` t
 Which body is CRLF:
 
 - One whose every `\n` is part of a `\r\n`, whatever the fence uses. The blank line under the fence and the last line ending are CRLF there too, even under an LF fence, where they used to come out LF.
-- One with no line ending at all (empty, spaces, or a single unended line) when the fence holds a CRLF.
+- One with no line ending at all (empty, spaces, or a single unended line) when a line between the fence's delimiters, the last one aside, ends in `\r\n`. The endings of that last line and of the delimiters are not looked at, so a fence whose only CRLF is there gives LF.
 
 What happens to a value's own line endings:
 
@@ -62,6 +62,6 @@ What happens to a value's own line endings:
 - Trimmed: a value's trailing edge. An answer loses the blank lines around it as it is written, and a lone `\r` ending it with them. A comment is written whole, but line endings closing it at the end of the body become one at the next body edit.
 - Preserved: in an LF or a mixed body the value is written with the endings it was given, as before, so a CRLF value leaves an LF body mixed.
 
-In a mixed body, `tick` and `add_criteria` find a criterion whether its line ends in `\r\n` or `\n`, and one whose text ends in a lone `\r`. Before, a CRLF criterion above the last line was not seen, so it could not be ticked and could be added twice. A criterion added below another takes the ending of the line it follows. Under an LF fence the last line of a mixed body keeps its `\r\n`.
+In a mixed body, `tick` and `add_criteria` find a criterion whether its line ends in `\r\n` or `\n`, and one whose text ends in a lone `\r`. Before, a CRLF criterion above the last line was not seen, so it could not be ticked and could be added twice. A criterion added below another takes the ending of the line it follows, except below the body's last line under a CRLF fence: that line then ends in `\n` and the added one in `\r\n`. Under an LF fence the last line of a mixed body keeps its `\r\n`.
 
 `add_criteria` still refuses a value holding a line break.
