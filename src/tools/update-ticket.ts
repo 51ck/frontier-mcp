@@ -4,7 +4,7 @@ import type { Kind, TicketEdit, TicketSummary } from '../domain.ts';
 import { STATUSES, TRIAGE_ROLES } from '../domain.ts';
 import type { TriageRole } from '../domain.ts';
 import { cycleThrough, renderCycle, type EdgesOf } from '../edges.ts';
-import { frontierOf } from '../frontier.ts';
+import { frontierOf, holding, type Hold } from '../frontier.ts';
 import { fullNameOf, indexNames, type Names } from '../names.ts';
 import {
   extraInput,
@@ -14,7 +14,7 @@ import {
   reservedKeyMessage,
   UPDATE_ARGUMENTS,
 } from './extra.ts';
-import { renderEdge, renderNamedFrom } from './get-board.ts';
+import { firstNamed, flat, renderEdge, renderNamedFrom } from './get-board.ts';
 import { tagsInput } from './tags.ts';
 
 const updateTicketFields = z.strictObject({
@@ -425,7 +425,8 @@ function notHeld(ticket: TicketSummary, names: Names, reference: string): Error 
 /**
  * Claiming is compare-and-set. A Ticket someone else holds is refused rather
  * than taken, so two parallel sessions can never both believe they hold it.
- * Re-claiming your own is allowed — it refreshes the timestamp.
+ * Re-claiming your own is allowed: it renews `claimed_at`, a claim's only
+ * renewal, and {@link alreadyHeld} says so.
  */
 function claimEdit(ticket: TicketSummary, by: string, now: string): TicketEdit {
   if (ticket.claimedBy !== undefined && ticket.claimedBy !== by) {
@@ -484,6 +485,61 @@ function releaseEdit(ticket: TicketSummary): TicketEdit {
   }
 
   return { status: 'open', claimedBy: null, claimedAt: null };
+}
+
+/**
+ * What a claim says when `read`, the Ticket as the write found it, was already
+ * held: claimed, not merely naming a holder a hand edit left on an open one.
+ * Only its own holder gets that far, but two sessions passing one `by` are one
+ * holder here, so the second is told rather than left to believe it took the
+ * Ticket. The earlier time shows as stored, and only when it reads as one.
+ */
+function alreadyHeld(read: TicketSummary): string | undefined {
+  if (read.status !== 'claimed' || read.claimedBy === undefined) return undefined;
+  const since =
+    read.claimedAt === undefined || Number.isNaN(Date.parse(read.claimedAt))
+      ? ''
+      : ` since ${flat(read.claimedAt)}`;
+  return `already held by ${flat(read.claimedBy)}${since}`;
+}
+
+/** Why an Edge holds: it names no Ticket, or the Status of each claimant not resolved. */
+function whyHeld({ claimants }: Hold): string {
+  if (claimants.length === 0) return 'no such Ticket';
+  const unresolved = new Set(
+    claimants.map(({ status }) => status).filter(status => status !== 'resolved'),
+  );
+  return [
+    ...(claimants.length > 1 ? ['duplicated'] : []),
+    ...[...unresolved].map(status => (status === 'dropped' ? 'dropped, never unblocks' : status)),
+  ].join(', ');
+}
+
+/**
+ * What a claim says beyond the Status it set: that the Ticket was already held,
+ * and which blockers would have kept it off the Frontier. Nothing on a fresh
+ * claim of a takeable Ticket.
+ *
+ * Neither refuses. `scan` is as stale about other Tickets as a Board, unless the
+ * call changed Edges and the driver read the workspace to settle them, and a
+ * blocked Ticket may be claimed on purpose. The Edges are those written, and
+ * every Status is as read, so a Ticket blocked by itself does not give the
+ * Status this claim set as the reason.
+ */
+export function claimEffect(
+  scan: readonly TicketSummary[],
+  read: TicketSummary,
+  written: TicketSummary,
+): string | undefined {
+  const names = indexNames(scan);
+  const holds = holding(written, names).map(
+    hold => `${renderEdge(hold.edge, written, names)} (${whyHeld(hold)})`,
+  );
+  const lines = [
+    alreadyHeld(read),
+    holds.length === 0 ? undefined : `claimed while blocked by: ${firstNamed(holds, ', ')}`,
+  ].filter(line => line !== undefined);
+  return lines.length === 0 ? undefined : lines.join('\n');
 }
 
 /**

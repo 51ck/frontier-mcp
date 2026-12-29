@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 19. To check a vendored copy, compare this number with the one in the
+Tracker doc revision 20. To check a vendored copy, compare this number with the one in the
 `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale.
 
@@ -72,7 +72,8 @@ takes keys of your choosing.
 1. `list_efforts` — pick an Effort.
 2. `get_board` on that Effort — read the Frontier (`>` marker).
 3. `get_tickets` on the Tickets you will work — read bodies only for those.
-4. `update_ticket` with `claim` before starting work.
+4. `update_ticket` with `claim` before starting work, `by` naming this session alone (see
+   [Claims](#claims)).
 5. `update_ticket` with `resolve` or `drop` when done; `reopen` when a closed Ticket needs another pass; `release` when a claim should be dropped without closing; tick criteria and comment as you go.
 6. `create_tickets` when a skill publishes a new breakdown; `edit_map` / `spec` for header docs.
 
@@ -191,8 +192,46 @@ that holds a comma, whitespace, a quote, a control character or a line separator
 in which no control character or line separator is left raw. Tags never change Status, Edges or what is takeable. A
 Board line does not show them: showing and filtering by tag is left to the `frontier-search` Effort.
 
-Claims are compare-and-set — a parallel session that already holds the Ticket wins. Writes carry the
-`revision` from the last read; a mismatch is refused, never retried over the caller's edit.
+Writes carry the `revision` from the last read; a mismatch is refused, never retried over the
+caller's edit.
+
+### Claims
+
+A claim is compare-and-set: a Ticket another holder has is refused, and of two sessions claiming at
+once one wins. The holder is the `by` string and nothing else, because the server cannot tell two
+sessions apart. **Pass a `by` no other session uses**, such as `claude-7f3a`: the agent's name and a
+few random characters, chosen once and kept for the whole session. A bare `claude` or `codex-ship`
+is the same holder in every session that passes it.
+
+A claim of a Ticket already `claimed` by the same `by` succeeds and adds a line, giving the time it
+had until then:
+
+```
+already held by claude-7f3a since 2026-11-30T10:00:00.000Z
+```
+
+If you did not claim it earlier in this session, another session passing the same `by` may be
+working on it: check before you start. The time is left out when the stored `claimed_at` is missing
+or is not a date. A fresh claim has no such line.
+
+A re-claim sets `claimed_at` to now, and is the only thing that renews a claim: a comment or a tick
+does not. A Board flags a claim older than 24 hours as stale and never releases it, so re-claim a
+Ticket you are still working on.
+
+A blocked Ticket can be claimed, and the claim says what holds it, one reason per blocker that is
+not resolved:
+
+```
+claimed while blocked by: T9 (open), cache? (no such Ticket), beta.auth (dropped, never unblocks)
+```
+
+A blocker shows as on a Board, `T9@beta` or `beta.auth` from another Effort; `duplicated` marks a
+name several files have, which holds until all of them are resolved. The line names ten and counts
+the rest. A re-claim shows it too, below the `already held` line, and a claim of a takeable Ticket
+has neither. An Edge holding a line break or control character shows as a JSON string, here and on a
+Board. Unless the claim was deliberate, `release` it and take a Ticket from the Frontier. The
+line is computed from the server's cached view of the other Tickets, or from a fresh read when the
+same call changes Edges, which are then judged as the call left them.
 
 ## Diagnostics
 
@@ -362,7 +401,8 @@ Used by `/wayfinder`. The **Map** is a file with one **child** file per Ticket.
   `type:` recording which wayfinder type it is.
 - **Blocking**: the `blocked_by` list. A Ticket is unblocked when every Ticket it lists is `resolved`.
 - **Frontier**: Tickets that are `open`, unblocked, and unclaimed. A Board lists blockers first.
-- **Claim**: set `status: claimed` with `claimed_by` and `claimed_at`, and save, before any work.
+- **Claim**: set `status: claimed` with a `claimed_by` no other session uses and `claimed_at`, and
+  save, before any work.
 - **Resolve**: append the answer under `## Answer`, set `status: resolved` and a one-line
   `answer_gist`, then add the pointer line to the Map's Decisions-so-far.
 - **Rule out of scope**: set `status: dropped` with a `dropped_reason`, and add the line to the Map's

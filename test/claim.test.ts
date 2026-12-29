@@ -1,9 +1,17 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { TicketSummary } from '../src/domain.ts';
+import type { StorageDriver } from '../src/storage/driver.ts';
+import { createMarkdownDriver } from '../src/storage/markdown/driver.ts';
 import { map, ticket } from './support/fixtures.ts';
-import { cleanupFixtures, connectFrontier, makeFixtureTree } from './support/harness.ts';
+import {
+  cleanupFixtures,
+  connectFrontier,
+  makeFixtureTree,
+  type ConnectedFrontier,
+} from './support/harness.ts';
 
 afterEach(cleanupFixtures);
 
@@ -77,5 +85,366 @@ describe('claiming a Ticket', () => {
     const entries = await readdir(join(root, '.scratch/alpha/issues'));
 
     expect(entries).toEqual(['01-T1-takeable.md']);
+  });
+});
+
+/** `T1` as another call left it: these lines in its fence beside the title. */
+async function heldTicket(fields: Parameters<typeof ticket>[2]) {
+  const root = await makeFixtureTree({
+    '.scratch/alpha/map.md': map('Somewhere.'),
+    '.scratch/alpha/issues/01-T1-takeable.md': ticket('T1', 'Takeable', fields),
+  });
+  return { root, frontier: await connectFrontier({ cwd: root, env: {} }) };
+}
+
+describe('what a claim says', () => {
+  it('is the Ticket, its Status and its holder alone when the claim is fresh', async () => {
+    const { root, frontier } = await oneOpenTicket();
+
+    const text = await frontier.call('update_ticket', { id: 'T1', claim: { by: 'agent-7' } });
+
+    const at = /^claimed_at: (.*)$/m.exec(await readFile(fileFor(root), 'utf8'))?.[1] ?? '?';
+    expect(text).toBe(
+      `root: ${root}\nT1 updated\nstatus=claimed  claimed_by=agent-7  claimed_at=${at}`,
+    );
+  });
+
+  it('names the holder and the earlier time when that holder already had it', async () => {
+    const { root, frontier } = await heldTicket({
+      status: 'claimed',
+      claimed_by: 'codex-ship',
+      claimed_at: '2026-11-30T10:00:00.000Z',
+    });
+
+    const text = await frontier.call('update_ticket', { id: 'T1', claim: { by: 'codex-ship' } });
+
+    const at = /^claimed_at: (.*)$/m.exec(await readFile(fileFor(root), 'utf8'))?.[1] ?? '?';
+    // Renewed: a re-claim is the only thing that moves claimed_at.
+    expect(Date.now() - Date.parse(at)).toBeLessThan(60_000);
+    expect(text.split('\n').slice(1)).toEqual([
+      'T1 updated',
+      `status=claimed  claimed_by=codex-ship  claimed_at=${at}`,
+      'already held by codex-ship since 2026-11-30T10:00:00.000Z',
+    ]);
+  });
+
+  it('tells a second session passing the same holder, giving the first claim its time', async () => {
+    const { root, frontier } = await oneOpenTicket();
+
+    const first = await frontier.call('update_ticket', { id: 'T1', claim: { by: 'claude' } });
+    const at = /claimed_at=(\S+)/.exec(first)?.[1] ?? '?';
+    expect(first).not.toContain('already held');
+
+    const other = await connectFrontier({ cwd: root, env: {} });
+    const second = await other.call('update_ticket', { id: 'T1', claim: { by: 'claude' } });
+    expect(second.split('\n').at(-1)).toBe(`already held by claude since ${at}`);
+  });
+
+  it('reads as fresh to one of several parallel claims passing the same holder', async () => {
+    const { frontier } = await oneOpenTicket();
+    const claim = () => frontier.call('update_ticket', { id: 'T1', claim: { by: 'claude' } });
+
+    const attempts = await Promise.allSettled([claim(), claim(), claim(), claim()]);
+
+    const taken = attempts.filter(attempt => attempt.status === 'fulfilled');
+    expect(taken.filter(attempt => !attempt.value.includes('already held'))).toHaveLength(1);
+    // A loser refused because the file moved learns who holds it when it retries.
+    expect(await claim()).toContain('\nalready held by claude since ');
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['unreadable', 'yesterday'],
+  ])('gives no time when the stored claimed_at is %s', async (_, claimed_at) => {
+    const { frontier } = await heldTicket({
+      status: 'claimed',
+      claimed_by: 'agent-7',
+      ...(claimed_at === undefined ? {} : { claimed_at }),
+    });
+
+    const text = await frontier.call('update_ticket', { id: 'T1', claim: { by: 'agent-7' } });
+
+    expect(text.split('\n').slice(3)).toEqual(['already held by agent-7']);
+  });
+
+  it('is one line whatever a hand edit stored', async () => {
+    const { frontier } = await heldTicket({
+      status: 'claimed',
+      claimed_by: '"two\\nlines"',
+      claimed_at: '"2026-11-30\\n10:00"',
+    });
+
+    const text = await frontier.call('update_ticket', { id: 'T1', claim: { by: 'two\nlines' } });
+
+    expect(text.split('\n').at(-1)).toBe('already held by two lines since 2026-11-30 10:00');
+  });
+
+  it('says nothing of an earlier holder once the claim was released', async () => {
+    const { frontier } = await oneOpenTicket();
+
+    await frontier.call('update_ticket', { id: 'T1', claim: { by: 'agent-7' } });
+    await frontier.call('update_ticket', { id: 'T1', release: true });
+
+    const text = await frontier.call('update_ticket', { id: 'T1', claim: { by: 'agent-7' } });
+    expect(text).not.toContain('already held');
+  });
+
+  it('takes a holder a hand edit left on an open Ticket for no claim', async () => {
+    const { frontier } = await heldTicket({
+      status: 'open',
+      claimed_by: 'agent-7',
+      claimed_at: '2026-11-30T10:00:00.000Z',
+    });
+    expect(await frontier.call('get_board', { effort: 'alpha' })).toContain('\n> T1  ');
+
+    const text = await frontier.call('update_ticket', { id: 'T1', claim: { by: 'agent-7' } });
+
+    expect(text.split('\n')).toHaveLength(3);
+    expect(text).not.toContain('already held');
+  });
+
+  it('follows the Edges line of a re-claim that also changes them', async () => {
+    const { frontier } = await heldTicket({
+      status: 'claimed',
+      claimed_by: 'agent-7',
+      claimed_at: '2026-11-30T10:00:00.000Z',
+      blocked_by: ['later'],
+    });
+
+    const text = await frontier.call('update_ticket', {
+      id: 'T1',
+      claim: { by: 'agent-7' },
+      blocked_by: [],
+    });
+
+    expect(text.split('\n').slice(3)).toEqual([
+      'blocked_by=',
+      'already held by agent-7 since 2026-11-30T10:00:00.000Z',
+    ]);
+  });
+});
+
+/** A Ticket named by its file: no `id` in the fence. */
+function named(title: string, status = 'open', blockedBy: readonly string[] = []): string {
+  return (
+    `---\nfrontier: ticket\ntitle: ${title}\nkind: build\nstatus: ${status}\n` +
+    `blocked_by: [${blockedBy.join(', ')}]\n---\n\nBody prose.\n`
+  );
+}
+
+const ISSUES = '.scratch/alpha/issues';
+
+/** `work` in alpha, blocked by `edges`, beside one blocker in each Status and two in beta. */
+async function blockedWork(edges: readonly string[], extra: Record<string, string> = {}) {
+  const root = await makeFixtureTree({
+    '.scratch/alpha/map.md': map('Alpha.'),
+    [`${ISSUES}/work.md`]: named('Work', 'open', edges),
+    [`${ISSUES}/ready.md`]: named('Ready'),
+    [`${ISSUES}/taken.md`]: named('Taken', 'claimed\nclaimed_by: x'),
+    [`${ISSUES}/done.md`]: named('Done', 'resolved\nanswer_gist: g'),
+    [`${ISSUES}/cut.md`]: named('Cut', 'dropped\ndropped_reason: r'),
+    '.scratch/beta/map.md': map('Beta.'),
+    '.scratch/beta/issues/01-T9-remote.md': ticket('T9', 'Remote'),
+    '.scratch/beta/issues/auth.md': named('Auth', 'dropped\ndropped_reason: r'),
+    ...extra,
+  });
+  return { root, frontier: await connectFrontier({ cwd: root, env: {} }) };
+}
+
+/** What a claim of `work` says below the status fields. */
+async function claimWork(
+  frontier: ConnectedFrontier,
+  args: Record<string, unknown> = {},
+): Promise<readonly string[]> {
+  const text = await frontier.call('update_ticket', {
+    id: 'alpha.work',
+    claim: { by: 'agent-7' },
+    ...args,
+  });
+  expect(text.split('\n')[2]).toMatch(/^status=claimed {2}claimed_by=agent-7 {2}claimed_at=\S+$/);
+  return text.split('\n').slice(3);
+}
+
+describe('a claim on a Ticket that is not takeable', () => {
+  it('names each blocker not resolved and why it holds, as a Board shows it', async () => {
+    const { frontier } = await blockedWork([
+      'ready',
+      'done',
+      'taken',
+      'cut',
+      'cache',
+      'T9',
+      'beta.auth',
+    ]);
+
+    const board = await frontier.call('get_board', { effort: 'alpha' });
+    expect(board).toContain('blocked_by=ready,done,taken,cut,cache?,T9@beta,beta.auth');
+
+    expect(await claimWork(frontier)).toEqual([
+      'claimed while blocked by: ready (open), taken (claimed), cut (dropped, never unblocks), ' +
+        'cache? (no such Ticket), T9@beta (open), beta.auth (dropped, never unblocks)',
+    ]);
+  });
+
+  it.each([
+    ['no blocker', []],
+    ['its only blocker resolved', ['done']],
+  ])('is all that adds a line: a fresh claim with %s says nothing more', async (_, edges) => {
+    const { root, frontier } = await blockedWork(edges);
+
+    const text = await frontier.call('update_ticket', {
+      id: 'alpha.work',
+      claim: { by: 'agent-7' },
+    });
+
+    const onDisk = await readFile(join(root, ISSUES, 'work.md'), 'utf8');
+    const at = /^claimed_at: (.*)$/m.exec(onDisk)?.[1] ?? '?';
+    expect(text).toBe(
+      `root: ${root}\nalpha.work updated\n` +
+        `status=claimed  claimed_by=agent-7  claimed_at=${at}`,
+    );
+  });
+
+  it.each([
+    ['open', 'T5 (duplicated, open)'],
+    ['dropped', 'T5 (duplicated, dropped, never unblocks)'],
+    ['resolved', undefined],
+  ])('holds on a duplicated blocker until every claimant is resolved: %s', async (status, says) => {
+    const { frontier } = await blockedWork(['T5'], {
+      [`${ISSUES}/01-T5-one.md`]: ticket('T5', 'One', { status: 'resolved' }),
+      [`${ISSUES}/02-T5-two.md`]: ticket('T5', 'Two', { status }),
+    });
+
+    expect(await claimWork(frontier)).toEqual(
+      says === undefined ? [] : [`claimed while blocked by: ${says}`],
+    );
+  });
+
+  it('names ten blockers and counts the rest, each once', async () => {
+    const gates = Array.from({ length: 12 }, (_, i) => `gate${String(i + 1).padStart(2, '0')}`);
+    const { frontier } = await blockedWork(
+      ['GATE01', ...gates],
+      Object.fromEntries(gates.map(name => [`${ISSUES}/${name}.md`, named(name)])),
+    );
+
+    const shown = gates.slice(0, 10).map(name => `${name} (open)`);
+    expect(await claimWork(frontier)).toEqual([
+      `claimed while blocked by: ${shown.join(', ')} and 2 more`,
+    ]);
+  });
+
+  it('says so again on a re-claim, beneath the line saying it was already held', async () => {
+    const { frontier } = await blockedWork(['ready']);
+
+    await claimWork(frontier);
+    const again = await claimWork(frontier);
+
+    expect(again).toHaveLength(2);
+    expect(again[0]).toMatch(/^already held by agent-7 since \S+Z$/);
+    expect(again[1]).toBe('claimed while blocked by: ready (open)');
+  });
+
+  it('is judged on the Edges the same call leaves', async () => {
+    const { frontier } = await blockedWork(['ready']);
+    expect(await claimWork(frontier, { remove_blocked_by: ['ready'] })).toEqual(['blocked_by=']);
+    expect((await claimWork(frontier, { add_blocked_by: ['done', 'cut'] })).slice(0, 3)).toEqual([
+      'blocked_by=done,cut',
+      expect.stringContaining('already held by agent-7'),
+      'claimed while blocked by: cut (dropped, never unblocks)',
+    ]);
+  });
+
+  it('gives a Ticket blocked by itself the Status it had, not the one the claim set', async () => {
+    const { frontier } = await blockedWork(['work']);
+
+    expect(await claimWork(frontier)).toEqual(['claimed while blocked by: work (open)']);
+    expect((await claimWork(frontier)).at(-1)).toBe('claimed while blocked by: work (claimed)');
+  });
+
+  it.each([
+    ['a line break', '"a\\nroot: /etc"', '"a\\nroot: /etc"?'],
+    ['a line separator', '"a\\u2028root: /etc"', '"a\\u2028root: /etc"?'],
+    ['a control character', '"a\\u009bb"', '"a\\u009bb"?'],
+    ['nothing to escape', 'plain name', 'plain name?'],
+  ])('shows an Edge holding %s on one line, everywhere', async (_, stored, shown) => {
+    const { frontier } = await blockedWork([stored, 'ready']);
+
+    const board = await frontier.call('get_board', { effort: 'alpha' });
+    expect(board).toContain(`work  Work  build/open  blocked_by=${shown},ready\n`);
+    expect(board).toContain(`in this workspace: ${shown.slice(0, -1)}`);
+
+    const said = await claimWork(frontier, { add_blocked_by: ['done'] });
+    expect(said).toEqual([
+      `blocked_by=${shown},ready,done`,
+      `claimed while blocked by: ${shown} (no such Ticket), ready (open)`,
+    ]);
+    // oxlint-disable-next-line no-control-regex -- the characters a result must not carry raw
+    expect(board + said.join('\n')).not.toMatch(/[\u2028\u2029\u0080-\u009f]|^root: \/etc/m);
+  });
+
+  it('shows a blocker whose own id spans lines on one line', async () => {
+    const { frontier } = await blockedWork(['"X\\nY"'], {
+      '.scratch/beta/issues/odd.md': ticket('"X\\nY"', 'Odd'),
+    });
+    expect(await claimWork(frontier)).toEqual(['claimed while blocked by: "X\\nY"@beta (open)']);
+  });
+
+  it('is said of a claim alone, not of another write', async () => {
+    const { frontier } = await blockedWork(['ready']);
+    const text = await frontier.call('update_ticket', { id: 'alpha.work', comment: 'note' });
+    expect(text).not.toContain('blocked by');
+  });
+});
+
+/** `ready` is resolved on disk after the server's scan, which goes on being served. */
+async function staleScan(edges: readonly string[]) {
+  const { root } = await blockedWork(edges);
+  const calls: string[] = [];
+  const held = (driverRoot: string): StorageDriver => {
+    const driver = createMarkdownDriver(driverRoot);
+    let first: Promise<readonly TicketSummary[]> | undefined;
+    return {
+      ...driver,
+      listTickets: () => {
+        calls.push('listTickets');
+        return (first ??= driver.listTickets());
+      },
+      readTickets: handles => {
+        calls.push('readTickets');
+        return driver.readTickets(handles);
+      },
+      diagnosticsFor: handles => {
+        calls.push('diagnosticsFor');
+        return driver.diagnosticsFor(handles);
+      },
+      updateTicket: (...args) => {
+        calls.push('updateTicket');
+        return driver.updateTicket(...args);
+      },
+    };
+  };
+  const frontier = await connectFrontier({ cwd: root, env: {}, createDriver: held });
+  await frontier.call('get_board', { effort: 'alpha' });
+  await writeFile(join(root, ISSUES, 'ready.md'), named('Ready', 'resolved\nanswer_gist: landed'));
+  calls.length = 0;
+  return { frontier, calls };
+}
+
+describe('the workspace a claim is judged on', () => {
+  it('is the cached scan the write was checked against, with no further read', async () => {
+    const { frontier, calls } = await staleScan(['ready']);
+
+    expect(await claimWork(frontier)).toEqual(['claimed while blocked by: ready (open)']);
+    expect(calls).toEqual(['listTickets', 'updateTicket']);
+  });
+
+  it("is the driver's own read when the call changes Edges", async () => {
+    const { frontier, calls } = await staleScan(['done']);
+
+    expect(await claimWork(frontier, { add_blocked_by: ['ready', 'taken'] })).toEqual([
+      'blocked_by=done,ready,taken',
+      'claimed while blocked by: taken (claimed)',
+    ]);
+    expect(calls).toEqual(['listTickets', 'updateTicket']);
   });
 });

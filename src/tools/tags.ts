@@ -18,6 +18,16 @@ export function renderTags(tags: readonly string[]): string {
   return tags.map(tag => (NEEDS_QUOTING.test(tag) ? quote(tag) : tag)).join(',');
 }
 
+/**
+ * Text as it stands unless it holds a control character or a line or paragraph
+ * separator, then quoted as a tag is: a stored value never starts a line of its
+ * own in a result.
+ */
+export function onOneLine(text: string): string {
+  return SPLITS_A_LINE.test(text) ? quote(text) : text;
+}
+
+const SPLITS_A_LINE = /[\p{Cc}\u2028\u2029]/u;
 const NEEDS_QUOTING = /[\s,"\p{Cc}\u2028\u2029]/u;
 
 function quote(tag: string): string {

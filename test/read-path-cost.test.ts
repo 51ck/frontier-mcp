@@ -9,6 +9,7 @@ import {
   makeFixtureTree,
   makeLegacyWorkspace,
   makeMarkedWorkspace,
+  type ConnectedFrontier,
 } from './support/harness.ts';
 import { tokens } from './support/tokens.ts';
 
@@ -71,6 +72,18 @@ const NAMED_TELEGRAM = [
     ['settings-command'],
   ],
 ] as const;
+
+async function createNamedTelegram(frontier: ConnectedFrontier): Promise<void> {
+  await frontier.call('create_tickets', {
+    effort: 'telegram-named',
+    create: true,
+    tickets: NAMED_TELEGRAM.map(([name, title, blocked_by]) => ({
+      name,
+      title,
+      blocked_by: [...blocked_by],
+    })),
+  });
+}
 
 /** What reading the Effort the old way costs: every Ticket file, whole. */
 async function costOfReadingWhole(root: string, effort: string): Promise<number> {
@@ -249,15 +262,7 @@ describe('the cost of reverse Edges', () => {
     const all = await frontier.call('get_tickets', { ids });
     expect(tokens(all) - tokens(withoutBlocks(all))).toBeCloseTo(42, -1.5);
 
-    await frontier.call('create_tickets', {
-      effort: 'telegram-named',
-      create: true,
-      tickets: NAMED_TELEGRAM.map(([name, title, blocked_by]) => ({
-        name,
-        title,
-        blocked_by: [...blocked_by],
-      })),
-    });
+    await createNamedTelegram(frontier);
 
     // Resolving the root of the named breakdown frees two Tickets. Measured:
     // 11 tokens, of 29 below the root: line.
@@ -419,6 +424,42 @@ describe('the cost of adding and removing one Edge', () => {
       expect(text.split('\n').at(-1)).toBe(line);
       expect(tokens(text) - tokens(text.replace(`\n${line}`, ''))).toBe(cost);
     }
+  });
+});
+
+describe('the cost of what a claim says', () => {
+  it('is nothing on a fresh takeable claim, and one line each when held or blocked', async () => {
+    const frontier = await connectFrontier({ cwd: await makeMarkedWorkspace({}), env: {} });
+    await createNamedTelegram(frontier);
+    const claim = () =>
+      frontier.call('update_ticket', { id: 'group-boot', claim: { by: 'claude-7f3a' } });
+
+    const fresh = await claim();
+    expect(fresh.split('\n')).toHaveLength(3);
+
+    // Measured: 15 tokens for the holder the tracker doc gives as its example.
+    const again = await claim();
+    const line = again.split('\n').at(-1) ?? '';
+    expect(line).toMatch(/^already held by claude-7f3a since \S+Z$/);
+    expect(tokens(`\n${line}`)).toBe(15);
+
+    // Measured: 19 tokens at two open blockers, 71 at the ten the line names.
+    const blocked = await frontier.call('update_ticket', {
+      id: 'button-checkin',
+      claim: { by: 'claude-7f3a' },
+    });
+    const two = 'claimed while blocked by: inline-keyboard (open), reminder-delivery (open)';
+    expect(blocked.split('\n').slice(3)).toEqual([two]);
+    expect(tokens(`\n${two}`)).toBe(19);
+
+    await frontier.call('create_tickets', {
+      effort: 'telegram-named',
+      tickets: [{ name: 'ship', title: 'Ship', blocked_by: NAMED_TELEGRAM.map(([name]) => name) }],
+    });
+    const ship = await frontier.call('update_ticket', { id: 'ship', claim: { by: 'x' } });
+    const ten = ship.split('\n')[3] ?? '';
+    expect(ten).toMatch(/ and 5 more$/);
+    expect(tokens(`\n${ten}`)).toBe(71);
   });
 });
 
