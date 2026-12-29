@@ -977,6 +977,52 @@ When the user requests a durable behavior change, record it here or in the relev
   the 20.x, 22.x, and 24.x release lines from floors 20.20.2, 22.17.1, and 24.15.0; T89–T92 build
   the installation flow around that contract.
 
+Orchestrated work, where an orchestrator delegates to implementer and reviewer agents, follows these
+rules:
+
+- **Worktree per Ticket.** Each Ticket is built in an isolated worktree off `master`. Every
+  FrontierMCP tool call passes that worktree as `root`, and the code and the tracker changes that
+  belong to it land in the same commit.
+- **Dirty main checkout.** It does not stop work by itself. The orchestrator assesses the origin,
+  relevance and risk of the changes itself and proceeds with isolated work when they are harmless; it
+  may use limited discretion for minor safe changes. It asks the maintainer when there is a risk of
+  conflict, of losing someone else's work, of stale state, or meaningful ambiguity. It never
+  discards someone else's changes on its own.
+- **Decisions and holds.** An answered decision is recorded in the relevant Ticket before the turn
+  ends. A hold is an Edge or a Triage role, never a chat message or a Map note.
+- **Questions for the human.** They come first in a message, one decision per item. A material or
+  blocking question is also recorded in FrontierMCP, preferably on an existing relevant Ticket; a
+  separate `ready-for-human` Ticket only when the decision has independent significance or blocks
+  several tasks. Minor questions get no Ticket.
+- **Review verdicts and fixes.** A major or blocker finding is a FAIL. Fixes go back to the original
+  implementer by default; the orchestrator may replace an implementer that is stuck or fails
+  repeatedly. A narrow re-review of the fix is mandatory. The orchestrator and the reviewer do not
+  implement fixes.
+- **Independent initial review.** The reviewer gets the Ticket and the diff, and neither the
+  orchestrator's hypothesis nor a prescribed fix.
+- **Briefs.** Factual premises and measurements are verified with the appropriate tools before they
+  go into a brief. Architectural decisions are resolved before implementation, optionally by
+  delegating research or discussion to an architect subagent. Local implementation choices are left
+  to the implementer.
+- **Environment knowledge.** Reusable environment knowledge and reproducible infrastructure fixes
+  are documented, not rediscovered. This covers a Docker context preflight (`docker context ls`,
+  not only the default daemon) and a reusable Linux testing script.
+- **Session closeout.** Research is preserved and completed work integrated. Merged branches and
+  worktrees are cleaned up only after checking that no unique or uncommitted work would be lost.
+  Material untracked findings are filed in FrontierMCP.
+
+- **Platform acceptance.** Ordinary tests relevant to a change run in the normal development
+  environment. A per-Ticket runtime test in an additional operating-system environment, Linux,
+  Windows or any other, is required only for a change that affects that platform's behavior or
+  materially risks its compatibility: paths, the filesystem or watchers, process handling, shell or
+  permissions, or a platform-specific dependency. No Ticket gets a blanket Linux and Windows run;
+  an unrelated change needs none. Code inspection is not a runtime test: a relevant platform
+  acceptance criterion that could not be run on that platform stays unticked and is stated as
+  unverified. Resolving a Ticket with such a criterion unverified needs an explicit exception
+  documented on the Ticket, never a ticked criterion. Linux runs use the Linux testing script that
+  **Environment knowledge** requires; Windows runs come from CI, since no local Windows machine is
+  available.
+
 ## Child DOX Index
 
 - [.agents/skills/AGENTS.md](./.agents/skills/AGENTS.md) covers installed upstream skills and their
