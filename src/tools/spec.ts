@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { SpecDocument } from '../domain.ts';
+import { onOneLine } from '../one-line.ts';
 
 export const specInputSchema = z.strictObject({
   effort: z.string().describe('Effort slug whose Spec to get or put.'),
@@ -32,5 +33,10 @@ export const specDescription =
   'Puts pass expected_revision from a prior read so concurrent sessions cannot clobber each other.';
 
 export function renderSpec(effort: string, document: SpecDocument): string {
-  return [`effort: ${effort}`, `spec revision: ${document.revision}`, '', document.body].join('\n');
+  return [
+    `effort: ${onOneLine(effort)}`,
+    `spec revision: ${document.revision}`,
+    '',
+    document.body,
+  ].join('\n');
 }

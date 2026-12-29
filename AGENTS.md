@@ -426,6 +426,7 @@ Source layout:
 | `src/names.ts` | How a string names a Ticket: Edge and tool-input resolution, duplicate claimants, the form a supplied Edge is stored in or refused for, and the graph nodes cycle checks walk. The Frontier, the Board, the tool lookups and the markdown driver's file lookup all resolve through it. |
 | `src/board-order.ts` | Board order, derived from the Edges on each Board, and the prefix-then-name tie-break the driver's scan also sorts by. |
 | `src/sections.ts` | How a Ticket body divides into `##` sections and which lines sit in a code fence. Above the seam because the body crosses it as one string; the `get_tickets` section read and `add_criteria`'s placement both ask it. |
+| `src/one-line.ts` | How stored text is shown on one line: `onOneLine` quotes, `proseOnOneLine` folds. Outside `src/tools/` because `names.ts`, `edges.ts` and the failures raised below the seam show the same text. |
 | `src/edges.ts` | Cycle detection over the Edge graph. Above the seam, because a cycle is a rule about the domain rather than about storage — the same reason the Status model is checked in the tool layer. |
 | `src/storage/driver.ts` | The ADR 0001 seam, its edit vocabulary, and its typed failures. A driver is the workspace cached and live, so `close()` sits here beside the reads and writes. |
 | `src/storage/markdown/` | The only driver, and the only place that knows the `.scratch/` layout, which it takes as a construction parameter — `frontmatter.ts` splits the fence, `ticket.ts` classifies a file as a Ticket, excluded, an unmarked look-alike or nothing, `header-doc.ts` reads and edits the Map's typed sections and regenerates Decisions-so-far / dropped Out-of-scope between GENERATED markers, `serialize.ts` applies an edit, `create.ts` writes a new batch at the paths its names imply, `schema.ts` is the one definition of the schema's keys, types and values, the marker, the Ticket locations and the layout contract `check_tracker` shows, `write.ts` renames it into place, `watcher.ts` tells the driver another process moved the workspace under it. |
@@ -478,9 +479,22 @@ Rendering rules that are load-bearing, not cosmetic:
 - **A blocker in another Effort with an id renders `T9@beta`, one named by its file `beta.token-cache`, a
   local one bare.** The full name is valid input. The
   `@<effort>` is never input: a pasted `T9@beta` fails — `NoSuchTicket` on a write, the `not found:` line on
-  `get_tickets` — and both name `T9` back. A name or Edge holding a control character or a line
-  separator is quoted as a tag is (`onOneLine` in `src/tools/tags.ts`), there and in the Board's
-  dangling warning, so a stored value never forges a line; any other renders as it stands.
+  `get_tickets` — and both name `T9` back.
+- **A stored value never forges a line** (`frontier-v1.raw-text-lines`). Every one-line rendering of
+  stored text, in a result, a warning or a refusal, goes through `src/one-line.ts`. Text with no
+  control character (`\p{Cc}`), U+2028 or U+2029 renders as it stands. Any other goes by what the
+  field is for. One a caller passes back or looks up — a name, id, Edge, slug, `claimed_by`, `type`,
+  frontmatter key, path, a Diagnostic's fields, a Map's fog and out-of-scope items — is quoted by
+  `onOneLine`: a JSON string with every such character escaped, so its exact text survives. One that
+  is only read — title, gist, reason, `claimed_at` — is folded by `proseOnOneLine`, every whitespace
+  run to one space, and quoted only if a control character is left. A Board line and a Map's
+  generated pointer fold the second group whatever it holds. A Board line and the `already held` line
+  also collapse whitespace in a `claimed_by` shown as it stands, never inside a quoted one
+  (`onOneLineOrFlat`), so a quoted holder is exact everywhere. A filesystem error quotes the paths Node put in its message, at the one place
+  every tool registers (`registerTool` in `src/server.ts`). `graduate_fog` given a patch's quoted
+  form is refused saying so, as a removed Edge is. A new
+  field takes one of the two, and a message quoting text as JSON uses `quoted` there, never a bare
+  `JSON.stringify`, which leaves DEL, C1 and the separators raw. Pinned in `test/one-line.test.ts`.
 - **A Ticket read shows what it blocks; a resolve or a drop says what it moved.** The
   `get_tickets` header carries `blocks=` after `blocked_by=`: every Ticket with a stored Edge
   resolving to this one (`Names.dependents` in `src/names.ts`), each rendered as a Board renders a
@@ -607,8 +621,9 @@ Rendering rules that are load-bearing, not cosmetic:
   sections alone and never carries Decisions-so-far or a GENERATED block — every block of a
   section is left out, and an opener with no closer runs to the end of its section. A generated
   pointer is always one line: its title and gist or reason have every whitespace run, line breaks
-  included, folded to one space, so a multi-line one can neither be read back as a hand-ruled item
-  nor split the section.
+  included, folded to one space, a control character left in either, or in its name, is quoted by
+  `onOneLine`, and its link percent-encodes one, so a multi-line one can neither be read back as a
+  hand-ruled item nor split the section.
 - **A missing storage directory explains itself; an empty one does not** (T105). Only when
   `.scratch/` does not exist, `list_efforts` returns four lines: the root line suffixed
   `(resolved by <source>)`, `no tracker here`, a `start one` line naming real `create_tickets` /
@@ -647,8 +662,8 @@ Rendering rules that are load-bearing, not cosmetic:
   (`src/tools/tags.ts`).
 - **A Spec-only Effort opens with its Spec's first paragraph**, labelled `spec:` rather than
   `destination:`. Destination is a Map section; calling a Spec's opening one would be a lie in the
-  vocabulary. Multi-line header prose has its continuation lines indented so it can never be read as
-  further Ticket lines.
+  vocabulary. Multi-line header prose has its continuation lines indented, after any line break and not
+  `\n` alone, so it can never be read as further Ticket lines.
 
 Write rules, equally load-bearing:
 
@@ -827,14 +842,29 @@ Annotation rules — a comment, an added or ticked criterion, and a Triage role 
 not moves in the graph:
 
 - **Nothing is injected into content an agent wrote.** A comment is stored byte-for-byte, including
-  `/triage`'s mandatory disclaimer, which is the skill's own to write.
+  `/triage`'s mandatory disclaimer, which is the skill's own to write. The one exception is its line
+  endings in a CRLF body, below.
 - **A comment, a tick, an added criterion or an answer leaves every fence byte alone, CRLF
   included**, pinned in
   `test/fence-edit.test.ts`. The one exception is at the body's edges: the blank lines between
   the closing fence and the first body line become exactly one, and the body's trailing blank
   lines become one line ending. A body written uniformly in CRLF is edited as LF and written back
   in CRLF, so a tick finds its line and an append keeps every existing ending; a body mixing both
-  is edited as it stands. A field write leaves the body whole.
+  is edited as it stands, its criteria found by `tick` and `add_criteria` whichever ending their
+  lines have. Under an LF fence its last line keeps a `\r\n`; under a CRLF fence
+  the file ends in `\r\n`, and text put below the last line leaves that line ending in `\n`.
+  A body holding no line ending — empty, spaces, one unended line — is
+  CRLF when a line between the fence's delimiters, the last one aside, ends in `\r\n`; the endings of
+  that last line and of the delimiters are not looked at. A field write leaves the body whole.
+- **A comment or an answer written to a CRLF body takes its line endings**, whatever the fence
+  uses: each `\r\n` and each `\n` in the value is written `\r\n`. A `\r` with no `\n` after it is
+  content, not a line ending, and stays, a comment's last character included: no later body edit
+  takes it for part of the ending after it. In an LF or a mixed body the value's endings are written
+  as given, so a CRLF value leaves an LF body mixed.
+- **A value's trailing edge is trimmed.** An answer loses the blank lines around it as it is written,
+  and a lone `\r` ending it with them; spaces ending its last line stay. A comment is written whole,
+  but line endings closing it at the end of the body are the body's trailing blank lines, which the
+  next body edit makes one line ending.
 - **Ticking a criterion changes only its checkbox.** Every other line of the body stays
   byte-identical, its edges aside, and the criterion keeps its own indentation and wording. Wrapped criteria
   match both as `get_tickets` returns them and re-joined onto one line — comparison collapses
@@ -851,7 +881,9 @@ not moves in the graph:
   none: `## Acceptance criteria` when it holds one; else that section, empty, when it exists; else
   the first section that holds one. `## Answer` and `## Comments` never count, since a resolve
   replaces the one and the other is a record. Each value becomes `<indent><bullet> [ ] <text>` after
-  the list's last criterion and its continuations, at its first criterion's indentation and bullet;
+  the list's last criterion and its continuations, at its first criterion's indentation and bullet,
+  and in a body mixing endings with the ending of the line it follows, except below the body's last
+  line under a CRLF fence, where that line then ends in `\n` and the added one in `\r\n`;
   into an empty `## Acceptance criteria` it goes at the section's end; with neither, into a new one
   above the Answer and the comment log, else at the end. A value holding `\n`, `\r`, U+2028 or U+2029 is
   `MultiLineCriterion`; one equal to any checkbox `tick` could match, or to another of the call,

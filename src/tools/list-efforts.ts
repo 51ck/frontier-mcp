@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { Effort, TicketSummary } from '../domain.ts';
+import { onOneLine } from '../one-line.ts';
 import { filesWith } from './diagnostics.ts';
 import { workspaceLine } from './workspace-line.ts';
 
@@ -42,7 +43,7 @@ export function renderEfforts(
       const excluded = filesWith(effort.diagnostics, 'excluded');
       const unmarked = filesWith(effort.diagnostics, 'suggestion');
       lines.push(
-        `${effort.slug}  tickets=${effort.ticketCount}  docs=${docs}  frontier=${String(size)}` +
+        `${onOneLine(effort.slug)}  tickets=${effort.ticketCount}  docs=${docs}  frontier=${String(size)}` +
           (excluded > 0 ? `  excluded=${String(excluded)}` : '') +
           (unmarked > 0 ? `  unmarked=${String(unmarked)}` : ''),
       );

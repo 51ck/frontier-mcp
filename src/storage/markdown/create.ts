@@ -2,6 +2,7 @@ import { link, mkdir, readdir, rmdir, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { TicketDraft, TicketSummary } from '../../domain.ts';
+import { onOneLine } from '../../one-line.ts';
 import { BatchNotUndone, TicketAlreadyExists, TicketStorageUnusable } from '../driver.ts';
 import { ISSUES_DIR } from './schema.ts';
 import { serializeNew } from './serialize.ts';
@@ -101,7 +102,7 @@ function notADirectory(error: unknown): boolean {
 
 /** Named under the storage directory, as the symlinked-issues refusal is: never by absolute path. */
 function fileInTheWay(effort: string): string {
-  return `${effort}/${ISSUES_DIR} cannot hold Tickets: it, or a directory above it, exists as a file.`;
+  return `${onOneLine(`${effort}/${ISSUES_DIR}`)} cannot hold Tickets: it, or a directory above it, exists as a file.`;
 }
 
 /** What the directory holds, folded: names compare without regard to case, as the common filesystems do. */
@@ -177,7 +178,7 @@ async function writeAll(effort: string, issues: string, files: readonly NewFile[
           if (code === 'EEXIST') throw new TicketAlreadyExists(effort, entry.name);
           throw new TicketStorageUnusable(
             `Ticket creation needs a filesystem that supports hard links, and linking a new ` +
-              `Ticket into ${effort}/${ISSUES_DIR} failed (${code ?? String(error)}).`,
+              `Ticket into ${onOneLine(`${effort}/${ISSUES_DIR}`)} failed (${code ?? String(error)}).`,
           );
         }
         landed.push(entry);

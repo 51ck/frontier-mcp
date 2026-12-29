@@ -4,8 +4,8 @@ import type { Effort, Status, TicketSummary } from '../domain.ts';
 import { boardOrder } from '../board-order.ts';
 import { frontierOf } from '../frontier.ts';
 import { fullNameOf, indexNames, type Names } from '../names.ts';
+import { flat, onOneLine, onOneLineOrFlat } from '../one-line.ts';
 import { groupedDiagnostics } from './diagnostics.ts';
-import { onOneLine } from './tags.ts';
 
 export const getBoardInputSchema = z.strictObject({
   effort: z.string().describe('Effort slug, as reported by list_efforts.'),
@@ -59,7 +59,7 @@ export function boardFor(
  */
 export function renderBoard(board: Board): string {
   const { effort, tickets, frontier } = board;
-  const lines = [`effort: ${effort.slug}`];
+  const lines = [`effort: ${onOneLine(effort.slug)}`];
 
   // Header-doc prose is the author's, wrapped however they wrote it. Indenting
   // continuation lines keeps a multi-paragraph Destination from being read as
@@ -116,31 +116,34 @@ function isStaleClaim(ticket: TicketSummary): boolean {
   return Date.now() - taken > STALE_AFTER_HOURS * 60 * 60 * 1000;
 }
 
-function labelled(label: string, prose: string): string {
-  return `${label}: ${prose.split('\n').join('\n  ')}`;
+/** Whatever a reader may take for a line break starts an indented line, not `\n` alone. */
+const LINE_BREAK = /\r\n|[\n\v\f\r\u0085\u2028\u2029]/g;
+
+export function labelled(label: string, prose: string): string {
+  return `${label}: ${prose.replace(LINE_BREAK, '$&  ')}`;
 }
 
 /**
  * Fields are separated by two spaces, so any author-written value has its own
- * whitespace collapsed first — a title containing a double space would
+ * whitespace collapsed too — a title containing a double space would
  * otherwise forge a field boundary that is not there.
  */
-export function flat(prose: string): string {
-  return prose.replace(/\s+/g, ' ').trim();
+function cell(prose: string): string {
+  return onOneLine(flat(prose));
 }
 
 function renderLine(ticket: TicketSummary, board: Board): string {
   const parts = [
-    ticket.name,
-    flat(ticket.title),
+    onOneLine(ticket.name),
+    cell(ticket.title),
     `${ticket.kind}/${ticket.status}`,
     ticket.triage === undefined ? undefined : `triage=${ticket.triage}`,
     ticket.blockedBy.length > 0
       ? `blocked_by=${ticket.blockedBy.map(id => renderEdge(id, ticket, board.names)).join(',')}`
       : undefined,
-    ticket.answerGist === undefined ? undefined : `gist=${flat(ticket.answerGist)}`,
-    ticket.droppedReason === undefined ? undefined : `dropped=${flat(ticket.droppedReason)}`,
-    ticket.claimedBy === undefined ? undefined : `claimed_by=${flat(ticket.claimedBy)}`,
+    ticket.answerGist === undefined ? undefined : `gist=${cell(ticket.answerGist)}`,
+    ticket.droppedReason === undefined ? undefined : `dropped=${cell(ticket.droppedReason)}`,
+    ticket.claimedBy === undefined ? undefined : `claimed_by=${onOneLineOrFlat(ticket.claimedBy)}`,
   ].filter(part => part !== undefined);
 
   return parts.join('  ');
@@ -162,7 +165,7 @@ function shownFrom(ticket: TicketSummary, effort: string): string {
   if (ticket.effort === effort) return onOneLine(ticket.name);
   return ticket.id === undefined
     ? onOneLine(fullNameOf(ticket))
-    : `${onOneLine(ticket.id)}@${ticket.effort}`;
+    : `${onOneLine(ticket.id)}@${onOneLine(ticket.effort)}`;
 }
 
 const NAMED = 10;
@@ -222,14 +225,18 @@ function collectWarnings(board: Board): string[] {
       const [blocker] = board.names.edge(edge, ticket.effort);
 
       if (blocker === undefined) dangling.add(onOneLine(edge));
-      else if (blocker.status === 'dropped') orphaned.add(ticket.name);
+      else if (blocker.status === 'dropped') orphaned.add(onOneLine(ticket.name));
     }
 
     // Still takeable as far as the graph is concerned — a Triage role never
     // moves the Frontier — but somebody has declined it, which is worth saying
     // before an agent picks it up.
-    if (ticket.status === 'open' && ticket.triage === 'wontfix') declined.add(ticket.name);
-    if (isStaleClaim(ticket)) stale.add(`${ticket.name} (${ticket.claimedBy ?? '?'})`);
+    if (ticket.status === 'open' && ticket.triage === 'wontfix') {
+      declined.add(onOneLine(ticket.name));
+    }
+    if (isStaleClaim(ticket)) {
+      stale.add(`${onOneLine(ticket.name)} (${onOneLine(ticket.claimedBy ?? '?')})`);
+    }
   }
 
   if (dangling.size > 0) {

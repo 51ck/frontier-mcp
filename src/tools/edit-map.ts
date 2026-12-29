@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 import type { MapDocument, MapEdit } from '../domain.ts';
+import { onOneLine } from '../one-line.ts';
+import { labelled } from './get-board.ts';
 
 export const editMapInputSchema = z.strictObject({
   effort: z.string().describe('Effort slug whose Map to read or edit.'),
@@ -72,7 +74,7 @@ export function mapEditFor(request: EditMapRequest): MapEdit {
  * Never the whole Map body, and never Decisions-so-far — that is derived.
  */
 export function renderMap(effort: string, document: MapDocument): string {
-  const lines = [`effort: ${effort}`, `map revision: ${document.revision}`];
+  const lines = [`effort: ${onOneLine(effort)}`, `map revision: ${document.revision}`];
 
   if (document.destination !== undefined) {
     lines.push(labelled('destination', document.destination));
@@ -88,16 +90,11 @@ export function renderMap(effort: string, document: MapDocument): string {
 
   lines.push('', 'not yet specified:');
   if (document.notYetSpecified.length === 0) lines.push('  (none)');
-  else for (const patch of document.notYetSpecified) lines.push(`  - ${patch}`);
+  else for (const patch of document.notYetSpecified) lines.push(`  - ${onOneLine(patch)}`);
 
   lines.push('', 'out of scope:');
   if (document.outOfScope.length === 0) lines.push('  (none)');
-  else for (const item of document.outOfScope) lines.push(`  - ${item}`);
+  else for (const item of document.outOfScope) lines.push(`  - ${onOneLine(item)}`);
 
   return lines.join('\n');
-}
-
-function labelled(label: string, prose: string): string {
-  const [first, ...rest] = prose.split('\n');
-  return [`${label}: ${first}`, ...rest.map(line => `  ${line}`)].join('\n');
 }

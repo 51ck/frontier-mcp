@@ -8,6 +8,9 @@ import { map, spec, ticket } from './support/fixtures.ts';
 
 afterEach(cleanupFixtures);
 
+/** JSON.stringify leaves a DEL raw; the message does not. */
+const asJson = (slug: string) => JSON.stringify(slug).replace('\u007f', '\\u007f');
+
 const WORKSPACE = {
   '.git/HEAD': 'ref: refs/heads/main\n',
   '.scratch/alpha/map.md': map('Ship alpha.'),
@@ -594,7 +597,7 @@ describe('an Effort slug that is not one directory name', () => {
     ]);
 
     for (const error of errors) {
-      expect(error).toContain(`${JSON.stringify(effort)} is not an Effort slug`);
+      expect(error).toContain(`${asJson(effort)} is not an Effort slug`);
     }
     // get_board never builds a path from the slug: it looks it up among the Efforts found.
     expect(await frontier.callExpectingError('get_board', { effort })).toContain('No Effort');
@@ -616,7 +619,7 @@ describe('an Effort slug that is not one directory name', () => {
     ]);
 
     for (const error of errors) {
-      expect(error).toContain(`${JSON.stringify(effort)} is not an Effort slug`);
+      expect(error).toContain(`${asJson(effort)} is not an Effort slug`);
     }
     expect(await everythingUnder(root)).toEqual(before);
     // Beside the workspace is where `../../escaped` would land.

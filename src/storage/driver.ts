@@ -11,6 +11,7 @@ import type {
   TicketSummary,
   TrackerContract,
 } from '../domain.ts';
+import { onOneLine, quoted } from '../one-line.ts';
 
 export type { MapDocument, MapEdit, SpecDocument, TicketDraft, TicketEdit };
 
@@ -257,7 +258,7 @@ export interface TicketWriteResult {
 export class RevisionMismatch extends Error {
   constructor(handle: string) {
     super(
-      `${handle} changed on disk since it was read. Nothing was written — re-read it and retry.`,
+      `${onOneLine(handle)} changed on disk since it was read. Nothing was written — re-read it and retry.`,
     );
     this.name = 'RevisionMismatch';
   }
@@ -267,11 +268,12 @@ export class RevisionMismatch extends Error {
 export class NoSuchTicket extends Error {
   constructor(handle: string, where = 'this workspace') {
     const bare = bareIdOf(handle);
+    const missing = `No Ticket '${onOneLine(handle)}' in ${onOneLine(where)}.`;
     super(
       bare === undefined
-        ? `No Ticket '${handle}' in ${where}.`
-        : `No Ticket '${handle}' in ${where}. Ids resolve repo-wide, so the ` +
-            `'@<effort>' a Board shows is decoration — name it '${bare}'.`,
+        ? missing
+        : `${missing} Ids resolve repo-wide, so the ` +
+            `'@<effort>' a Board shows is decoration — name it '${onOneLine(bare)}'.`,
     );
     this.name = 'NoSuchTicket';
   }
@@ -287,8 +289,8 @@ export class NoSuchTicket extends Error {
 export class DuplicateId extends Error {
   constructor(id: string, files: readonly string[], kind: 'id' | 'name' = 'id') {
     super(
-      `Nothing was written: ${id} is carried by ${String(files.length)} Ticket files — ` +
-        `${files.join(', ')} — so which one is meant cannot be told. ` +
+      `Nothing was written: ${onOneLine(id)} is carried by ${String(files.length)} Ticket files — ` +
+        `${files.map(onOneLine).join(', ')} — so which one is meant cannot be told. ` +
         (kind === 'id'
           ? 'Give all but one a new id by hand; FrontierMCP never renumbers.'
           : 'Rename all but one file by hand; FrontierMCP never renames one.'),
@@ -301,7 +303,7 @@ export class DuplicateId extends Error {
 export class TicketAlreadyExists extends Error {
   constructor(effort: string, name: string) {
     super(
-      `${effort}.${name} could not be created: a file already holds its path, written by ` +
+      `${onOneLine(`${effort}.${name}`)} could not be created: a file already holds its path, written by ` +
         'another session or under another name. Nothing was created.',
     );
     this.name = 'TicketAlreadyExists';
@@ -318,7 +320,7 @@ export class BatchNotUndone extends Error {
     const [verb, pronoun] = remaining.length === 1 ? ['remains', 'it'] : ['remain', 'them'];
     super(
       `${cause.message.replace(/ Nothing was created\.$/, '')} The batch was not fully undone: ` +
-        `${remaining.join(', ')} ${verb} on disk, because another session changed ${pronoun} ` +
+        `${remaining.map(onOneLine).join(', ')} ${verb} on disk, because another session changed ${pronoun} ` +
         'after this call created it. Every other Ticket of the batch was removed.',
     );
     this.name = 'BatchNotUndone';
@@ -335,7 +337,7 @@ export class BatchNotUndone extends Error {
 export class AliasedValue extends Error {
   constructor(key: string, anchor: string) {
     super(
-      `Nothing was written: ${key} holds the anchor &${anchor}, which another field of this ` +
+      `Nothing was written: ${key} holds the anchor &${onOneLine(anchor)}, which another field of this ` +
         `Ticket's frontmatter aliases. Replace the alias with its value by hand, then retry.`,
     );
     this.name = 'AliasedValue';
@@ -345,7 +347,7 @@ export class AliasedValue extends Error {
 export class WriteWouldExclude extends Error {
   constructor(handle: string, problems: readonly string[]) {
     super(
-      `Nothing was written: ${handle} would not read back as a valid Ticket — ${problems.join('; ')}.`,
+      `Nothing was written: ${onOneLine(handle)} would not read back as a valid Ticket — ${problems.join('; ')}.`,
     );
     this.name = 'WriteWouldExclude';
   }
@@ -358,7 +360,9 @@ export class WriteWouldExclude extends Error {
  */
 export class FileNotUtf8 extends Error {
   constructor(file: string) {
-    super(`Nothing was written: ${file} is not valid UTF-8. Repair its encoding by hand.`);
+    super(
+      `Nothing was written: ${onOneLine(file)} is not valid UTF-8. Repair its encoding by hand.`,
+    );
     this.name = 'FileNotUtf8';
   }
 }
@@ -380,7 +384,7 @@ export class TicketStorageUnusable extends Error {
 export class InvalidEffortSlug extends Error {
   constructor(slug: string) {
     super(
-      `${JSON.stringify(slug)} is not an Effort slug. A slug is one directory name: not empty, ` +
+      `${quoted(slug)} is not an Effort slug. A slug is one directory name: not empty, ` +
         'not starting with a dot, and holding no path separator or control character.',
     );
     this.name = 'InvalidEffortSlug';
@@ -395,7 +399,7 @@ export class InvalidEffortSlug extends Error {
 export class SymlinkedEffort extends Error {
   constructor(slug: string) {
     super(
-      `'${slug}' is a symbolic link, and an Effort is only served from a real directory. ` +
+      `'${onOneLine(slug)}' is a symbolic link, and an Effort is only served from a real directory. ` +
         'Replace the link with the directory itself by hand. Nothing was read or written.',
     );
     this.name = 'SymlinkedEffort';
@@ -405,7 +409,7 @@ export class SymlinkedEffort extends Error {
 export class SymlinkedHeaderDoc extends Error {
   constructor(slug: string, filename: string) {
     super(
-      `'${slug}/${filename}' is a symbolic link, and a Header doc is only served from a real file. ` +
+      `'${onOneLine(`${slug}/${filename}`)}' is a symbolic link, and a Header doc is only served from a real file. ` +
         'Replace the link with the file itself by hand. Nothing was read or written.',
     );
     this.name = 'SymlinkedHeaderDoc';
@@ -415,9 +419,9 @@ export class SymlinkedHeaderDoc extends Error {
 export class EffortSpelledDifferently extends Error {
   constructor(slug: string, existing: string) {
     super(
-      `No Effort '${slug}', but there is '${existing}', which differs only by case. Names ` +
+      `No Effort '${onOneLine(slug)}', but there is '${onOneLine(existing)}', which differs only by case. Names ` +
         `compare without regard to case, so a second Effort beside it would duplicate its ` +
-        `Tickets' names. Pass '${existing}'. Nothing was created.`,
+        `Tickets' names. Pass '${onOneLine(existing)}'. Nothing was created.`,
     );
     this.name = 'EffortSpelledDifferently';
   }
@@ -425,7 +429,7 @@ export class EffortSpelledDifferently extends Error {
 
 export class NoSuchEffort extends Error {
   constructor(slug: string) {
-    super(`No Effort '${slug}' in this workspace. Pass create to start it.`);
+    super(`No Effort '${onOneLine(slug)}' in this workspace. Pass create to start it.`);
     this.name = 'NoSuchEffort';
   }
 }
@@ -433,7 +437,7 @@ export class NoSuchEffort extends Error {
 /** Thrown when a Map operation names an Effort that holds no Map. */
 export class NoSuchMap extends Error {
   constructor(slug: string) {
-    super(`No Map for Effort '${slug}'.`);
+    super(`No Map for Effort '${onOneLine(slug)}'.`);
     this.name = 'NoSuchMap';
   }
 }
@@ -441,15 +445,21 @@ export class NoSuchMap extends Error {
 /** Thrown when a Spec operation names an Effort that holds no Spec. */
 export class NoSuchSpec extends Error {
   constructor(slug: string) {
-    super(`No Spec for Effort '${slug}'.`);
+    super(`No Spec for Effort '${onOneLine(slug)}'.`);
     this.name = 'NoSuchSpec';
   }
 }
 
 /** Thrown when graduating a fog patch that the Map does not hold. */
 export class NoSuchFogPatch extends Error {
-  constructor(patch: string) {
-    super(`No fog patch matching '${patch}' under Not yet specified.`);
+  /** `shown` when `patch` is the quoted form a Map read gives a patch it holds. */
+  constructor(patch: string, shown = false) {
+    super(
+      `No fog patch matching '${onOneLine(patch)}' under Not yet specified.` +
+        (shown
+          ? ' That is how a Map read shows one it holds; pass the text that JSON string stands for.'
+          : ''),
+    );
     this.name = 'NoSuchFogPatch';
   }
 }
@@ -459,9 +469,9 @@ export class SectionBreakInValue extends Error {
   constructor(argument: string, line: string, kind: 'heading' | 'marker' = 'heading') {
     super(
       kind === 'heading'
-        ? `Nothing was written: ${argument} cannot contain a level-2 heading ('${line}') — it ` +
+        ? `Nothing was written: ${argument} cannot contain a level-2 heading ('${onOneLine(line)}') — it ` +
             'would split off as its own section. Use ### or deeper.'
-        : `Nothing was written: ${argument} cannot contain a GENERATED marker ('${line}') — the ` +
+        : `Nothing was written: ${argument} cannot contain a GENERATED marker ('${onOneLine(line)}') — the ` +
             'server owns those blocks and would hide or overwrite the text beside one.',
     );
     this.name = 'SectionBreakInValue';
@@ -483,7 +493,7 @@ export class MultiLineBullet extends Error {
 export class MultiLineCriterion extends Error {
   constructor(value: string) {
     super(
-      `Nothing was written: add_criteria ${JSON.stringify(value)} must be a single line — a line ` +
+      `Nothing was written: add_criteria ${quoted(value)} must be a single line — a line ` +
         'break would leave the rest outside the checkbox.',
     );
     this.name = 'MultiLineCriterion';
@@ -494,7 +504,7 @@ export class MultiLineCriterion extends Error {
 export class DuplicateCriterion extends Error {
   constructor(value: string, where: 'ticket' | 'call') {
     super(
-      `Nothing was written: add_criteria ${JSON.stringify(value)} ` +
+      `Nothing was written: add_criteria ${quoted(value)} ` +
         (where === 'ticket'
           ? 'already matches a checkbox of this Ticket that tick would match'
           : 'is passed twice in this call') +
@@ -518,7 +528,9 @@ export class SchemaKeyNotDroppable extends Error {
 /** Thrown when `drop_keys` names a key the Ticket's frontmatter does not carry. */
 export class NoSuchKey extends Error {
   constructor(keys: readonly string[]) {
-    super(`Nothing was written: no frontmatter key ${keys.map(key => `'${key}'`).join(', ')}.`);
+    super(
+      `Nothing was written: no frontmatter key ${keys.map(key => `'${onOneLine(key)}'`).join(', ')}.`,
+    );
     this.name = 'NoSuchKey';
   }
 }
@@ -531,7 +543,7 @@ export class NoSuchKey extends Error {
 export class KeyNotCleanlyDroppable extends Error {
   constructor(keys: readonly string[]) {
     super(
-      `Nothing was written: ${keys.map(key => `'${key}'`).join(', ')} cannot be cut out without ` +
+      `Nothing was written: ${keys.map(key => `'${onOneLine(key)}'`).join(', ')} cannot be cut out without ` +
         'damaging the rest of the frontmatter — another entry refers to it or shares its line. ' +
         'Remove it by hand.',
     );
@@ -576,7 +588,7 @@ export class ExtraDoesNotReadBack extends Error {
 export class FenceNotCleanlyEditable extends Error {
   constructor(keys: readonly string[]) {
     super(
-      `Nothing was written: ${keys.map(key => `'${key}'`).join(', ')} cannot be written into the ` +
+      `Nothing was written: ${keys.map(key => `'${onOneLine(key)}'`).join(', ')} cannot be written into the ` +
         'frontmatter without changing how another entry reads. Edit it by hand.',
     );
     this.name = 'FenceNotCleanlyEditable';
