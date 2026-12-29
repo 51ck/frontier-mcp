@@ -304,9 +304,13 @@ Stack, settled:
   landing in that window is dropped outright rather than replayed. So every attach, a per-directory
   re-sync that attaches any watch included, also schedules a few unconditional invalidations on a
   settle schedule; without them a server started and hand-edited immediately serves a stale Board
-  until the next edit. The window was measured at up to 345ms while this suite runs, so no fixed
-  wait makes a macOS watch live: `quiesce` in `test/watcher.test.ts` rewrites a probe Ticket there
-  until a watch carries it.
+  until the next edit. A settle drops the scan without a re-sync, so a Board can show a new Effort
+  before any watch covers it; the debounce its creation started then re-syncs and drops the scan
+  again. The window was measured at up to 345ms while this suite runs, and past 500ms while
+  `fseventsd` was saturated, so no fixed wait makes a macOS watch live. A change the Board shows
+  does not prove one live either, since a settle can have shown it: `quiesce` in
+  `test/watcher.test.ts` writes probe Tickets there until the Board has shown one more than the
+  invalidations an attach can leave pending.
   `{ recursive: true }` is used only on macOS and Windows, where it is native. On Linux it is
   Node's JavaScript emulation, which from 24.22.0 throws `ENOTDIR` inside its own event callback
   when a watched directory is replaced by a same-named file — uncatchable, so the server died
@@ -323,7 +327,8 @@ Stack, settled:
   native. After a re-sync those tests prove different things by platform: on Linux they outwait the
   settle before writing, so only the new watch can surface the write; on macOS they write at once,
   so a pass proves the write surfaces, whether the watch or the settle carried it. The settle after
-  a re-sync has a test of its own on every platform, whose debounce outlasts it. How many watches
+  a re-sync has a test of its own on every platform, whose debounce outlasts it and which tells
+  that the re-sync ran by the number of watches held, never by the Board. How many watches
   it holds is counted there, as Node's active `FSEventWrap` handles and, on Linux, the process's
   inotify watches in `/proc/self/fdinfo`; which directories they cover is not observable through
   the harness and is held by code inspection alone.
