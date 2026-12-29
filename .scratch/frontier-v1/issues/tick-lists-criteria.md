@@ -45,7 +45,7 @@ reference only.
 - [x] A Ticket with more than ten criteria names ten and counts the rest
 - [x] A Ticket with no criteria says so
 - [x] The ambiguous-match failure quotes its candidates with their case kept
-- [x] The worst-case size of the failure message is pinned by a test
+- [ ] The worst-case size of the failure message is pinned by a test
 - [x] AGENTS.md states the rule; the tracker doc is updated only if it described the old message
 - [x] `pnpm run check`, `pnpm test` and `pnpm run build` pass
 
@@ -82,3 +82,21 @@ Gate: `pnpm run check` clean; `pnpm run build` clean. `pnpm test`, three runs: 7
 - Ticked criteria, and checkboxes in the Answer and Comments sections, are listed, because `tick` can match them.
 
 Platform: string formatting only, no additional-platform run required.
+
+## Comments
+
+**2026-12-29, after the rebase onto 4.1.0: the "worst-case size" criterion is not met as worded, and is unticked by hand.**
+
+The failure message has no worst case. It quotes each listed criterion whole, and criterion length is unbounded by design: a shortened criterion could not be passed back to `tick`. Only the count is bounded, at ten.
+
+Re-measured on `4cdb7c5` plus this change, bytes/4, whole error text:
+
+| Criteria on the Ticket | Length of each | No match | Ambiguous |
+| --- | --- | --- | --- |
+| 10 | 160 characters | 433 | 422 |
+| 11 | 160 characters | 436 | 425 |
+| 40 | 160 characters | 436 | 425 |
+| 10 | 529 characters | 1356 | 1345 |
+| 10 | 2000 characters | 5033 | 5022 |
+
+`test/read-path-cost.test.ts` pins the 436 and 425 only: ten 160-character criteria listed and the rest counted. That is a representative size, not an upper bound, and longer criteria cost more, as the last two rows show. 529 characters is the longest checkbox line the Answer measured under `.scratch/`.

@@ -804,10 +804,10 @@ not moves in the graph:
 - **Naming a criterion that does not exist fails**, rather than writing nothing and reporting success.
   The failure lists the criteria `tick` could have matched, in file order, whitespace collapsed
   onto one line and case kept, each a JSON string, so a `"` or `", "` inside one never blurs the
-  entries and one read back and passed to `tick` ticks it; a Ticket with none says so. A reference fitting several quotes those candidates the same way. Each list names ten
-  and counts the rest (`quoteCriteria` in `serialize.ts`), so its size grows with criterion
-  length, never count: ~435 tokens at ten 160-character criteria, pinned in
-  `test/read-path-cost.test.ts`.
+  entries and one read back and passed to `tick` ticks it; a Ticket with none says so. A reference
+  fitting several quotes those candidates the same way. Each list names ten and counts the rest
+  (`quoteCriteria` in `serialize.ts`), so its size grows with criterion length, never count: ~435
+  tokens at ten 160-character criteria, pinned in `test/read-path-cost.test.ts`.
 - **Adding a criterion inserts lines and changes none** (`update_ticket` `add_criteria`). The criteria
   list is the checkboxes, outside code fences, of one `##` section, a `##` line in a fence starting
   none: `## Acceptance criteria` when it holds one; else that section, empty, when it exists; else
