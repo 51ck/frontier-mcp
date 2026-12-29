@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: Tlgyn13
 title: A tool call with an argument the tool does not know is refused, not silently ignored
 kind: build

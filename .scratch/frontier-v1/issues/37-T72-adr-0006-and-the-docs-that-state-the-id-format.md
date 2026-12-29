@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T72
 title: ADR 0006 and the docs that state the id format
 kind: build

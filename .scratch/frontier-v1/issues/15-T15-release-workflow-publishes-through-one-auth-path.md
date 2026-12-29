@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T15
 title: Release workflow publishes through one auth path, from master only
 kind: build

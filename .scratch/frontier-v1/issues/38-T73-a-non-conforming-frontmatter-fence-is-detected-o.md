@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T73
 title: A non-conforming frontmatter fence is detected on read
 kind: build

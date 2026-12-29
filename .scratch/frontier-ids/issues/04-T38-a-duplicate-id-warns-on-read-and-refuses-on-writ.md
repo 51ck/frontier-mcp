@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T38
 title: A duplicate id warns on read and refuses on write
 kind: decision

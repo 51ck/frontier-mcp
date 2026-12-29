@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T54
 title: Where the pattern lives
 kind: decision

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T35
 title: Ticket ids are minted without coordination
 kind: decision

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T20
 title: What the human needs to see on a board
 kind: decision

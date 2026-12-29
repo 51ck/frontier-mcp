@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T80
 title: An ADR for lazy conversion and the Foreign predicate
 kind: build

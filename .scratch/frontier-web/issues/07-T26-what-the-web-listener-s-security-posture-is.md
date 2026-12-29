@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T26
 title: What the web listener's security posture is
 kind: decision

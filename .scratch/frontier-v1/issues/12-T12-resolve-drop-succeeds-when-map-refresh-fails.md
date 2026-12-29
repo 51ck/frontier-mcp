@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T12
 title: Resolve/drop succeeds even when Map derived refresh fails
 kind: build

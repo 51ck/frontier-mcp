@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T108
 title: Under a counted pattern, migration's fresh mint can silently satisfy a dangling prose Edge
 kind: build

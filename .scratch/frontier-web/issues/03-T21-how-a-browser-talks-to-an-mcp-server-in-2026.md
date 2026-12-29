@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T21
 title: How a browser talks to an MCP server in 2026
 kind: decision

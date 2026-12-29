@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T1
 title: Server skeleton, workspace resolution, and list_efforts
 kind: build

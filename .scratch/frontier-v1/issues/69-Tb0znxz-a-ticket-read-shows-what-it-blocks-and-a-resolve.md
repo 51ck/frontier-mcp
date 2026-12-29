@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: Tb0znxz
 title: A Ticket read shows what it blocks, and a resolve says what it made takeable
 kind: build

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: Tu3qzvu
 title: Whether a search result may carry one bounded excerpt of a Ticket body
 kind: decision

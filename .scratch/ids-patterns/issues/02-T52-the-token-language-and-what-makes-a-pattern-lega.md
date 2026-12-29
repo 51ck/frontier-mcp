@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T52
 title: The token language and what makes a pattern legal
 kind: decision

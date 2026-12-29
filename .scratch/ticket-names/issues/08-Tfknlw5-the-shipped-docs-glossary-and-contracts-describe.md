@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: Tfknlw5
 title: The shipped docs, glossary and contracts describe names, and 2.0 says what changed
 kind: build

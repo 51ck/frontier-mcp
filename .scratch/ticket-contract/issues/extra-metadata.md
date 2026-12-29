@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 title: A Ticket can carry arbitrary extra fields, written and read through the tools
 kind: build
 status: resolved

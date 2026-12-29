@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: Tk2s74f
 title: Board order comes from the Edges, with the old prefix as a hint
 kind: build

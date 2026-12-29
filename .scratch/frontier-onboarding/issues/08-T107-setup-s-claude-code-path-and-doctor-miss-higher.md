@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T107
 title: Setup's Claude Code path and doctor miss higher-precedence scopes and some config shapes
 kind: build

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T82
 title: "`Blocked by: T1.4` mints an Edge to `T1`, silently and to the wrong board"
 kind: build

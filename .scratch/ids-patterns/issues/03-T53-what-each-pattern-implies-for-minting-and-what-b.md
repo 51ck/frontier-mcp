@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T53
 title: What each pattern implies for minting, and what becomes of the guards
 kind: decision

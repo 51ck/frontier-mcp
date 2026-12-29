@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T2
 title: Read path — Ticket schema, legacy parsing, get_board and get_tickets
 kind: build

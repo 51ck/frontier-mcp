@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T46
 title: What must be true before a stranger is invited to look
 kind: decision

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T4f4k5k
 title: Whether an inferred `deferred` Status maps to dropped or to open
 kind: decision

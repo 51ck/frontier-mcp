@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T11
 title: Should a mutating call report the workspace it resolved?
 kind: decision

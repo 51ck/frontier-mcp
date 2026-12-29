@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T6xju35
 title: update_ticket can add acceptance criteria to a Ticket
 kind: build

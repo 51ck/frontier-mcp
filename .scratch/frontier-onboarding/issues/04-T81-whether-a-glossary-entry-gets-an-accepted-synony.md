@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T81
 title: Whether a glossary entry gets an accepted-synonym slot
 kind: decision

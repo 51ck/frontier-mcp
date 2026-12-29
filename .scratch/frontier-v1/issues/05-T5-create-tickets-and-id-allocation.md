@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T5
 title: create_tickets — global id allocation, temp-key Edges, cycle rejection
 kind: build

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: Tgxfd8n
 title: The test suite fails on a slow core
 kind: build

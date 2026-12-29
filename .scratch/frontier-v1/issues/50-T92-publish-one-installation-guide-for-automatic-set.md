@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T92
 title: Publish one installation guide for automatic setup and manual runtime selection
 kind: build

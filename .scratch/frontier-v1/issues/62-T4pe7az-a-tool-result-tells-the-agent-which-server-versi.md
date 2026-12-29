@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T4pe7az
 title: A tool result tells the agent which server version it is talking to
 kind: build

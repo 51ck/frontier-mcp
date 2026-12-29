@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T55
 title: Whether a temporary key needs a sigil once the id space is wide
 kind: decision

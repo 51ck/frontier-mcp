@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T37
 title: ADR 0005's allocation machinery is deleted, not kept
 kind: decision

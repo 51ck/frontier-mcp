@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T7
 title: migrate_effort — normalize, mint ids, preview, opt-in rename
 kind: build

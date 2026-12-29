@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T30
 title: Should the server move to the v2 scoped SDK family
 kind: decision

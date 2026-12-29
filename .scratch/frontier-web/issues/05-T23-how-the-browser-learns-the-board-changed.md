@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T23
 title: How the browser learns the board changed
 kind: decision

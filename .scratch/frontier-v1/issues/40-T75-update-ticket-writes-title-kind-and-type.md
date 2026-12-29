@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T75
 title: update_ticket writes title, kind and type
 kind: build

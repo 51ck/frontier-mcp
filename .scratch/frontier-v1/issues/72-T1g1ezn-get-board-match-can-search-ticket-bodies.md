@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T1g1ezn
 title: get_board match can search Ticket bodies
 kind: build

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T78
 title: CONTEXT.md gains the Foreign entry and T50's decided wording
 kind: build

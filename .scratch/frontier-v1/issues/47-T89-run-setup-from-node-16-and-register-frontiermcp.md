@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T89
 title: Run setup from Node 16 and register FrontierMCP with an explicit compatible Node
 kind: build

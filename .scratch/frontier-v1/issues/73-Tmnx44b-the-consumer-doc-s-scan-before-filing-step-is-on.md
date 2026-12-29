@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: Tmnx44b
 title: The consumer doc's scan-before-filing step is one cross-Effort read of open Tickets
 kind: build

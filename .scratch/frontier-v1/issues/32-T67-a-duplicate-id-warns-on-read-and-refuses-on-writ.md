@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T67
 title: A duplicate id warns on read and refuses on write
 kind: build

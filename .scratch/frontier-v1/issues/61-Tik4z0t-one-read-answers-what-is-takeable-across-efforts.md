@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: Tik4z0t
 title: One read answers what is takeable, across Efforts and filtered by kind and Triage role
 kind: build

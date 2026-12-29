@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T60
 title: Whether FrontierMCP owns the tracker vocabulary or defers to the consumer's CONTEXT.md
 kind: decision

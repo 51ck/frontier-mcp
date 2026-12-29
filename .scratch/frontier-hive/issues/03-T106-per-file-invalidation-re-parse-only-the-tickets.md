@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T106
 title: "Per-file invalidation: re-parse only the Tickets whose revision changed"
 kind: build

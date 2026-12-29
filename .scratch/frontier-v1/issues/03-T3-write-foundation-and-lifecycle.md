@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T3
 title: Write foundation and Ticket lifecycle — claim, resolve, drop
 kind: build

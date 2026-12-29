@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T70
 title: Foreign frontmatter is quarantined and migrated Tickets are flagged
 kind: build

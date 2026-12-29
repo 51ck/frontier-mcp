@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 title: A Board can be narrowed to the Tickets carrying a tag
 kind: build
 status: open

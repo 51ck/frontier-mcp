@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: Tyughqp
 title: An Edge to a name that almost exists is refused; one that plainly does not, dangles
 kind: build

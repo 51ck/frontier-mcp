@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T10
 title: Workspace resolution recognizes a git worktree
 kind: build

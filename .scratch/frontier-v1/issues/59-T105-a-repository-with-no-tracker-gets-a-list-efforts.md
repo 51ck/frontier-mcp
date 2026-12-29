@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T105
 title: A repository with no tracker gets a list_efforts result that explains itself
 kind: build

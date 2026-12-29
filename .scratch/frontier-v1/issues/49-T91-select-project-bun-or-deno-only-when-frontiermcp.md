@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T91
 title: Select project Bun or Deno only when FrontierMCP compatibility is verified
 kind: build

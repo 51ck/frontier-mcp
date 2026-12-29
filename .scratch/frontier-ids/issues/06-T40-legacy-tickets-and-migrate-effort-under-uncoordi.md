@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T40
 title: Legacy Tickets and migrate_effort under uncoordinated minting
 kind: decision

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T59
 title: One process, many workspaces — what per-call root commits us to
 kind: decision

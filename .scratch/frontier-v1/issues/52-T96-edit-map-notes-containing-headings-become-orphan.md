@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T96
 title: edit_map notes containing `##` headings become orphan sections and pile up
 kind: build

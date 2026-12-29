@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T76
 title: A Ticket can be reopened and a claim released
 kind: build

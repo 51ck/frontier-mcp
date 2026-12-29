@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T19
 title: What a workspace scan actually costs
 kind: decision

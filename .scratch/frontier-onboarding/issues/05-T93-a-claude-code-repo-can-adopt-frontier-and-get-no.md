@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T93
 title: A Claude Code repo can adopt frontier and get no tools, silently
 kind: build

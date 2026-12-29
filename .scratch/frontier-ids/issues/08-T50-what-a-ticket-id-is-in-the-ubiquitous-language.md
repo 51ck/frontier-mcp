@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T50
 title: What a Ticket id is in the ubiquitous language
 kind: decision

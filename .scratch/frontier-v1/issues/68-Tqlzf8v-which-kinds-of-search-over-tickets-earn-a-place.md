@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: Tqlzf8v
 title: Which kinds of search over Tickets earn a place in the tool surface
 kind: decision

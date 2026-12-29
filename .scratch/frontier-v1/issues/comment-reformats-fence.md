@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 title: A comment-only write reformats frontmatter it did not touch
 kind: build
 status: resolved

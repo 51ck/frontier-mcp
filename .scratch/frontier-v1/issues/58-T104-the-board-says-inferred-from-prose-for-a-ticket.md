@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T104
 title: The Board says "inferred from prose" for a Ticket whose fields were read from a foreign fence
 kind: build

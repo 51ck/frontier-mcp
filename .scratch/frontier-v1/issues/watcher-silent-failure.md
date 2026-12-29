@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 title: A watcher that fails or cannot attach is reported, not silently stale
 kind: build
 status: open

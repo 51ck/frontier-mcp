@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: Tptzdka
 title: Whether a Ticket's name is its path, replacing the minted id
 kind: decision
