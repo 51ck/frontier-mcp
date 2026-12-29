@@ -851,8 +851,8 @@ the run, so a dispatch from a feature branch would rewrite that branch. That job
 then commits, tags, pushes, and opens a GitHub Release. **Publishing genuinely comes before the
 commit** — release-it runs its plugins in the order `['npm', 'git', 'github', …]` — which is why the
 tree is dirty at publish time and why `--no-git-checks` is needed; see the release-it bullet in Work
-Guidance. Do not treat that changelog as tracker vocabulary — see `CONTEXT.md`. MCP install pins in
-the README stay manual after each release.
+Guidance. Do not treat that changelog as tracker vocabulary — see `CONTEXT.md`. The install
+pins and setup commands in the README and `docs/installation.md` stay manual after each release.
 
 The dispatch takes an increment of `auto`, `patch`, `minor` or `major`, defaulting to `auto`. `auto`
 passes **no** `--increment`, which is what hands the decision to `@release-it/conventional-changelog`
