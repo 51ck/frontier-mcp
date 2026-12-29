@@ -118,7 +118,9 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
   // so a tick matches its line and an append keeps every existing ending. A
   // body with no line ending of its own takes the fence's. A body mixing both
   // is edited as it stands.
-  const crlf = body.includes('\n') ? !/(?<!\r)\n/.test(body) : lineEnding(raw ?? '') === '\r\n';
+  const fenceEol = lineEnding(raw ?? '');
+  const crlf = body.includes('\n') ? !/(?<!\r)\n/.test(body) : fenceEol === '\r\n';
+  const eol = crlf ? '\r\n' : fenceEol;
   if (bodyEdited) {
     // The values too, or a CRLF of their own would come back as `\r\r\n`.
     const asEdited = (prose: string | undefined) =>
@@ -126,8 +128,10 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
     body = asEdited(body) ?? '';
     // Only the outer edges are trimmed: whole blank lines at the start, never the
     // first line's indentation, and only newlines at the end — trailing spaces on
-    // the last line of a comment are part of what the author wrote.
-    body = withoutLeadingBlankLines(body).replace(/(?:\r?\n)+$/, '');
+    // the last line of a comment are part of what the author wrote. So is a `\r`
+    // there: what is cut is the ending this write puts back, or a later edit
+    // would take the `\r` for half of it.
+    body = withoutLeadingBlankLines(body).replace(trailingEndings(crlf, eol), '');
     // Before the ticks, so a criterion this call adds is one it may tick.
     body = withAddedCriteria(body, edit.addCriteria);
     body = withTicks(body, edit.tick);
@@ -154,7 +158,6 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
       contents.slice(0, bounds.rawStart) + fence + contents.slice(closeStart, bounds.bodyStart);
     if (!bodyEdited) updated = head + body;
     else {
-      const eol = crlf ? '\r\n' : lineEnding(raw);
       updated = `${head.endsWith('\n') ? head : head + eol}${eol}${body}${eol}`;
     }
   }
@@ -184,6 +187,16 @@ function listWrite(document: Document, key: string, entries: readonly string[]):
 
 function lineEnding(raw: string): string {
   return raw.includes('\r\n') ? '\r\n' : '\n';
+}
+
+/**
+ * The line endings closing a body as it is edited. One edited as LF has no
+ * other ending, so any `\r` left is content. One edited as it stands closes on
+ * the fence's ending: under an LF fence the last line keeps a `\r` before it.
+ */
+function trailingEndings(editedAsLf: boolean, eol: string): RegExp {
+  if (editedAsLf) return /\n+$/;
+  return eol === '\n' ? /\n(?:\r?\n)*$/ : /(?:\r?\n)+$/;
 }
 
 /** The fence's text as the reader parses it: without the line ending closing its last line. */

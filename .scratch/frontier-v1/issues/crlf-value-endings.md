@@ -58,7 +58,8 @@ Which body is CRLF:
 What happens to a value's own line endings:
 
 - Converted: in a CRLF body, each `\r\n` and each `\n` in the value is written `\r\n`. This is the one exception to a comment being stored byte for byte.
-- Preserved: a `\r` with no `\n` directly after it is content and stays, in any body. So a value that itself holds `\r\r\n`, or a comment ending in a lone `\r`, still puts `\r\r\n` in the file.
+- Preserved: a `\r` with no `\n` directly after it is content and stays, in any body. So a value that itself holds `\r\r\n`, or a comment ending in a lone `\r`, still puts `\r\r\n` in the file, and a later edit of the body keeps it.
+- Trimmed: a value's trailing edge. An answer loses the blank lines around it as it is written, and a lone `\r` ending it with them. A comment is written whole, but line endings closing it at the end of the body become one at the next body edit.
 - Preserved: in an LF or a mixed body the value is written with the endings it was given, as before, so a CRLF value leaves an LF body mixed.
 
 `add_criteria` still refuses a value holding a line break.

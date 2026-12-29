@@ -817,6 +817,34 @@ describe('the line endings of a value written to the body', () => {
   });
 
   describe.each([
+    ['a CRLF body under a CRLF fence', CRLF_FENCE, '\r\n', '\r\n'],
+    ['a CRLF body under an LF fence', LF_FENCE, '\r\n', '\r\n'],
+    ['an LF body under an LF fence', LF_FENCE, '\n', '\n'],
+    ['an LF body under a CRLF fence', CRLF_FENCE, '\n', '\r\n'],
+  ])('leave a carriage return ending a comment to later edits, in %s', (_in, fence, eol, edge) => {
+    it.each<[string, Record<string, unknown>, string, string]>([
+      ['a comment', { comment: 'three' }, '[ ] Do it', `${eol}${eol}three`],
+      ['a tick', { tick: ['Do it'] }, '[x] Do it', ''],
+      [
+        'an answer',
+        { resolve: { answer_gist: 'done', answer: 'Did it.' } },
+        `[ ] Do it${eol}${eol}## Answer${eol}${eol}Did it.`,
+        '',
+      ],
+    ])('%s', async (_edit, second, above, after) => {
+      const { frontier, read } = await setup({
+        'one.md': `${fence}${eol}- [ ] Do it${eol}`,
+      });
+      await frontier.call('update_ticket', { id: 'one', comment: 'two\r' });
+      const log = `${eol}${eol}## Comments${eol}${eol}two\r`;
+      expect((await read('one.md')).endsWith(`- [ ] Do it${log}${edge}`)).toBe(true);
+
+      await frontier.call('update_ticket', { id: 'one', ...second });
+      expect((await read('one.md')).endsWith(`- ${above}${log}${after}${edge}`)).toBe(true);
+    });
+  });
+
+  describe.each([
     ['no body', ''],
     ['spaces alone', '  '],
     ['one line with no ending', 'Body.'],

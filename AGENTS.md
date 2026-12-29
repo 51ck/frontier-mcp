@@ -827,8 +827,13 @@ not moves in the graph:
   CRLF when the fence holds a CRLF. A field write leaves the body whole.
 - **A comment or an answer written to a CRLF body takes its line endings**, whatever the fence
   uses: each `\r\n` and each `\n` in the value is written `\r\n`. A `\r` with no `\n` after it is
-  content, not a line ending, and stays. In an LF or a mixed body the value's endings are written as
-  given, so a CRLF value leaves an LF body mixed.
+  content, not a line ending, and stays, a comment's last character included: no later body edit
+  takes it for part of the ending after it. In an LF or a mixed body the value's endings are written
+  as given, so a CRLF value leaves an LF body mixed.
+- **A value's trailing edge is trimmed.** An answer loses the blank lines around it as it is written,
+  and a lone `\r` ending it with them; spaces ending its last line stay. A comment is written whole,
+  but line endings closing it at the end of the body are the body's trailing blank lines, which the
+  next body edit makes one line ending.
 - **Ticking a criterion changes only its checkbox.** Every other line of the body stays
   byte-identical, its edges aside, and the criterion keeps its own indentation and wording. Wrapped criteria
   match both as `get_tickets` returns them and re-joined onto one line — comparison collapses
