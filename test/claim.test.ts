@@ -1,9 +1,17 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { TicketSummary } from '../src/domain.ts';
+import type { StorageDriver } from '../src/storage/driver.ts';
+import { createMarkdownDriver } from '../src/storage/markdown/driver.ts';
 import { map, ticket } from './support/fixtures.ts';
-import { cleanupFixtures, connectFrontier, makeFixtureTree } from './support/harness.ts';
+import {
+  cleanupFixtures,
+  connectFrontier,
+  makeFixtureTree,
+  type ConnectedFrontier,
+} from './support/harness.ts';
 
 afterEach(cleanupFixtures);
 
@@ -199,5 +207,195 @@ describe('what a claim says', () => {
       'blocked_by=',
       'already held by agent-7 since 2026-11-30T10:00:00.000Z',
     ]);
+  });
+});
+
+/** A Ticket named by its file: no `id` in the fence. */
+function named(title: string, status = 'open', blockedBy: readonly string[] = []): string {
+  return (
+    `---\nfrontier: ticket\ntitle: ${title}\nkind: build\nstatus: ${status}\n` +
+    `blocked_by: [${blockedBy.join(', ')}]\n---\n\nBody prose.\n`
+  );
+}
+
+const ISSUES = '.scratch/alpha/issues';
+
+/** `work` in alpha, blocked by `edges`, beside one blocker in each Status and two in beta. */
+async function blockedWork(edges: readonly string[], extra: Record<string, string> = {}) {
+  const root = await makeFixtureTree({
+    '.scratch/alpha/map.md': map('Alpha.'),
+    [`${ISSUES}/work.md`]: named('Work', 'open', edges),
+    [`${ISSUES}/ready.md`]: named('Ready'),
+    [`${ISSUES}/taken.md`]: named('Taken', 'claimed\nclaimed_by: x'),
+    [`${ISSUES}/done.md`]: named('Done', 'resolved\nanswer_gist: g'),
+    [`${ISSUES}/cut.md`]: named('Cut', 'dropped\ndropped_reason: r'),
+    '.scratch/beta/map.md': map('Beta.'),
+    '.scratch/beta/issues/01-T9-remote.md': ticket('T9', 'Remote'),
+    '.scratch/beta/issues/auth.md': named('Auth', 'dropped\ndropped_reason: r'),
+    ...extra,
+  });
+  return { root, frontier: await connectFrontier({ cwd: root, env: {} }) };
+}
+
+/** What a claim of `work` says below the status fields. */
+async function claimWork(
+  frontier: ConnectedFrontier,
+  args: Record<string, unknown> = {},
+): Promise<readonly string[]> {
+  const text = await frontier.call('update_ticket', {
+    id: 'alpha.work',
+    claim: { by: 'agent-7' },
+    ...args,
+  });
+  expect(text.split('\n')[2]).toMatch(/^status=claimed {2}claimed_by=agent-7 {2}claimed_at=\S+$/);
+  return text.split('\n').slice(3);
+}
+
+describe('a claim on a Ticket that is not takeable', () => {
+  it('names each blocker not resolved and why it holds, as a Board shows it', async () => {
+    const { frontier } = await blockedWork([
+      'ready',
+      'done',
+      'taken',
+      'cut',
+      'cache',
+      'T9',
+      'beta.auth',
+    ]);
+
+    const board = await frontier.call('get_board', { effort: 'alpha' });
+    expect(board).toContain('blocked_by=ready,done,taken,cut,cache?,T9@beta,beta.auth');
+
+    expect(await claimWork(frontier)).toEqual([
+      'claimed while blocked by: ready (open), taken (claimed), cut (dropped, never unblocks), ' +
+        'cache? (no such Ticket), T9@beta (open), beta.auth (dropped, never unblocks)',
+    ]);
+  });
+
+  it.each([
+    ['no blocker', []],
+    ['its only blocker resolved', ['done']],
+  ])('is all that adds a line: a fresh claim with %s says nothing more', async (_, edges) => {
+    const { root, frontier } = await blockedWork(edges);
+
+    const text = await frontier.call('update_ticket', {
+      id: 'alpha.work',
+      claim: { by: 'agent-7' },
+    });
+
+    const onDisk = await readFile(join(root, ISSUES, 'work.md'), 'utf8');
+    const at = /^claimed_at: (.*)$/m.exec(onDisk)?.[1] ?? '?';
+    expect(text).toBe(
+      `root: ${root}\nalpha.work updated\n` +
+        `status=claimed  claimed_by=agent-7  claimed_at=${at}`,
+    );
+  });
+
+  it.each([
+    ['open', 'T5 (duplicated, open)'],
+    ['dropped', 'T5 (duplicated, dropped, never unblocks)'],
+    ['resolved', undefined],
+  ])('holds on a duplicated blocker until every claimant is resolved: %s', async (status, says) => {
+    const { frontier } = await blockedWork(['T5'], {
+      [`${ISSUES}/01-T5-one.md`]: ticket('T5', 'One', { status: 'resolved' }),
+      [`${ISSUES}/02-T5-two.md`]: ticket('T5', 'Two', { status }),
+    });
+
+    expect(await claimWork(frontier)).toEqual(
+      says === undefined ? [] : [`claimed while blocked by: ${says}`],
+    );
+  });
+
+  it('names ten blockers and counts the rest, each once', async () => {
+    const gates = Array.from({ length: 12 }, (_, i) => `gate${String(i + 1).padStart(2, '0')}`);
+    const { frontier } = await blockedWork(
+      ['GATE01', ...gates],
+      Object.fromEntries(gates.map(name => [`${ISSUES}/${name}.md`, named(name)])),
+    );
+
+    const shown = gates.slice(0, 10).map(name => `${name} (open)`);
+    expect(await claimWork(frontier)).toEqual([
+      `claimed while blocked by: ${shown.join(', ')} and 2 more`,
+    ]);
+  });
+
+  it('says so again on a re-claim, beneath the line saying it was already held', async () => {
+    const { frontier } = await blockedWork(['ready']);
+
+    await claimWork(frontier);
+    const again = await claimWork(frontier);
+
+    expect(again).toHaveLength(2);
+    expect(again[0]).toMatch(/^already held by agent-7 since \S+Z$/);
+    expect(again[1]).toBe('claimed while blocked by: ready (open)');
+  });
+
+  it('is judged on the Edges the same call leaves', async () => {
+    const { frontier } = await blockedWork(['ready']);
+    expect(await claimWork(frontier, { remove_blocked_by: ['ready'] })).toEqual(['blocked_by=']);
+    expect((await claimWork(frontier, { add_blocked_by: ['done', 'cut'] })).slice(0, 3)).toEqual([
+      'blocked_by=done,cut',
+      expect.stringContaining('already held by agent-7'),
+      'claimed while blocked by: cut (dropped, never unblocks)',
+    ]);
+  });
+
+  it('is said of a claim alone, not of another write', async () => {
+    const { frontier } = await blockedWork(['ready']);
+    const text = await frontier.call('update_ticket', { id: 'alpha.work', comment: 'note' });
+    expect(text).not.toContain('blocked by');
+  });
+});
+
+/** `ready` is resolved on disk after the server's scan, which goes on being served. */
+async function staleScan(edges: readonly string[]) {
+  const { root } = await blockedWork(edges);
+  const calls: string[] = [];
+  const held = (driverRoot: string): StorageDriver => {
+    const driver = createMarkdownDriver(driverRoot);
+    let first: Promise<readonly TicketSummary[]> | undefined;
+    return {
+      ...driver,
+      listTickets: () => {
+        calls.push('listTickets');
+        return (first ??= driver.listTickets());
+      },
+      readTickets: handles => {
+        calls.push('readTickets');
+        return driver.readTickets(handles);
+      },
+      diagnosticsFor: handles => {
+        calls.push('diagnosticsFor');
+        return driver.diagnosticsFor(handles);
+      },
+      updateTicket: (...args) => {
+        calls.push('updateTicket');
+        return driver.updateTicket(...args);
+      },
+    };
+  };
+  const frontier = await connectFrontier({ cwd: root, env: {}, createDriver: held });
+  await frontier.call('get_board', { effort: 'alpha' });
+  await writeFile(join(root, ISSUES, 'ready.md'), named('Ready', 'resolved\nanswer_gist: landed'));
+  calls.length = 0;
+  return { frontier, calls };
+}
+
+describe('the workspace a claim is judged on', () => {
+  it('is the cached scan the write was checked against, with no further read', async () => {
+    const { frontier, calls } = await staleScan(['ready']);
+
+    expect(await claimWork(frontier)).toEqual(['claimed while blocked by: ready (open)']);
+    expect(calls).toEqual(['listTickets', 'updateTicket']);
+  });
+
+  it("is the driver's own read when the call changes Edges", async () => {
+    const { frontier, calls } = await staleScan(['done']);
+
+    expect(await claimWork(frontier, { add_blocked_by: ['ready', 'taken'] })).toEqual([
+      'blocked_by=done,ready,taken',
+      'claimed while blocked by: taken (claimed)',
+    ]);
+    expect(calls).toEqual(['listTickets', 'updateTicket']);
   });
 });

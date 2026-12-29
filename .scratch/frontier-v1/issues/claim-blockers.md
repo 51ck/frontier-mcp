@@ -2,9 +2,10 @@
 frontier: ticket
 title: A claim on a Ticket that is not takeable says what holds it
 kind: build
-status: open
+status: resolved
 triage: ready-for-agent
 blocked_by: [reclaim-says-held]
+answer_gist: "A claim on a blocked Ticket succeeds and adds `claimed while blocked by: …`, each unresolved blocker with its reason."
 ---
 
 From the 2026-11-25 architecture discussion, section 2.4 (fail closed when readiness is uncertain), checked against the 4.0.0 tree.
@@ -31,17 +32,31 @@ A line, not a refusal. The check runs on the cached scan, which is as stale abou
 
 ## Done when
 
-- [ ] A claim on a Ticket with a blocker that is not resolved adds one line naming each such blocker and why it holds: open or claimed, dropped, or naming no Ticket
-- [ ] A claim on a takeable Ticket returns exactly what it returns today
-- [ ] A blocker in another Effort renders as a Board renders it
-- [ ] A blocker whose name is duplicated holds until every claimant is resolved, as in `src/frontier.ts`
-- [ ] The line names ten blockers and counts the rest
-- [ ] The line comes from the cached scan and no extra file is read
-- [ ] What a re-claim by the same holder says is decided and stated
-- [ ] The line's token cost is measured and pinned in `test/read-path-cost.test.ts`
-- [ ] The tracker doc describes the line and its revision is raised
-- [ ] A re-claim shows the blockers line too
-- [ ] A claim that also changes Edges in the same call is judged on the Edges as written, from the driver's own read (`settledAgainst`)
+- [x] A claim on a Ticket with a blocker that is not resolved adds one line naming each such blocker and why it holds: open or claimed, dropped, or naming no Ticket
+- [x] A claim on a takeable Ticket returns exactly what it returns today
+- [x] A blocker in another Effort renders as a Board renders it
+- [x] A blocker whose name is duplicated holds until every claimant is resolved, as in `src/frontier.ts`
+- [x] The line names ten blockers and counts the rest
+- [x] The line comes from the cached scan and no extra file is read
+- [x] What a re-claim by the same holder says is decided and stated
+- [x] The line's token cost is measured and pinned in `test/read-path-cost.test.ts`
+- [x] The tracker doc describes the line and its revision is raised
+- [x] A re-claim shows the blockers line too
+- [x] A claim that also changes Edges in the same call is judged on the Edges as written, from the driver's own read (`settledAgainst`)
+
+## Answer
+
+A claim is never refused for its blockers. When an Edge holds, the result ends with one line:
+
+```
+claimed while blocked by: T9 (open), cache? (no such Ticket), beta.auth (dropped, never unblocks)
+```
+
+What holds is `holding` in `src/frontier.ts`, which the Frontier itself asks. A blocker renders as on a Board. A duplicated name holds until every claimant is resolved and reads `T5 (duplicated, open)`. The line names ten and counts the rest.
+
+It is built from the cached scan, so it is as stale about other Tickets as a Board. A call that also changes Edges is judged on the Edges written, against the driver's own read (`settledAgainst`).
+
+A re-claim shows this line below the `already held by …` line that `reclaim-says-held` decided. The line costs 19 tokens at two blockers and 71 at ten; a fresh claim of a takeable Ticket is unchanged. The tracker doc's Claims section, revision 20, describes it.
 
 ## Comments
 

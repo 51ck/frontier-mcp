@@ -217,6 +217,20 @@ A re-claim sets `claimed_at` to now, and is the only thing that renews a claim: 
 does not. A Board flags a claim older than 24 hours as stale and never releases it, so re-claim a
 Ticket you are still working on.
 
+A blocked Ticket can be claimed, and the claim says what holds it, one reason per blocker that is
+not resolved:
+
+```
+claimed while blocked by: T9 (open), cache? (no such Ticket), beta.auth (dropped, never unblocks)
+```
+
+A blocker shows as on a Board, `T9@beta` or `beta.auth` from another Effort; `duplicated` marks a
+name several files have, which holds until all of them are resolved. The line names ten and counts
+the rest. A re-claim shows it too, below the `already held` line, and a claim of a takeable Ticket
+has neither. Unless the claim was deliberate, `release` it and take a Ticket from the Frontier. The
+line is computed from the server's cached view of the other Tickets, or from a fresh read when the
+same call changes Edges, which are then judged as the call left them.
+
 ## Diagnostics
 
 A file in a Ticket location that is not a valid Ticket is never written, never shown as a Ticket,

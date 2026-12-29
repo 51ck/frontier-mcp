@@ -172,7 +172,15 @@ export function renderNamedFrom(
   effort: string,
   separator: string,
 ): string {
-  const shown = [...new Set(tickets.map(ticket => shownFrom(ticket, effort)))];
+  return firstNamed(
+    tickets.map(ticket => shownFrom(ticket, effort)),
+    separator,
+  );
+}
+
+/** Entries already rendered, under the same limit: each once, ten shown, the rest counted. */
+export function firstNamed(entries: readonly string[], separator: string): string {
+  const shown = [...new Set(entries)];
   const rest = shown.length - NAMED;
   return shown.slice(0, NAMED).join(separator) + (rest > 0 ? ` and ${String(rest)} more` : '');
 }

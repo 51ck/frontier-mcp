@@ -410,7 +410,7 @@ Source layout:
 | Path | Holds |
 | --- | --- |
 | `src/domain.ts` | The CONTEXT.md vocabulary as types. Naming here is bound by the glossary, including its `_Avoid_` lines. Ids are opaque strings here, and have no shape to test. The `Diagnostic` shape lives here too. |
-| `src/frontier.ts` | The Frontier computation. Takes every Ticket in the workspace, because an Edge can lead into another Effort. |
+| `src/frontier.ts` | The Frontier computation, and the Edges that hold a Ticket off it. Takes every Ticket in the workspace, because an Edge can lead into another Effort. |
 | `src/names.ts` | How a string names a Ticket: Edge and tool-input resolution, duplicate claimants, the form a supplied Edge is stored in or refused for, and the graph nodes cycle checks walk. The Frontier, the Board, the tool lookups and the markdown driver's file lookup all resolve through it. |
 | `src/board-order.ts` | Board order, derived from the Edges on each Board, and the prefix-then-name tie-break the driver's scan also sorts by. |
 | `src/sections.ts` | How a Ticket body divides into `##` sections and which lines sit in a code fence. Above the seam because the body crosses it as one string; the `get_tickets` section read and `add_criteria`'s placement both ask it. |
@@ -518,10 +518,23 @@ Rendering rules that are load-bearing, not cosmetic:
   the second would otherwise read a fresh claim's result. A claim on a Ticket whose stored
   `claimed_by` is its `by` adds `already held by <holder> since <claimed_at>`, the time stored
   before the call, after the status fields and any `blocked_by=` line and before the warnings
-  (`alreadyHeld` in `src/tools/update-ticket.ts`). It comes from the Ticket as read, which the
+  (`claimEffect` in `src/tools/update-ticket.ts`). It comes from the Ticket as read, which the
   revision check guarantees is the one replaced. The time is left out when missing or when
   `Date.parse`, the stale flag's own test, rejects it. A fresh claim is unchanged. 15 tokens,
   pinned in `test/read-path-cost.test.ts`.
+- **A claim on a blocked Ticket says what holds it; it is never refused**
+  (`frontier-v1.claim-blockers`). `claimed while blocked by: T9 (open), cache? (no such Ticket),
+  beta.auth (dropped, never unblocks)` is the last line of the result before the warnings, below
+  any `already held` line, on a first claim and a re-claim alike, and absent when no Edge holds. A
+  line and not a refusal, because the scan is as stale about other Tickets as a Board and a
+  person may claim a blocked Ticket on purpose. What holds is `holding` in `src/frontier.ts`, which
+  the Frontier itself asks, so the two cannot disagree; an Edge to a duplicated name holds until
+  every claimant is resolved, and shows `duplicated` and the Statuses of those that are not. Each
+  blocker renders as on a Board, once; the line names ten and counts the rest. `claimEffect` in
+  `src/tools/update-ticket.ts` reads no file: it uses the cached scan the write was checked against
+  or, when the call changes Edges, `TicketWriteResult.settledAgainst`, with the written Ticket
+  swapped in, so the Edges judged are those written. 19 tokens at two blockers, 71 at ten, pinned in
+  `test/read-path-cost.test.ts`.
 - **A `create_tickets` result lists each Ticket by full name**, `<effort>.<name>`, with its Edges as
   the Board renders them, so a dangling one shows as `name?` at once. It carries no warning: the
   ignored-`frontier.yml` line belongs to Boards.

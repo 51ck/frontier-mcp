@@ -4,7 +4,7 @@ import type { Kind, TicketEdit, TicketSummary } from '../domain.ts';
 import { STATUSES, TRIAGE_ROLES } from '../domain.ts';
 import type { TriageRole } from '../domain.ts';
 import { cycleThrough, renderCycle, type EdgesOf } from '../edges.ts';
-import { frontierOf } from '../frontier.ts';
+import { frontierOf, holding, type Hold } from '../frontier.ts';
 import { fullNameOf, indexNames, type Names } from '../names.ts';
 import {
   extraInput,
@@ -14,7 +14,7 @@ import {
   reservedKeyMessage,
   UPDATE_ARGUMENTS,
 } from './extra.ts';
-import { flat, renderEdge, renderNamedFrom } from './get-board.ts';
+import { firstNamed, flat, renderEdge, renderNamedFrom } from './get-board.ts';
 import { tagsInput } from './tags.ts';
 
 const updateTicketFields = z.strictObject({
@@ -494,13 +494,50 @@ function releaseEdit(ticket: TicketSummary): TicketEdit {
  * took the Ticket. The earlier time shows as stored, and only when it reads as
  * one.
  */
-export function alreadyHeld(read: TicketSummary): string | undefined {
+function alreadyHeld(read: TicketSummary): string | undefined {
   if (read.claimedBy === undefined) return undefined;
   const since =
     read.claimedAt === undefined || Number.isNaN(Date.parse(read.claimedAt))
       ? ''
       : ` since ${flat(read.claimedAt)}`;
   return `already held by ${flat(read.claimedBy)}${since}`;
+}
+
+/** Why an Edge holds: it names no Ticket, or the Status of each claimant not resolved. */
+function whyHeld({ claimants }: Hold): string {
+  if (claimants.length === 0) return 'no such Ticket';
+  const unresolved = new Set(
+    claimants.map(({ status }) => status).filter(status => status !== 'resolved'),
+  );
+  return [
+    ...(claimants.length > 1 ? ['duplicated'] : []),
+    ...[...unresolved].map(status => (status === 'dropped' ? 'dropped, never unblocks' : status)),
+  ].join(', ');
+}
+
+/**
+ * What a claim says beyond the Status it set: that the Ticket was already held,
+ * and which blockers would have kept it off the Frontier. Nothing on a fresh
+ * claim of a takeable Ticket.
+ *
+ * Neither refuses. `scan` is as stale about other Tickets as a Board, unless the
+ * call changed Edges and the driver read the workspace to settle them, and a
+ * blocked Ticket may be claimed on purpose.
+ */
+export function claimEffect(
+  scan: readonly TicketSummary[],
+  read: TicketSummary,
+  written: TicketSummary,
+): string | undefined {
+  const names = namesWith(scan, written);
+  const holds = holding(written, names).map(
+    hold => `${renderEdge(hold.edge, written, names)} (${whyHeld(hold)})`,
+  );
+  const lines = [
+    alreadyHeld(read),
+    holds.length === 0 ? undefined : `claimed while blocked by: ${firstNamed(holds, ', ')}`,
+  ].filter(line => line !== undefined);
+  return lines.length === 0 ? undefined : lines.join('\n');
 }
 
 /**
@@ -539,6 +576,15 @@ export function graphEffect(
     : `${label}: ${renderNamedFrom(named, written.effort, ', ')}`;
 }
 
+/** Names over `scan` with `written` in place of the Ticket it was read as. */
+function namesWith(scan: readonly TicketSummary[], written: TicketSummary): Names {
+  return indexNames(
+    scan.map(ticket =>
+      ticket.effort === written.effort && ticket.name === written.name ? written : ticket,
+    ),
+  );
+}
+
 /**
  * The Edges a write left, as a Board renders a blocker, resolved against the
  * workspace the driver settled them on with `written` in place of its own read.
@@ -546,9 +592,7 @@ export function graphEffect(
  * visible in its result.
  */
 export function edgesLine(scan: readonly TicketSummary[], written: TicketSummary): string {
-  const same = (ticket: TicketSummary): boolean =>
-    ticket.effort === written.effort && ticket.name === written.name;
-  const names = indexNames(scan.map(ticket => (same(ticket) ? written : ticket)));
+  const names = namesWith(scan, written);
   return `blocked_by=${written.blockedBy.map(edge => renderEdge(edge, written, names)).join(',')}`;
 }
 

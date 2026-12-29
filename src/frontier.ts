@@ -27,10 +27,25 @@ function isTakeable(ticket: TicketSummary, names: Names): boolean {
   // Every write to a duplicated name is refused, so neither claimant can be taken.
   if (names.claimants(ticket).length > 1) return false;
 
-  // An Edge to a duplicated name is satisfied only when every claimant is
-  // resolved, so a duplicate can never make the Frontier larger.
-  return ticket.blockedBy.every(edge => {
-    const claimants = names.edge(edge, ticket.effort);
-    return claimants.length > 0 && claimants.every(blocker => blocker.status === 'resolved');
-  });
+  return holding(ticket, names).length === 0;
+}
+
+/** An Edge that keeps its Ticket off the Frontier, and what it resolves to: nothing when it dangles. */
+export interface Hold {
+  readonly edge: string;
+  readonly claimants: readonly TicketSummary[];
+}
+
+/**
+ * The Edges of `ticket` that are not satisfied, in stored order. An Edge to a
+ * duplicated name is satisfied only when every claimant is resolved, so a
+ * duplicate can never make the Frontier larger.
+ */
+export function holding(ticket: TicketSummary, names: Names): readonly Hold[] {
+  return ticket.blockedBy
+    .map(edge => ({ edge, claimants: names.edge(edge, ticket.effort) }))
+    .filter(
+      ({ claimants }) =>
+        claimants.length === 0 || claimants.some(blocker => blocker.status !== 'resolved'),
+    );
 }

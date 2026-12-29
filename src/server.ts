@@ -44,7 +44,7 @@ import {
 import { renderSpec, specDescription, specInputSchema } from './tools/spec.ts';
 import { withWorkspace } from './tools/workspace-line.ts';
 import {
-  alreadyHeld,
+  claimEffect,
   editFor,
   changesEdges,
   edgesLine,
@@ -419,9 +419,9 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
         throw error;
       }
 
-      const edges = changesEdges(request)
-        ? edgesLine(written.settledAgainst ?? tickets, written.ticket)
-        : undefined;
+      // Edges changed by this call are judged on the read they were settled on.
+      const against = written.settledAgainst ?? tickets;
+      const edges = changesEdges(request) ? edgesLine(against, written.ticket) : undefined;
       // The driver found the Ticket already as asked and wrote nothing, so the
       // result names no workspace, as a read does not.
       if (written.unchanged === true) {
@@ -436,7 +436,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
       }
 
       let effect: string | undefined;
-      if (claim !== undefined) effect = alreadyHeld(ticket);
+      if (claim !== undefined) effect = claimEffect(against, ticket, written.ticket);
       else if (resolve !== undefined || drop !== undefined) {
         effect = graphEffect(tickets, ticket, written.ticket);
       }
