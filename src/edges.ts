@@ -1,3 +1,5 @@
+import { onOneLine } from './one-line.ts';
+
 /**
  * Edge-graph validation, above the storage seam because a cycle is a rule about
  * the domain rather than about storage — the same reason the Status model is
@@ -45,5 +47,5 @@ export function cycleThrough(node: string, edgesOf: EdgesOf): readonly string[] 
 
 /** How a refused cycle reads: the loop, in the direction the Edges point. */
 export function renderCycle(cycle: readonly string[]): string {
-  return cycle.join(' -> ');
+  return cycle.map(onOneLine).join(' -> ');
 }

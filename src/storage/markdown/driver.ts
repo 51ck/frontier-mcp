@@ -25,6 +25,7 @@ import type {
 import { compareByOrderHint } from '../../board-order.ts';
 import type { TicketEdit } from '../../domain.ts';
 import { duplicateKindOf, fullNameOf, indexNames } from '../../names.ts';
+import { onOneLine } from '../../one-line.ts';
 import {
   EffortSpelledDifferently,
   InvalidEffortSlug,
@@ -414,7 +415,7 @@ async function create(
 
   if (await isSymlink(join(dir, ISSUES_DIR))) {
     throw new TicketStorageUnusable(
-      `${effort}/${ISSUES_DIR} is a symbolic link, and Tickets are only written to a real directory.`,
+      `${onOneLine(`${effort}/${ISSUES_DIR}`)} is a symbolic link, and Tickets are only written to a real directory.`,
     );
   }
 
@@ -445,7 +446,9 @@ async function create(
     if (read !== undefined) return read;
     const asWritten = classifyTicketFile(effort, { filename, contents }, '');
     // The file was serialized by this driver, so it classifies as a Ticket.
-    if (asWritten.kind !== 'ticket') throw new Error(`${effort}.${filename} wrote invalid`);
+    if (asWritten.kind !== 'ticket') {
+      throw new Error(`${onOneLine(`${effort}.${filename}`)} wrote invalid`);
+    }
     return asWritten.ticket;
   });
 }
@@ -830,7 +833,7 @@ async function guardedWrite(
 async function requireRevision(path: string): Promise<string> {
   const revision = await currentRevision(path);
   if (revision === undefined) {
-    throw new Error(`Wrote ${path} but could not read its revision back.`);
+    throw new Error(`Wrote ${onOneLine(path)} but could not read its revision back.`);
   }
   return revision;
 }
@@ -958,10 +961,10 @@ function duplicateWarning(
   const sorted = duplicates.toSorted((a, b) => a.label.localeCompare(b.label));
   const withFiles = sorted
     .slice(0, DUPLICATES_WITH_FILES)
-    .map(({ label, files }) => `${label} (${files.join(', ')})`);
+    .map(({ label, files }) => `${onOneLine(label)} (${files.map(onOneLine).join(', ')})`);
   const named = sorted
     .slice(DUPLICATES_WITH_FILES, DUPLICATES_WITH_FILES + DUPLICATES_NAMED)
-    .map(({ label }) => label);
+    .map(({ label }) => onOneLine(label));
   const rest = sorted.length - DUPLICATES_WITH_FILES - named.length;
 
   let listed = withFiles.join('; ');
@@ -1399,7 +1402,9 @@ async function readLinkedDirectories(storage: string): Promise<string[]> {
 }
 
 function symlinkedEffortWarning(slugs: readonly string[], relativeStorage: string): string {
-  const files = slugs.map(slug => (relativeStorage === '' ? slug : `${relativeStorage}/${slug}`));
+  const files = slugs.map(slug =>
+    onOneLine(relativeStorage === '' ? slug : `${relativeStorage}/${slug}`),
+  );
   const rest = files.length - 3;
   const listed = files.slice(0, 3).join(' ') + (rest > 0 ? ` and ${String(rest)} more` : '');
   return (

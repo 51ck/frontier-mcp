@@ -1,21 +1,17 @@
 import type { Diagnostic, DiagnosticCode } from '../domain.ts';
+import { onOneLine } from '../one-line.ts';
 
 /** One Diagnostic on one line, every field it carries named. */
 export function renderDiagnostic(diagnostic: Diagnostic): string {
   const { code, effect, file, key, expected, found, fix } = diagnostic;
   const parts = [
     `${code} (${effect})`,
-    printable(file),
+    onOneLine(file),
     key === undefined ? undefined : `key=${key}`,
-    expected === undefined ? undefined : `expected=${expected}`,
-    found === undefined ? undefined : `found=${found}`,
+    expected === undefined ? undefined : `expected=${onOneLine(expected)}`,
+    found === undefined ? undefined : `found=${onOneLine(found)}`,
   ].filter(part => part !== undefined);
-  return `${parts.join('  ')} — ${fix}`;
-}
-
-/** A path on one line: a control character in a filename is shown escaped, so it cannot split the line. */
-export function printable(path: string): string {
-  return path.replace(/\p{Cc}/gu, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  return `${parts.join('  ')} — ${onOneLine(fix)}`;
 }
 
 /** What a file shows for, by code, on a Board's warnings. */
@@ -50,7 +46,8 @@ export function groupedDiagnostics(diagnostics: readonly Diagnostic[]): string[]
     if (files.length === 0) return [];
     const rest = files.length - FILES_NAMED;
     const listed =
-      files.slice(0, FILES_NAMED).join(' ') + (rest > 0 ? ` and ${String(rest)} more` : '');
+      files.slice(0, FILES_NAMED).map(onOneLine).join(' ') +
+      (rest > 0 ? ` and ${String(rest)} more` : '');
     const hint =
       code === 'directory-in-issues' ||
       code === 'symlinked-issues' ||

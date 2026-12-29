@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { quoted } from '../one-line.ts';
+
 /** A key no JavaScript object holds as its own by assignment, so it is refused rather than lost. */
 export const PROTO = '__proto__';
 export const PROTO_REFUSED =
@@ -110,7 +112,7 @@ export function extraProblems(
       return reservedKeyMessage(subject, 'extra', key, argumentsFor);
     }
     if (key.trim() === '' || /[\p{Cc}\u2028\u2029]/u.test(key) || !key.isWellFormed()) {
-      return `${subject}: extra key ${JSON.stringify(key)} must be non-blank, one line, with no control character. Nothing was written.`;
+      return `${subject}: extra key ${quoted(key)} must be non-blank, one line, with no control character. Nothing was written.`;
     }
     const problem = valueProblem(extra[key]);
     if (problem !== undefined) {

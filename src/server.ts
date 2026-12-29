@@ -7,6 +7,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import type { TicketSummary } from './domain.ts';
 import { frontierOf } from './frontier.ts';
 import { indexNames } from './names.ts';
+import { onOneLine } from './one-line.ts';
 import { createDriverRegistry } from './driver-registry.ts';
 import { createMarkdownDriver } from './storage/markdown/driver.ts';
 import type { StorageDriver, TicketWriteResult } from './storage/driver.ts';
@@ -132,6 +133,17 @@ function reservedKeys(driver: StorageDriver): ReadonlySet<string> {
   return new Set(driver.contract().fields.map(field => field.key));
 }
 
+function unknownEffort(
+  slug: string,
+  workspace: string,
+  known: readonly { readonly slug: string }[],
+): Error {
+  return new Error(
+    `No Effort '${onOneLine(slug)}' in ${onOneLine(workspace)}. ` +
+      `Known: ${known.map(effort => onOneLine(effort.slug)).join(', ') || '(none)'}`,
+  );
+}
+
 function now(): string {
   return new Date().toISOString();
 }
@@ -230,9 +242,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
 
       const effort = efforts.find(candidate => candidate.slug === slug);
       if (effort === undefined) {
-        throw new Error(
-          `No Effort '${slug}' in ${workspace}. Known: ${efforts.map(e => e.slug).join(', ') || '(none)'}`,
-        );
+        throw unknownEffort(slug, workspace, efforts);
       }
 
       return {
@@ -558,9 +568,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
       const found = await driver.trackerDiagnostics();
       const efforts = found.filter(entry => entry.effort);
       if (effort !== undefined && !efforts.some(entry => entry.slug === effort)) {
-        throw new Error(
-          `No Effort '${effort}' in ${workspace}. Known: ${efforts.map(e => e.slug).join(', ') || '(none)'}`,
-        );
+        throw unknownEffort(effort, workspace, efforts);
       }
       const diagnostics = found
         .filter(entry => effort === undefined || (entry.effort && entry.slug === effort))

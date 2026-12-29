@@ -1,3 +1,5 @@
+import { onOneLine } from '../one-line.ts';
+
 /**
  * The one rendering of which repository a call served, so `list_efforts` and
  * every write say it the same way and in the same place.
@@ -13,7 +15,7 @@
  * knob a caller would reach for to change it.
  */
 export function workspaceLine(workspace: string): string {
-  return `root: ${workspace}`;
+  return `root: ${onOneLine(workspace)}`;
 }
 
 /** A result that names the workspace that produced it, above the result itself. */

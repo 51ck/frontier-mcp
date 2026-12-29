@@ -517,6 +517,6 @@ describe('the rules check_tracker states, held against what the server does', ()
       .split('\n')
       .filter(entry => entry.includes('bad'));
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('bad\\u000apath.md');
+    expect(lines[0]).toContain('".scratch/alpha/issues/bad\\npath.md"');
   });
 });

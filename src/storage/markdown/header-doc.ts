@@ -1,5 +1,6 @@
 import { splitFrontmatter } from './frontmatter.ts';
 import { MultiLineBullet, NoSuchFogPatch, SectionBreakInValue } from '../driver.ts';
+import { onOneLine } from '../../one-line.ts';
 import type { MapDocument, MapEdit } from '../../domain.ts';
 
 /**
@@ -214,7 +215,9 @@ function renderPointers(pointers: readonly DerivedPointer[]): string {
   if (pointers.length === 0) return '';
   return pointers
     .map(pointer => {
-      const head = `- [${pointer.id} — ${oneLine(pointer.title)}](${pointer.link})`;
+      // A name or filename a hand gave a line break would split the bullet too.
+      const link = pointer.link.replace(/[\p{Cc}\u2028\u2029]/gu, char => encodeURIComponent(char));
+      const head = `- [${onOneLine(pointer.id)} — ${oneLine(pointer.title)}](${link})`;
       const gist = oneLine(pointer.gist);
       return gist === '' ? head : `${head} — ${gist}`;
     })

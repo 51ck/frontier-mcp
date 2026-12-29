@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { Diagnostic, FieldDefinition, TrackerContract } from '../domain.ts';
+import { onOneLine } from '../one-line.ts';
 import { renderDiagnostic } from './diagnostics.ts';
 
 export const checkTrackerInputSchema = z.strictObject({
@@ -61,7 +62,7 @@ export function renderCheck(
   diagnostics: readonly Diagnostic[],
   effort: string | undefined,
 ): string {
-  const scope = effort === undefined ? '' : ` in ${effort}`;
+  const scope = effort === undefined ? '' : ` in ${onOneLine(effort)}`;
   const findings =
     diagnostics.length === 0
       ? [`diagnostics${scope}: none, nothing to fix`]

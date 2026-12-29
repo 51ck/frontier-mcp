@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 20. To check a vendored copy, compare this number with the one in the
+Tracker doc revision 21. To check a vendored copy, compare this number with the one in the
 `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale.
 
@@ -119,6 +119,10 @@ can point at a Ticket not yet written. Three kinds are refused instead, writing 
 - `NameInAnotherEffort` — a bare name only another Effort has. Write it in full.
 - `BoardFormAsEdge` — `T9@beta` is how a Board shows an Edge into another Effort. Write `T9`.
 
+A name, Edge, key or path holding a line break or another control character shows as a JSON string in
+every result and refusal; pass the text it stands for, not the escapes. A title, gist, reason, holder
+or time holding one has its whitespace folded to single spaces instead.
+
 **Change one Edge without restating the rest.** `update_ticket` `blocked_by` replaces the whole
 list: `blocked_by: ["x"]` on a Ticket holding five leaves one. To add or remove, pass
 `add_blocked_by` or `remove_blocked_by` instead, each a non-empty list; the two combine with each
@@ -228,8 +232,7 @@ claimed while blocked by: T9 (open), cache? (no such Ticket), beta.auth (dropped
 A blocker shows as on a Board, `T9@beta` or `beta.auth` from another Effort; `duplicated` marks a
 name several files have, which holds until all of them are resolved. The line names ten and counts
 the rest. A re-claim shows it too, below the `already held` line, and a claim of a takeable Ticket
-has neither. An Edge holding a line break or control character shows as a JSON string, here and on a
-Board. Unless the claim was deliberate, `release` it and take a Ticket from the Frontier. The
+has neither. Unless the claim was deliberate, `release` it and take a Ticket from the Frontier. The
 line is computed from the server's cached view of the other Tickets, or from a fresh read when the
 same call changes Edges, which are then judged as the call left them.
 

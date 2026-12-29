@@ -15,6 +15,7 @@ import {
 } from 'yaml';
 
 import type { TicketEdit } from '../../domain.ts';
+import { proseOnOneLine, quoted } from '../../one-line.ts';
 import { fencedLines, sectionStarts } from '../../sections.ts';
 import {
   AliasedValue,
@@ -931,26 +932,27 @@ const CRITERIA_SECTION = /^##[ \t]+Acceptance criteria[ \t]*$/im;
  */
 function resolveCriterion(asked: string, criteria: readonly Criterion[]): number {
   const target = collapseCriterionText(asked);
+  const shown = proseOnOneLine(asked);
 
   const exact = criteria.filter(criterion => criterion.text === target);
   if (exact.length === 1) return exact[0]?.line ?? -1;
-  if (exact.length > 1) throw new Error(`"${asked}" matches ${String(exact.length)} criteria.`);
+  if (exact.length > 1) throw new Error(`"${shown}" matches ${String(exact.length)} criteria.`);
 
   const partial = criteria.filter(criterion => criterion.text.includes(target));
   if (partial.length === 1) return partial[0]?.line ?? -1;
 
   if (partial.length > 1) {
     throw new Error(
-      `"${asked}" matches ${String(partial.length)} criteria — name one exactly: ` +
+      `"${shown}" matches ${String(partial.length)} criteria — name one exactly: ` +
         quoteCriteria(partial),
     );
   }
 
   if (criteria.length === 0) {
-    throw new Error(`No acceptance criterion matches "${asked}" — this Ticket has none.`);
+    throw new Error(`No acceptance criterion matches "${shown}" — this Ticket has none.`);
   }
   throw new Error(
-    `No acceptance criterion matches "${asked}" — the criteria are: ${quoteCriteria(criteria)}`,
+    `No acceptance criterion matches "${shown}" — the criteria are: ${quoteCriteria(criteria)}`,
   );
 }
 
@@ -959,20 +961,14 @@ const CRITERIA_QUOTED = 10;
 /**
  * The first ten as JSON strings, the rest counted, so more criteria never
  * lengthen the message. JSON-quoted so a criterion holding `"` or `", "` still
- * reads back as one entry, which parsed passes to `tick` as is. `JSON.stringify`
- * escapes only C0, hence the second pass.
+ * reads back as one entry, which parsed passes to `tick` as is.
  */
 function quoteCriteria(criteria: readonly Criterion[]): string {
   const rest = criteria.length - CRITERIA_QUOTED;
   return (
     criteria
       .slice(0, CRITERIA_QUOTED)
-      .map(criterion =>
-        JSON.stringify(criterion.shown).replace(
-          /[\p{Cc}\p{Zl}\p{Zp}]/gu,
-          char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
-        ),
-      )
+      .map(criterion => quoted(criterion.shown))
       .join(', ') + (rest > 0 ? ` and ${String(rest)} more` : '')
   );
 }

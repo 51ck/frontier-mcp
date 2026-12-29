@@ -4,6 +4,7 @@ import type { Kind, TicketDraft, TicketSummary, TriageRole } from '../domain.ts'
 import { TRIAGE_ROLES } from '../domain.ts';
 import { cycleThrough, renderCycle } from '../edges.ts';
 import { fullNameOf, indexNames, newNameProblem, type Names } from '../names.ts';
+import { onOneLine, proseOnOneLine } from '../one-line.ts';
 import { renderEdge } from './get-board.ts';
 import { CREATE_ARGUMENTS, extraInput, extraProblems } from './extra.ts';
 import { tagsInput } from './tags.ts';
@@ -97,7 +98,7 @@ export function planBatch(
 ): PlannedBatch {
   requests.forEach((request, index) => {
     if (request.extra === undefined) return;
-    const subject = `Ticket ${String(index + 1)} of this call, name "${request.name}"`;
+    const subject = `Ticket ${String(index + 1)} of this call, name "${onOneLine(request.name)}"`;
     const problem = extraProblems(subject, request.extra, reserved, CREATE_ARGUMENTS);
     if (problem !== undefined) throw new Error(`${problem} No Ticket of the batch was created.`);
   });
@@ -135,7 +136,7 @@ function withStoredEdges(
 function toDraft(request: DraftRequest): TicketDraft {
   if (request.type !== undefined && (request.kind ?? 'build') !== 'decision') {
     throw new Error(
-      `"${request.title}" is a build Ticket, so it has no type — that field records which ` +
+      `"${proseOnOneLine(request.title)}" is a build Ticket, so it has no type — that field records which ` +
         'wayfinder shape a decision Ticket is.',
     );
   }
@@ -169,7 +170,7 @@ function checkNames(
   drafts.forEach((draft, index) => {
     const refuse = (reason: string): never => {
       throw new Error(
-        `Ticket ${String(index + 1)} of this call, name "${draft.name}", ${reason}. ` +
+        `Ticket ${String(index + 1)} of this call, name "${onOneLine(draft.name)}", ${reason}. ` +
           'Nothing was created.',
       );
     };
@@ -187,15 +188,18 @@ function checkNames(
     const full = `${effort}.${draft.name}`.toLowerCase();
     const twin = existing.find(ticket => fullNameOf(ticket).toLowerCase() === full);
     if (twin !== undefined && (twin.effort !== effort || twin.id !== undefined)) {
-      refuse(`would share the full name ${fullNameOf(twin)} with a Ticket of ${twin.effort}`);
+      refuse(
+        `would share the full name ${onOneLine(fullNameOf(twin))} with a Ticket of ` +
+          onOneLine(twin.effort),
+      );
     }
 
     const [taken] = names.edge(draft.name, effort);
     if (taken === undefined) return;
     refuse(
       taken.effort === effort && taken.name.toLowerCase() === folded
-        ? `is already a Ticket of ${effort}`
-        : `is the id of an existing Ticket, ${fullNameOf(taken)} in ${taken.effort}`,
+        ? `is already a Ticket of ${onOneLine(effort)}`
+        : `is the id of an existing Ticket, ${onOneLine(fullNameOf(taken))} in ${onOneLine(taken.effort)}`,
     );
   });
 }
@@ -217,7 +221,7 @@ function checkCycles(
     const cycle = cycleThrough(names.nodeOf(ticket), node => names.edgesFrom(node));
     if (cycle !== undefined) {
       throw new Error(
-        `"${ticket.title}" would close a cycle in the Edge graph: ${renderCycle(cycle)}. ` +
+        `"${proseOnOneLine(ticket.title)}" would close a cycle in the Edge graph: ${renderCycle(cycle)}. ` +
           'Nothing in a cycle is ever takeable, so nothing was created.',
       );
     }
@@ -259,13 +263,13 @@ export function renderCreated(
   created: readonly TicketSummary[],
   names: Names | undefined,
 ): string {
-  const lines = [`${effort}: ${String(created.length)} created`];
+  const lines = [`${onOneLine(effort)}: ${String(created.length)} created`];
 
   for (const ticket of created) {
     lines.push(
       [
-        fullNameOf(ticket),
-        ticket.title,
+        onOneLine(fullNameOf(ticket)),
+        proseOnOneLine(ticket.title),
         ticket.blockedBy.length === 0 || names === undefined
           ? undefined
           : `blocked_by=${ticket.blockedBy.map(edge => renderEdge(edge, ticket, names)).join(',')}`,
