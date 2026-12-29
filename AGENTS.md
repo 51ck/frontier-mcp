@@ -322,7 +322,8 @@ Stack, settled:
   on macOS; it accepts only `true`, so no option can select the recursive watch where it is not
   native. After a re-sync those tests prove different things by platform: on Linux they outwait the
   settle before writing, so only the new watch can surface the write; on macOS they write at once,
-  so a pass proves the write surfaces, whether the watch or the settle carried it. How many watches
+  so a pass proves the write surfaces, whether the watch or the settle carried it. The settle after
+  a re-sync has a test of its own on every platform, whose debounce outlasts it. How many watches
   it holds is counted there, as Node's active `FSEventWrap` handles and, on Linux, the process's
   inotify watches in `/proc/self/fdinfo`; which directories they cover is not observable through
   the harness and is held by code inspection alone.

@@ -140,8 +140,9 @@ These scripts provide runtime probes and setup helpers for T88–T91.
   `tar` without xattrs rather than bind-mounted, so filesystem events are Linux's own; dependencies
   are installed there by pnpm 10 as the non-root `node` user, because root ignores the permissions
   the `EACCES` tests set. It needs a registry for the image and the packages, removes its container
-  on exit and leaves the image cached. CI does not use it: `runtime.yml` already runs the suite on
-  Linux.
+  on exit, Ctrl-C included, and leaves the image cached. The client runs in the background so that
+  Ctrl-C reaches the script's trap: the container's shell outlives a SIGINT. CI does not use it:
+  `runtime.yml` already runs the suite on Linux.
 - The compiled package is verified from Node 20.20.2 on 20.x, 22.17.1 on 22.x, and 24.15.0 on 24.x.
   A probe result for another major is evidence to assess, not an expansion of that contract.
 

@@ -37,7 +37,19 @@ echo "docker context $context, image node:$node"
 
 cd "$(dirname "$0")/.."
 name=frontier-linux-test-$$
-trap 'docker --context "$context" rm -f "$name" >/dev/null 2>&1 || true' EXIT
+client=
+cleanup() {
+  # The client first, so it cannot create the container after the removal.
+  if [ -n "$client" ]; then
+    kill "$client" 2>/dev/null || true
+    wait "$client" 2>/dev/null || true
+  fi
+  docker --context "$context" rm -f "$name" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # A copy, not a bind mount: a mount shares the host's filesystem and its
 # node_modules, and its events are not inotify's own. macOS xattrs would
@@ -70,4 +82,8 @@ git ls-files -z --cached --others --exclude-standard |
       done
       echo "failed $failed of $RUNS"
       [ "$failed" -eq 0 ]
-    ' bash "$@"
+    ' bash "$@" &
+# In the background, because bash holds a trap until a foreground command ends,
+# and Ctrl-C does not end this one: the container's shell outlives a SIGINT.
+client=$!
+wait "$client"

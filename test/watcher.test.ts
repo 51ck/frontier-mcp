@@ -83,20 +83,28 @@ const SETTLE_MS = [10, 50, 500];
  *
  * An inotify watch is live once `watch()` returns, so on Linux that is enough.
  * An FSEvents one goes live at a moment no wait can bound, and an event before
- * it is lost for good, so elsewhere a probe Ticket in `effort` is rewritten
- * until a watch carries one of the rewrites.
+ * it is lost for good, so elsewhere a probe is rewritten until a watch carries
+ * one of the rewrites.
  */
 async function quiesce(frontier: ConnectedFrontier, root: string, effort = 'alpha') {
   await sleep(Math.max(...SETTLE_MS) + 2 * DEBOUNCE_MS);
   await frontier.call('list_efforts');
-  if (process.platform === 'linux') return;
+  if (process.platform !== 'linux') await probeUntilShown(frontier, root, effort, 250);
+}
 
+/** Rewrite a probe Ticket in `effort`, giving each rewrite `patience` ms to reach its Board. */
+async function probeUntilShown(
+  frontier: ConnectedFrontier,
+  root: string,
+  effort: string,
+  patience: number,
+) {
   const deadline = Date.now() + WAIT_MS;
   const probe = async (attempt: number): Promise<void> => {
     const title = `Probe ${String(attempt)}.`;
     writeFileSync(join(root, `.scratch/${effort}/issues/99-probe.md`), ticket('PROBE', title));
     try {
-      await waitFor(boardOf(frontier, effort), text => text.includes(title), Date.now() + 250);
+      await waitFor(boardOf(frontier, effort), text => text.includes(title), Date.now() + patience);
     } catch (error) {
       if (Date.now() >= deadline) throw error;
       await probe(attempt + 1);
@@ -455,6 +463,43 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
 
     await cleanupFixtures();
     await counted(before);
+  });
+
+  /**
+   * A re-sync runs only when the debounce fires, and the debounce here is far
+   * longer than the settle. So once the Board shows the new Effort, the next
+   * invalidation an event can cause is a whole debounce away, and only the
+   * settle of the re-sync that attached the Effort's watches comes sooner.
+   */
+  it('in per-directory mode settles after a re-sync that attached a watch', async () => {
+    const debounceMs = 1500;
+    const settleMs = 400;
+    const root = await makeFixtureTree({ [FILE]: ticket('T1', 'Open work') });
+    const frontier = await connectFrontier({
+      cwd: root,
+      env: {},
+      createDriver: driverRoot =>
+        createMarkdownDriver(driverRoot, {
+          watcherDebounceMs: debounceMs,
+          watcherSettleMs: [settleMs],
+          watcherPerDirectory: true,
+        }),
+    });
+    expect(await frontier.call('get_board', { effort: 'alpha' })).toContain('Open work');
+    // Past the first attach's own settle, with a scan cached after it.
+    await sleep(settleMs + 50);
+    await frontier.call('list_efforts');
+
+    mkdirSync(join(root, '.scratch/beta/issues'), { recursive: true });
+    await probeUntilShown(frontier, root, 'beta', debounceMs + 500);
+
+    writeFileSync(join(root, '.scratch/beta/issues/late.md'), ticket('T2', 'Late one'));
+    const board = await waitFor(
+      boardOf(frontier, 'beta'),
+      text => text.includes('Late one'),
+      Date.now() + 1000,
+    );
+    expect(board).toContain('Late one');
   });
 
   it('reflects a Ticket added or deleted on disk', async () => {

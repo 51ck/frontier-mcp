@@ -91,6 +91,12 @@ Decision, maintainer, 2026-12-29: build the settle-on-re-sync correction as prot
 
 The matrix was run again on the final tree, failing runs / runs: macOS watcher file under 4 churn loops 0/20 (load 5-18); macOS full suite 0/20 consecutive (load 7-20); Linux Node 24.15.0 full 0/5 and watcher file 0/20; Linux Node 24.24.0 full 0/5 and watcher file 0/20; `taskpolicy -b pnpm test` 1/1 at load 8, the same `test/tags.test.ts` test and nothing else. So on the fixed source `-b` failed 4 of 6 runs in all, never in a watcher test.
 
+2026-12-29, implementer-opus-watcher, after the independent review of `6666dc3` (PASS, four minors):
+
+- Correction to the Answer: the immediate macOS write pins correction 1 only while something else is busy on the filesystem. With the settle on re-sync removed, the file passed on Linux and on an idle macOS. A new test, "in per-directory mode settles after a re-sync that attached a watch", now pins it on every platform: its debounce is 1500ms and its settle 400ms, so a write made just after the re-sync can reach the Board within a second only through that settle. With the settle removed it failed 5 of 5 runs on macOS at load 7 and 1 of 1 on Linux, Node 24.15.0.
+- `scripts/linux-test.sh` stops on Ctrl-C and removes its container. Sent through a pty at six points from before the container exists to after the first run, each exited 130 and left no container. The old script ran on for 36s after the same signal.
+- The unticked `taskpolicy -b` criterion is now tracked as `slow-core-suite`. Two more `-b` runs passed, so the fixed source failed 4 of 8.
+
 ## Verdict
 
 A real lost event, not a wait-budget problem, but only in the per-directory mode forced on macOS (`watcherPerDirectory`), which exists for tests. In all 9 traced failures the test then waited 10 more seconds with no filesystem activity and the Board never recovered. On Linux, the one platform that runs per-directory mode in production, the losing window was not observed: measured, not inferred.

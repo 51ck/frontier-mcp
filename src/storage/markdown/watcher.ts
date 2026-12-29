@@ -73,7 +73,7 @@ const NATIVE_RECURSIVE = process.platform === 'darwin' || process.platform === '
  * under the watched directory's own name, provided no watch on another path
  * held the inode when this one attached, which closing before attaching
  * ensures; an entry of the same name inside it reads the same, and costs only
- * a re-attach. Comparing inodes at re-sync
+ * a re-attach and the settle that follows one. Comparing inodes at re-sync
  * instead would miss an `rm -rf` and `mkdir` that reuses the inode number.
  *
  * `onAttach` is called after a re-sync that attached any watch, never for the
