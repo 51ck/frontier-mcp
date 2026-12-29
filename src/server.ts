@@ -2,12 +2,18 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { McpServer } from '@modelcontextprotocol/server';
+import {
+  McpServer,
+  type CallToolResult,
+  type StandardSchemaWithJSON,
+  type ToolCallback,
+  type ToolAnnotations,
+} from '@modelcontextprotocol/server';
 
 import type { TicketSummary } from './domain.ts';
 import { frontierOf } from './frontier.ts';
 import { indexNames } from './names.ts';
-import { onOneLine } from './one-line.ts';
+import { onOneLine, withPathsOnOneLine } from './one-line.ts';
 import { createDriverRegistry } from './driver-registry.ts';
 import { createMarkdownDriver } from './storage/markdown/driver.ts';
 import type { StorageDriver, TicketWriteResult } from './storage/driver.ts';
@@ -178,6 +184,26 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
     { capabilities: { tools: { listChanged: false }, resources: { listChanged: false } } },
   );
 
+  // Every tool registers here, so a filesystem error none of them expects
+  // still cannot carry a stored filename's line break into the result.
+  const registerTool = <Input extends StandardSchemaWithJSON>(
+    name: string,
+    config: {
+      title: string;
+      description: string;
+      inputSchema: Input;
+      annotations: ToolAnnotations;
+    },
+    handler: (args: StandardSchemaWithJSON.InferOutput<Input>) => Promise<CallToolResult>,
+  ) =>
+    server.registerTool(name, config, (async (args: StandardSchemaWithJSON.InferOutput<Input>) => {
+      try {
+        return await handler(args);
+      } catch (error) {
+        throw withPathsOnOneLine(error);
+      }
+    }) as ToolCallback<Input>);
+
   server.registerResource(
     'tracker-doc',
     TRACKER_DOC_URI,
@@ -192,7 +218,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
     }),
   );
 
-  server.registerTool(
+  registerTool(
     'list_efforts',
     {
       title: 'List Efforts',
@@ -227,7 +253,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
     },
   );
 
-  server.registerTool(
+  registerTool(
     'get_board',
     {
       title: 'Get Board',
@@ -256,7 +282,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
     },
   );
 
-  server.registerTool(
+  registerTool(
     'get_tickets',
     {
       title: 'Get Tickets',
@@ -273,7 +299,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
     },
   );
 
-  server.registerTool(
+  registerTool(
     'create_tickets',
     {
       title: 'Create Tickets',
@@ -316,7 +342,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
     },
   );
 
-  server.registerTool(
+  registerTool(
     'update_ticket',
     {
       title: 'Update Ticket',
@@ -465,7 +491,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
     },
   );
 
-  server.registerTool(
+  registerTool(
     'edit_map',
     {
       title: 'Edit Map',
@@ -520,7 +546,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
     },
   );
 
-  server.registerTool(
+  registerTool(
     'spec',
     {
       title: 'Spec',
@@ -553,7 +579,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
     },
   );
 
-  server.registerTool(
+  registerTool(
     'check_tracker',
     {
       title: 'Check Tracker',

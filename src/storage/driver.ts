@@ -452,8 +452,14 @@ export class NoSuchSpec extends Error {
 
 /** Thrown when graduating a fog patch that the Map does not hold. */
 export class NoSuchFogPatch extends Error {
-  constructor(patch: string) {
-    super(`No fog patch matching '${onOneLine(patch)}' under Not yet specified.`);
+  /** `shown` when `patch` is the quoted form a Map read gives a patch it holds. */
+  constructor(patch: string, shown = false) {
+    super(
+      `No fog patch matching '${onOneLine(patch)}' under Not yet specified.` +
+        (shown
+          ? ' That is how a Map read shows one it holds; pass the text that JSON string stands for.'
+          : ''),
+    );
     this.name = 'NoSuchFogPatch';
   }
 }

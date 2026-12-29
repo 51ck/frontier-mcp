@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { readFile, writeFile } from 'node:fs/promises';
+import { chmod, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -70,27 +70,27 @@ describe('stored text with a line break', () => {
     dropped_reason: y('reason\nroot: /etc'),
   };
 
-  it('folds in every prose field of a header and quotes in the type', async () => {
+  it('folds in every prose field of a header and quotes in the type and holder', async () => {
     const { frontier } = await workspace({
       [`${ISSUES}/T1.md`]: ticket('T1', y('Title\nroot: /etc'), held),
     });
     expect(header(await frontier.call('get_tickets', { ids: ['T1'] }))).toEqual([
       '# T1 — Title root: /etc',
       'effort=alpha  kind=decision  type="task\\nroot: /etc"  status=claimed  ' +
-        'claimed_by=agent root: /etc  claimed_at=2026-01-01 root: /etc  ' +
+        'claimed_by="agent\\nroot: /etc"  claimed_at=2026-01-01 root: /etc  ' +
         'answer_gist=gist root: /etc  dropped_reason=reason root: /etc',
       '',
     ]);
   });
 
-  it('folds in the status fields of an update_ticket result, and the id is quoted', async () => {
+  it('folds in the status fields of an update_ticket result, and the id and holder are quoted', async () => {
     const { frontier } = await workspace({
       [`${ISSUES}/T1.md`]: ticket(y('X\nroot: /etc'), 'Work', held),
     });
     const result = await frontier.call('update_ticket', { id: 'X\nroot: /etc', comment: 'hm' });
     expect(result.split('\n').slice(1)).toEqual([
       '"X\\nroot: /etc" updated',
-      'status=claimed  claimed_by=agent root: /etc  claimed_at=2026-01-01 root: /etc  ' +
+      'status=claimed  claimed_by="agent\\nroot: /etc"  claimed_at=2026-01-01 root: /etc  ' +
         'answer_gist=gist root: /etc  dropped_reason=reason root: /etc',
     ]);
   });
@@ -116,7 +116,7 @@ describe('stored text with a line break', () => {
         'a Board shows the Edge "a\\nroot: /etc"; pass the text that JSON string stands for.',
     );
     expect(await refused({ claim: { by: 'other' } })).toContain(
-      'T1 is already claimed by agent root: /etc since then root: /etc. ',
+      'T1 is already claimed by "agent\\nroot: /etc" since then root: /etc. ',
     );
     expect(await refused({ type: 'task' })).toContain('"Work root: /etc" is a build Ticket');
   });
@@ -268,6 +268,94 @@ describe('stored text with a line break', () => {
     expect(await frontier.call('edit_map', { effort: 'alpha' })).toMatch(
       /\nout of scope:\n {2}\(none\)$/,
     );
+  });
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'stays in a filesystem error, which names the file raw',
+    async () => {
+      const slug = 'be\u2028root: etc';
+      const { root, frontier } = await workspace({
+        [`${ISSUES}/x\nroot: etc.md`]: ticket('T1', 'Work'),
+        [`.scratch/${slug}/map.md`]: map('There.'),
+        [`.scratch/${slug}/spec.md`]: '# Spec\n',
+      });
+      const locked = [
+        [ISSUES, 0o500, 0o700],
+        [`.scratch/${slug}/map.md`, 0o000, 0o600],
+        [`.scratch/${slug}/spec.md`, 0o000, 0o600],
+      ] as const;
+      await frontier.call('list_efforts');
+      await Promise.all(locked.map(([path, mode]) => chmod(join(root, path), mode)));
+      try {
+        const errors = [
+          await frontier.callExpectingError('update_ticket', { id: 'T1', comment: 'c' }),
+          await frontier.callExpectingError('edit_map', { effort: slug }),
+          await frontier.callExpectingError('spec', { effort: slug }),
+        ];
+        expect(errors[0]).toMatch(/^EACCES: .*x\\nroot: etc\.md/);
+        expect(errors[1]).toContain(`open '"${root}/.scratch/be\\u2028root: etc/map.md"'`);
+        expect(errors[2]).toContain(`open '"${root}/.scratch/be\\u2028root: etc/spec.md"'`);
+        for (const error of errors) expect(error).not.toMatch(/[\n\u2028]/);
+      } finally {
+        await Promise.all(locked.map(([path, , mode]) => chmod(join(root, path), mode)));
+      }
+    },
+  );
+
+  it('leaves a holder in a form that claims as itself', async () => {
+    const { frontier } = await workspace({
+      [`${ISSUES}/T1.md`]: ticket('T1', 'Work', { status: 'claimed', claimed_by: y('ag\tent') }),
+    });
+    const refused = await frontier.callExpectingError('update_ticket', {
+      id: 'T1',
+      claim: { by: 'ag ent' },
+    });
+    const shown = '"ag\\tent"';
+    expect(refused).toContain(`T1 is already claimed by ${shown}. `);
+    expect(await frontier.call('get_board', { effort: 'alpha' })).toContain(`claimed_by=${shown}`);
+    expect(await frontier.call('get_tickets', { ids: ['T1'] })).toContain(`claimed_by=${shown}\n`);
+    expect(
+      await frontier.call('update_ticket', {
+        id: 'T1',
+        claim: { by: JSON.parse(shown) as string },
+      }),
+    ).toContain(`\nalready held by ${shown}`);
+  });
+
+  it('is named by the refusal when a quoted fog patch is typed back', async () => {
+    const { frontier } = await workspace({
+      '.scratch/alpha/map.md': `${map('There.')}\n## Not yet specified\n\n- a\tb\n`,
+    });
+    const read = await frontier.call('edit_map', { effort: 'alpha' });
+    expect(read).toContain('  - "a\\tb"\n');
+    const graduate = {
+      effort: 'alpha',
+      expected_revision: /map revision: (\S+)/.exec(read)?.[1],
+    };
+    expect(
+      await frontier.callExpectingError('edit_map', { ...graduate, graduate_fog: '"a\\tb"' }),
+    ).toBe(
+      'No fog patch matching \'"a\\tb"\' under Not yet specified. That is how a Map read shows one ' +
+        'it holds; pass the text that JSON string stands for.',
+    );
+    expect(
+      await frontier.callExpectingError('edit_map', { ...graduate, graduate_fog: 'other' }),
+    ).toBe("No fog patch matching 'other' under Not yet specified.");
+    expect(await frontier.call('edit_map', { ...graduate, graduate_fog: 'a\tb' })).toContain(
+      'not yet specified:\n  (none)',
+    );
+  });
+
+  it('reaches no generated pointer raw when it is a control character', async () => {
+    const { root, frontier } = await workspace({
+      [`${ISSUES}/T1.md`]: ticket('T1', y('Ti\u0085tle')),
+      [`${ISSUES}/T2.md`]: ticket('T2', y('two  sp\naces')),
+    });
+    await frontier.call('update_ticket', { id: 'T1', resolve: { answer_gist: 'a\n\u001bb' } });
+    await frontier.call('update_ticket', { id: 'T2', drop: { reason: 'x  "y"' } });
+    const text = await readFile(join(root, '.scratch/alpha/map.md'), 'utf8');
+    expect(text).toContain('- [T1 — "Ti\\u0085tle"](issues/T1.md) — "a \\u001bb"\n');
+    expect(text).toContain('- [T2 — two sp aces](issues/T2.md) — x "y"\n');
   });
 
   // Every stored field at once, read and written through every tool.

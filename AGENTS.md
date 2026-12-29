@@ -471,12 +471,15 @@ Rendering rules that are load-bearing, not cosmetic:
 - **A stored value never forges a line** (`frontier-v1.raw-text-lines`). Every one-line rendering of
   stored text, in a result, a warning or a refusal, goes through `src/one-line.ts`. Text with no
   control character (`\p{Cc}`), U+2028 or U+2029 renders as it stands. Any other goes by what the
-  field is for. One a caller passes back or looks up — a name, id, Edge, slug, `type`, frontmatter
-  key, path, a Diagnostic's fields, a Map's fog and out-of-scope items — is quoted by `onOneLine`:
-  a JSON string with every such character escaped, so its exact text survives. One that is only
-  read — title, gist, reason, `claimed_by`, `claimed_at` — is folded by `proseOnOneLine`, every
-  whitespace run to one space, as the Map's generated pointers are, and quoted only if a control
-  character is left. A Board line folds whitespace in the second group whatever it holds. A new
+  field is for. One a caller passes back or looks up — a name, id, Edge, slug, `claimed_by`, `type`,
+  frontmatter key, path, a Diagnostic's fields, a Map's fog and out-of-scope items — is quoted by
+  `onOneLine`: a JSON string with every such character escaped, so its exact text survives. One that
+  is only read — title, gist, reason, `claimed_at` — is folded by `proseOnOneLine`, every whitespace
+  run to one space, and quoted only if a control character is left. A Board line and a Map's
+  generated pointer fold the second group whatever it holds, and a Board line collapses whitespace
+  in `claimed_by` too. A filesystem error quotes the paths Node put in its message, at the one place
+  every tool registers (`registerTool` in `src/server.ts`). `graduate_fog` given a patch's quoted
+  form is refused saying so, as a removed Edge is. A new
   field takes one of the two, and a message quoting text as JSON uses `quoted` there, never a bare
   `JSON.stringify`, which leaves DEL, C1 and the separators raw. Pinned in `test/one-line.test.ts`.
 - **A Ticket read shows what it blocks; a resolve or a drop says what it moved.** The
@@ -605,9 +608,9 @@ Rendering rules that are load-bearing, not cosmetic:
   sections alone and never carries Decisions-so-far or a GENERATED block — every block of a
   section is left out, and an opener with no closer runs to the end of its section. A generated
   pointer is always one line: its title and gist or reason have every whitespace run, line breaks
-  included, folded to one space, its name is quoted by `onOneLine` and its link percent-encodes a
-  control character, so a multi-line one can neither be read back as a hand-ruled item nor split
-  the section.
+  included, folded to one space, a control character left in either, or in its name, is quoted by
+  `onOneLine`, and its link percent-encodes one, so a multi-line one can neither be read back as a
+  hand-ruled item nor split the section.
 - **A missing storage directory explains itself; an empty one does not** (T105). Only when
   `.scratch/` does not exist, `list_efforts` returns four lines: the root line suffixed
   `(resolved by <source>)`, `no tracker here`, a `start one` line naming real `create_tickets` /

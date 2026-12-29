@@ -19,8 +19,8 @@ export function quoted(text: string): string {
 }
 
 /**
- * What a caller passes back or looks up — a name, an Edge, a slug, a key, a
- * path — as it stands unless it holds a control character or a line or
+ * What a caller passes back or looks up — a name, an Edge, a slug, a holder, a
+ * key, a path — as it stands unless it holds a control character or a line or
  * paragraph separator, then {@link quoted}, so its exact text survives.
  */
 export function onOneLine(text: string): string {
@@ -33,11 +33,27 @@ export function flat(prose: string): string {
 }
 
 /**
- * What is only read — a title, a gist, a reason, a holder, a time — as it
+ * What is only read — a title, a gist, a reason, a time — as it
  * stands under the same test as {@link onOneLine}, else folded by {@link flat},
  * which reads better than escapes. A control character that is not whitespace
  * survives the fold, and then the text is quoted after all.
  */
 export function proseOnOneLine(prose: string): string {
   return SPLITS_A_LINE.test(prose) ? onOneLine(flat(prose)) : prose;
+}
+
+/**
+ * A filesystem error names its paths raw in its message, and a path is stored
+ * text too. Every other error is the server's own and already on one line.
+ */
+export function withPathsOnOneLine(error: unknown): unknown {
+  if (!(error instanceof Error)) return error;
+  const { path, dest } = error as NodeJS.ErrnoException & { readonly dest?: string };
+  let { message } = error;
+  for (const named of [path, dest]) {
+    if (typeof named === 'string') {
+      message = message.replaceAll(`'${named}'`, () => `'${onOneLine(named)}'`);
+    }
+  }
+  return message === error.message ? error : new Error(message, { cause: error });
 }

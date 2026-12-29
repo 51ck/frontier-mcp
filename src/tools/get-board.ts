@@ -4,7 +4,7 @@ import type { Effort, Status, TicketSummary } from '../domain.ts';
 import { boardOrder } from '../board-order.ts';
 import { frontierOf } from '../frontier.ts';
 import { fullNameOf, indexNames, type Names } from '../names.ts';
-import { flat, onOneLine, proseOnOneLine } from '../one-line.ts';
+import { flat, onOneLine } from '../one-line.ts';
 import { groupedDiagnostics } from './diagnostics.ts';
 
 export const getBoardInputSchema = z.strictObject({
@@ -129,7 +129,7 @@ export function labelled(label: string, prose: string): string {
  * otherwise forge a field boundary that is not there.
  */
 function cell(prose: string): string {
-  return flat(proseOnOneLine(prose));
+  return onOneLine(flat(prose));
 }
 
 function renderLine(ticket: TicketSummary, board: Board): string {
@@ -143,7 +143,7 @@ function renderLine(ticket: TicketSummary, board: Board): string {
       : undefined,
     ticket.answerGist === undefined ? undefined : `gist=${cell(ticket.answerGist)}`,
     ticket.droppedReason === undefined ? undefined : `dropped=${cell(ticket.droppedReason)}`,
-    ticket.claimedBy === undefined ? undefined : `claimed_by=${cell(ticket.claimedBy)}`,
+    ticket.claimedBy === undefined ? undefined : `claimed_by=${flat(onOneLine(ticket.claimedBy))}`,
   ].filter(part => part !== undefined);
 
   return parts.join('  ');
@@ -235,7 +235,7 @@ function collectWarnings(board: Board): string[] {
       declined.add(onOneLine(ticket.name));
     }
     if (isStaleClaim(ticket)) {
-      stale.add(`${onOneLine(ticket.name)} (${proseOnOneLine(ticket.claimedBy ?? '?')})`);
+      stale.add(`${onOneLine(ticket.name)} (${onOneLine(ticket.claimedBy ?? '?')})`);
     }
   }
 

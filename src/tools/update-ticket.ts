@@ -439,7 +439,7 @@ function notHeld(ticket: TicketSummary, names: Names, reference: string): Error 
 function claimEdit(ticket: TicketSummary, by: string, now: string): TicketEdit {
   if (ticket.claimedBy !== undefined && ticket.claimedBy !== by) {
     throw new Error(
-      `${shownName(ticket)} is already claimed by ${proseOnOneLine(ticket.claimedBy)}` +
+      `${shownName(ticket)} is already claimed by ${onOneLine(ticket.claimedBy)}` +
         `${ticket.claimedAt === undefined ? '' : ` since ${proseOnOneLine(ticket.claimedAt)}`}. ` +
         'Claims are never auto-released; use release or take it up with the holder.',
     );
@@ -507,8 +507,8 @@ function alreadyHeld(read: TicketSummary): string | undefined {
   const since =
     read.claimedAt === undefined || Number.isNaN(Date.parse(read.claimedAt))
       ? ''
-      : ` since ${flat(proseOnOneLine(read.claimedAt))}`;
-  return `already held by ${flat(proseOnOneLine(read.claimedBy))}${since}`;
+      : ` since ${onOneLine(flat(read.claimedAt))}`;
+  return `already held by ${flat(onOneLine(read.claimedBy))}${since}`;
 }
 
 /** Why an Edge holds: it names no Ticket, or the Status of each claimant not resolved. */
@@ -608,7 +608,7 @@ export function renderUpdate(
 ): string {
   const fields = [
     `status=${ticket.status}`,
-    ticket.claimedBy === undefined ? undefined : `claimed_by=${proseOnOneLine(ticket.claimedBy)}`,
+    ticket.claimedBy === undefined ? undefined : `claimed_by=${onOneLine(ticket.claimedBy)}`,
     ticket.claimedAt === undefined ? undefined : `claimed_at=${proseOnOneLine(ticket.claimedAt)}`,
     ticket.answerGist === undefined
       ? undefined

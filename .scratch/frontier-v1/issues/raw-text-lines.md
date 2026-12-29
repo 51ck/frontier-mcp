@@ -30,8 +30,14 @@ Only a hand edit reaches this, so it is hardening, not a live defect.
 
 ## Answer
 
-`src/one-line.ts` now holds the one quoting helper, moved out of `src/tools/tags.ts` because `names.ts`, `edges.ts` and the failures below the seam need it too. What a caller passes back (a name, id, Edge, slug, `type`, key, path, a Map's fog or out-of-scope item) is quoted as a JSON string. What is only read (title, gist, reason, `claimed_by`, `claimed_at`) has its whitespace folded, as a Board and the Map's generated pointers already did, and is quoted only if a control character is left.
+`src/one-line.ts` now holds the one quoting helper, moved out of `src/tools/tags.ts` because `names.ts`, `edges.ts` and the failures below the seam need it too. What a caller passes back (a name, id, Edge, slug, holder, `type`, key, path, a Map's fog or out-of-scope item) is quoted as a JSON string. What is only read (title, gist, reason, `claimed_at`) has its whitespace folded and is quoted only if a control character is left.
 
-Beyond the list above, the Board's stale, wontfix, duplicate and linked-Effort warnings, diagnostics, `create_tickets` titles, Map bullets, an Effort slug holding U+2028, the `root:` line and the refusals raised below the seam were raw too. A resolved Ticket whose id held a line break could also write a heading into `map.md`, which `edit_map` then read back as a hand-ruled item; its pointer is now one line.
+Beyond the list above, the Board's stale, wontfix, duplicate and linked-Effort warnings, diagnostics, `create_tickets` titles, Map bullets, an Effort slug holding U+2028, the `root:` line and the refusals raised below the seam were raw too. A resolved Ticket whose id held a line break could also write a heading into `map.md`, which `edit_map` then read back as a hand-ruled item; its pointer is now one line, with no control character left raw.
 
-Text without such a character is unchanged: 47,064 results over 200 generated workspaces, and 1,116 over this repository's tracker and the fixtures, are identical to `master`. Tests are in `test/one-line.test.ts`.
+Changed after review:
+
+- `claimed_by` is quoted, not folded. `claim.by` is compared exactly, so a holder `ag<tab>ent` shown as `ag ent` was refused as itself. The `claim-result-lines` test in `test/claim.test.ts` that pinned folding a holder in the `already held` line now expects the quoted form; the time beside it still folds.
+- A filesystem error, whose message names a path raw, has that path quoted where every tool registers (`registerTool` in `src/server.ts`).
+- `graduate_fog` given the quoted form of a patch the Map holds is refused saying which text to pass.
+
+Text without such a character is unchanged, in results and in the files written: compared with `master` over 200 generated workspaces and over this repository's tracker and the fixtures. Tests are in `test/one-line.test.ts`.

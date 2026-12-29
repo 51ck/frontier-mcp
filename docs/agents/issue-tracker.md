@@ -119,9 +119,10 @@ can point at a Ticket not yet written. Three kinds are refused instead, writing 
 - `NameInAnotherEffort` — a bare name only another Effort has. Write it in full.
 - `BoardFormAsEdge` — `T9@beta` is how a Board shows an Edge into another Effort. Write `T9`.
 
-A name, Edge, key or path holding a line break or another control character shows as a JSON string in
-every result and refusal; pass the text it stands for, not the escapes. A title, gist, reason, holder
-or time holding one has its whitespace folded to single spaces instead.
+A name, Edge, holder, key, path, or Map fog or out-of-scope item holding a line break or another
+control character, a tab included, shows as a JSON string in every result and refusal; pass the text
+it stands for, not the escapes. A title, gist, reason or time holding one has its whitespace folded
+to single spaces instead.
 
 **Change one Edge without restating the rest.** `update_ticket` `blocked_by` replaces the whole
 list: `blocked_by: ["x"]` on a Ticket holding five leaves one. To add or remove, pass

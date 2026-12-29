@@ -113,7 +113,7 @@ function renderOne(ticket: Ticket, workspace: Names, sections?: readonly string[
       : undefined,
     dependents.length > 0 ? `blocks=${renderNamedFrom(dependents, ticket.effort, ',')}` : undefined,
     ticket.tags.length > 0 ? `tags=${renderTags(ticket.tags)}` : undefined,
-    ticket.claimedBy === undefined ? undefined : `claimed_by=${proseOnOneLine(ticket.claimedBy)}`,
+    ticket.claimedBy === undefined ? undefined : `claimed_by=${onOneLine(ticket.claimedBy)}`,
     ticket.claimedAt === undefined ? undefined : `claimed_at=${proseOnOneLine(ticket.claimedAt)}`,
     ticket.answerGist === undefined
       ? undefined
