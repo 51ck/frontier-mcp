@@ -37,6 +37,8 @@ Known limit, to be stated in the output and not hidden: summary fields miss most
 - [ ] Order is deterministic, Board order within each Effort; two identical calls over unchanged files return identical text
 - [ ] Answered from the cached scan with no file read
 - [ ] `get_board` with no `match` is byte-identical to today's
+- [ ] An agent is told how to search: the `get_board` description names finding a Ticket by text, and the tracker doc's Skill mapping gains a row for `find a Ticket about X / check for a duplicate before filing`; the added tokens are measured and pinned
+- [ ] Whether the server sets MCP `instructions` with one line on searching is decided on its measured per-session cost and recorded in this Ticket's answer
 
 ## Comments
 
