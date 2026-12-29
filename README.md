@@ -5,43 +5,40 @@ stop re-parsing prose to learn what is open, blocked, or takeable.
 
 ## Stability
 
-**Pre-1.0: the API can change in a breaking way on any release.** The tool surface is fixed at eight
-tools, but their arguments, results, and the on-disk conventions under `.scratch/` are still being
-settled. Semver is honoured within `0.x` as best it can be, and the
-`CHANGELOG.md` records every break, but a `0.x` bump is not a promise of compatibility. Pin an exact
-version (see below) and read the changelog before moving the pin. From `v1.0.0` on, breaking changes
-wait for a major.
+The package follows semver: since 1.0.0 a breaking change to the eight tools, their arguments and
+results, or the on-disk conventions under `.scratch/` waits for a major. Majors have come often, and
+`CHANGELOG.md` records every break. Pin an exact version (see below) and read the changelog before
+moving the pin.
 
 ## Requirements
 
-- Node 20.20.2+ on 20.x, 22.17.1+ on 22.x, or 24.15.0+ on 24.x for `frontier-mcp@0.5.0` and
-  `4.1.0`
+- Node 20.20.2+ on 20.x, 22.17.1+ on 22.x, or 24.15.0+ on 24.x for `frontier-mcp@4.1.0`
 - Node 16.20.2+ to run the setup bootstrap; pnpm for development of this repository
 
 Node 24 LTS is recommended for new installations. The package floors passed on macOS, Linux, and Windows in
-[runtime CI](https://github.com/51ck/frontier-mcp/actions/runs/43211864369), on commit `7bc26d9`.
-That commit has the same tree as `9c28ac4`; the `v0.5.0` commit adds only the version bump and
-changelog.
+[runtime CI](https://github.com/51ck/frontier-mcp/actions/runs/48354169010), on the source 4.1.0 was
+released from; the `v4.1.0` commit adds only the version bump and changelog.
 
 ## Install
 
 Register FrontierMCP once in the client's user scope. The recommended setup downloads the bootstrap
-from the published 0.5.0 tarball, installs the exact 0.5.0 server outside your project, verifies its
-MCP handshake, and previews a Cursor user-scope entry before applying it. The guide states what was
-measured for 0.5.0 and what still rests on earlier releases.
+from the published 4.1.0 tarball, installs the exact 4.1.0 server outside your project, verifies its
+MCP handshake, prints the Cursor user-scope entry, and writes it. The guide states what was measured
+for 4.1.0 and on which platform.
 
 ```sh
 SETUP_DIR="$(mktemp -d)"
-curl -fsSL https://registry.npmjs.org/frontier-mcp/-/frontier-mcp-0.5.0.tgz \
-  -o "$SETUP_DIR/frontier-mcp-0.5.0.tgz"
-tar -xzf "$SETUP_DIR/frontier-mcp-0.5.0.tgz" -C "$SETUP_DIR" \
+curl -fsSL https://registry.npmjs.org/frontier-mcp/-/frontier-mcp-4.1.0.tgz \
+  -o "$SETUP_DIR/frontier-mcp-4.1.0.tgz"
+tar -xzf "$SETUP_DIR/frontier-mcp-4.1.0.tgz" -C "$SETUP_DIR" \
   package/scripts/frontier-setup.cjs
-node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --version 0.5.0 --apply
+node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --version 4.1.0 --apply
 ```
 
 It may run from a project pinned to Node 16; project runtime markers are evaluated later from the
-client's working directory when the saved launcher starts. Omit `--apply` for a preview. For a manual
-Cursor entry instead:
+client's working directory when the saved launcher starts. Omit `--apply` for a preview. Add
+`--client claude-code` to register Claude Code's user scope instead of Cursor's. For a manual Cursor
+entry instead:
 
 ```json
 {
@@ -82,14 +79,11 @@ reads from the repository root:
 Neither Claude Code nor Cursor reads `.agents/mcp.json`. This repository keeps its entry there and
 makes it reachable by committing `.mcp.json` and `.cursor/mcp.json` as symlinks to it; copying
 only `.agents/mcp.json` leaves Claude Code and Cursor without the server, and neither reports an
-error. To see which files declare `frontier` and which installed clients read them, run the setup
-script's doctor from the repository.
-
-Published releases through 0.6.0 ship bootstrap revision 2, which rejects `--doctor` and
-`--client claude-code`. Until a release carries revision 3, run the doctor from a source checkout:
+error. To see which files declare `frontier` and which installed clients read them, run the doctor of
+the bootstrap downloaded above from the repository, in the same shell:
 
 ```sh
-node path/to/frontier-mcp/scripts/frontier-setup.cjs --doctor --project .
+node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --doctor --project .
 ```
 
 The [installation guide](docs/installation.md) covers Node 16 projects, a PowerShell bootstrap,
@@ -115,11 +109,12 @@ A repository with no `.scratch/` directory is not an error. Create the first Eff
 A Ticket is named by its path: `<effort>.<name>`, the name being its file's stem, so
 `.scratch/auth/issues/token-cache.md` is `auth.token-cache`. Whoever creates a Ticket chooses the
 name — one to three words for what it is — and Edges use it: bare inside the Effort, in full across
-Efforts.
+Efforts. A `create_tickets` call; `create` starts the Effort when it does not exist yet:
 
 ```json
 {
   "effort": "auth",
+  "create": true,
   "tickets": [
     { "name": "token-cache", "title": "Cache the access token" },
     { "name": "refresh-flow", "title": "Refresh an expired token", "blocked_by": ["token-cache"] }
@@ -164,8 +159,8 @@ To find the files to mark:
 Once marked, a file must also validate. One that does not — an unknown `status`, a missing `title`,
 YAML that does not parse — is counted `excluded=N` and named on the Board with its fault, and
 `get_tickets` on its name gives the detail. A hand edit carries no revision check, so mark files
-while no session is writing to the tracker. A vendored copy of the tracker document should be
-replaced with revision 9.
+while no session is writing to the tracker. Replace a vendored copy of the tracker document with the
+one the installed package ships, which the `frontier://tracker-doc` resource returns.
 
 ## Upgrading from 1.x
 
@@ -196,9 +191,8 @@ What breaks in 2.0:
   merging.
 - **Creating a Ticket needs a filesystem with hard links.**
 
-An Effort slug that would step outside `.scratch/` is refused, as it has been since 1.0.1. A vendored
-copy of the tracker document should be replaced with revision 8. Then read
-[Upgrading from 2.x](#upgrading-from-2x).
+An Effort slug that would step outside `.scratch/` is refused, as it has been since 1.0.1. Then read
+[Upgrading from 2.x](#upgrading-from-2x), which also covers a vendored copy of the tracker document.
 
 ## Override the workspace
 
