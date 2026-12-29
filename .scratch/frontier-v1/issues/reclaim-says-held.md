@@ -3,7 +3,7 @@ frontier: ticket
 title: A claim by the current holder says it was already held
 kind: build
 status: open
-triage: needs-triage
+triage: ready-for-agent
 blocked_by: []
 ---
 
@@ -39,3 +39,9 @@ the 24h stale flag reads it.
 - [ ] A fresh claim returns exactly what it returns today
 - [ ] The tracker doc tells agents to claim with a session-distinct `by`, gives an example, and its revision is raised
 - [ ] The line's token cost is pinned in `test/read-path-cost.test.ts`
+- [ ] A re-claim still refreshes `claimed_at`, a claim's only renewal, and the tracker doc says so
+- [ ] A re-claim of a Ticket whose stored `claimed_at` is missing or unreadable says it was already held, without inventing a time
+
+## Comments
+
+2026-12-29, orchestrator, triaged after an audit against 4.1.0: reproduced, no open design choice. The two added criteria settle the question left to triage. Build before claim-blockers.

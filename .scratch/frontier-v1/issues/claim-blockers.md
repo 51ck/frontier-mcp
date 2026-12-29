@@ -3,8 +3,8 @@ frontier: ticket
 title: A claim on a Ticket that is not takeable says what holds it
 kind: build
 status: open
-triage: needs-triage
-blocked_by: []
+triage: ready-for-agent
+blocked_by: [reclaim-says-held]
 ---
 
 From the 2026-11-25 architecture discussion, section 2.4 (fail closed when readiness is uncertain), checked against the 4.0.0 tree.
@@ -40,7 +40,11 @@ A line, not a refusal. The check runs on the cached scan, which is as stale abou
 - [ ] What a re-claim by the same holder says is decided and stated
 - [ ] The line's token cost is measured and pinned in `test/read-path-cost.test.ts`
 - [ ] The tracker doc describes the line and its revision is raised
+- [ ] A re-claim shows the blockers line too
+- [ ] A claim that also changes Edges in the same call is judged on the Edges as written, from the driver's own read (`settledAgainst`)
 
 ## Comments
 
 2026-11-30, orchestrator: the criterion "What a re-claim by the same holder says is decided and stated" is now the subject of `reclaim-says-held`, filed from `docs/research/2026-11-30-worktree-claims.md`. That Ticket settles the re-claim line; this one keeps the blockers line. Both change the claim result in `claimEdit`, so build them in sequence and tick this criterion by citing that Ticket's answer.
+
+2026-12-29, orchestrator, triaged after an audit against 4.1.0: reproduced. A line, not a refusal, for the reason the Ticket gives.

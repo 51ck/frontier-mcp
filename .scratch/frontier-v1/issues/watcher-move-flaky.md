@@ -3,7 +3,7 @@ frontier: ticket
 title: The per-directory watcher test for a moved Effort times out under full-suite load
 kind: build
 status: open
-triage: ready-for-human
+triage: ready-for-agent
 blocked_by: []
 ---
 
@@ -45,6 +45,8 @@ is asked to meet. Not checked: `taskpolicy -b pnpm test`, Linux, CI history for 
 ## Comments
 
 2026-11-30, orchestrator: investigated on the maintainer's direction (prioritised ahead of routine builds). Opus investigator, throwaway worktree off `67428bf`, left clean. Nothing is built; a prototype exists only as a patch. Triage is `ready-for-human` for the decisions at the end.
+
+Decision, maintainer, 2026-12-29: build the settle-on-re-sync correction as prototyped, with the three sibling tests in the same build. Orchestrator's choice on question 2, open to the maintainer's veto: where inotify runs (Linux) the test waits for quiet before the write and so proves the moved-in directory is watched; on macOS it accepts the weaker proof, stated in the test. New measurements the same day: at 4.1.0 the full suite on this machine fails in most runs (9 of 10 by one agent's count, 3 of 4 by another's), always in the per-directory T109 tests and once in a T99 one, so the scope is every per-directory watcher test, not the one in the title.
 
 ## Verdict
 

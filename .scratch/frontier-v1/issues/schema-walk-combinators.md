@@ -3,7 +3,7 @@ frontier: ticket
 title: The strict-schema test does not walk anyOf, oneOf or allOf
 kind: build
 status: open
-triage: needs-triage
+triage: ready-for-agent
 blocked_by: []
 ---
 
@@ -41,3 +41,7 @@ loose union.
 - [ ] The walker descends into `anyOf`, `oneOf` and `allOf` entries and into an object-valued `additionalProperties`, with a readable path for each
 - [ ] Checked against a temporary non-strict object under a union, the test fails, and the result is recorded on this Ticket
 - [ ] The two assertions pass unchanged against today's schemas
+
+## Comments
+
+2026-12-29, orchestrator, triaged after an audit against 4.1.0: a loose object under a union escapes today's walk; a loose intersection is already caught. Test only. Wanted before the search builds, whose match argument is specified as a string or an array.

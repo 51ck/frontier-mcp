@@ -4,9 +4,10 @@ id: T84
 title: Values that were never statuses have nowhere to go in the schema
 kind: decision
 type: grilling
-status: open
+status: dropped
 triage: ready-for-human
 blocked_by: []
+dropped_reason: Answered by tags and extra, shipped in 3.0 and 4.0. What is left, seeing and filtering such values on a Board, is frontier-search.tag-filter-rules, where the five real values are carried over as evidence.
 ---
 
 Same migration, and the more interesting half of the previous Ticket.

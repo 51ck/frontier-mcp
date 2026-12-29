@@ -2,9 +2,10 @@
 frontier: ticket
 title: The uncommitted tracker state lands as separate commits on one branch
 kind: build
-status: open
+status: resolved
 triage: ready-for-human
 blocked_by: []
+answer_gist: The held tracker state landed as separate commits in one PR from chore/tracker-sync, without the Cursor project-scope document, which names a private project.
 ---
 
 ## Context
@@ -47,7 +48,7 @@ The orchestration rules in `AGENTS.md` User Preferences are a further commit of 
 - [x] Each group above is its own commit, staged by name, on one branch off `master`
 - [x] A file in two groups (marker line plus another change) has its hunks split between them
 - [x] `git status` in the main checkout is clean afterwards, with nothing discarded
-- [ ] One PR, opened only on the maintainer's word
+- [x] One PR, opened only on the maintainer's word
 
 ## Comments
 
@@ -79,3 +80,5 @@ These two join the commit list: the search document as its own commit (credit `d
 - An untracked draft of `edge-add-remove` was deleted. The version on `master` holds all of it, apart from the Status and the ticks the build changed.
 
 The PR is still open work.
+
+2026-12-29, orchestrator: the Cursor project-scope document is not in the PR. This repository is public, and the document names a private project with local paths and quoted logs. It is kept whole on the local branch `keep/cursor-project-scope` until the maintainer says whether to redact it, publish it or leave it out. The backlog audit's tracker changes of the same day join the PR as one commit of their own.

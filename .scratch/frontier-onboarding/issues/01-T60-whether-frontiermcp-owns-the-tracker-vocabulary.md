@@ -4,11 +4,9 @@ id: T60
 title: Whether FrontierMCP owns the tracker vocabulary or defers to the consumer's CONTEXT.md
 kind: decision
 type: grilling
-status: claimed
-triage: ready-for-agent
+status: open
+triage: ready-for-human
 blocked_by: []
-claimed_by: claude
-claimed_at: 2026-11-18T19:07:05.816Z
 ---
 
 ## Question
@@ -60,3 +58,5 @@ Ship definitions as a short Vocabulary section in the tracker doc, separately au
 
 **Strongest objection**
 The doc may be the wrong surface. The onboarding field report shows agents that never read the resource. The only guaranteed surface is the tool descriptions, which are under the token budget.
+
+2026-12-29, orchestrator, backlog audit: the claim of 2026-11-18 is released; the only work under it is the evidence comment above. Handle, Temporary key and the pre-1.0 premise are dead since ADR 0008. What is left is one question for the maintainer: does the product ship its own definitions? Recommended: yes, a short Vocabulary section in the tracker doc, written apart from CONTEXT.md, and the deferral to the consumer's CONTEXT.md removed. The doc is about 7,300 tokens (bytes/4), so a 430-token glossary adds about 6%.

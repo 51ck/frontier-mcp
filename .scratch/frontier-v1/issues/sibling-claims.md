@@ -2,9 +2,10 @@
 frontier: ticket
 title: Board, get_tickets and claim report a Ticket's state in other worktrees
 kind: build
-status: open
+status: dropped
 triage: needs-triage
 blocked_by: [worktree-claims]
+dropped_reason: Every criterion describes reading sibling worktrees' files, which the maintainer rejected on isolation and scaling grounds (recorded on worktree-claims, 2026-11-30). A shared store, if one is ever wanted, needs a new Ticket.
 ---
 
 ## Context

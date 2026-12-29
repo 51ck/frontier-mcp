@@ -4,9 +4,10 @@ id: T86
 title: At migration scale the hand-edit path wins on cost, which is what makes it dangerous
 kind: decision
 type: grilling
-status: open
+status: dropped
 triage: ready-for-human
 blocked_by: []
+dropped_reason: "The warning about bulk hand edits shipped in the tracker doc, and the exception proposed here was for migrate_effort, removed in 3.0. Ti75suj and To7zwid name this Ticket as the home of bulk removal of Unimported keys: that is not planned."
 ---
 
 A field observation against [[T57]]'s refusal of hand-editing, offered as evidence for the decision rather than against it.

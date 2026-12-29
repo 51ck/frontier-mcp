@@ -3,7 +3,7 @@ frontier: ticket
 title: A body edit keeps the first body line's indentation
 kind: build
 status: open
-triage: needs-triage
+triage: ready-for-agent
 blocked_by: []
 ---
 
@@ -18,3 +18,8 @@ Every body edit (a comment, a tick, a resolve answer, `add_criteria`) runs `body
 - [ ] A comment, a tick, an answer and `add_criteria` on a Ticket whose body opens with an indented line keep that indentation byte for byte
 - [ ] The blank lines above the first body line still become exactly one, as AGENTS.md states
 - [ ] Pinned by a test through the harness, beside the existing body-edge tests in `test/fence-edit.test.ts`
+- [ ] `create_tickets` keeps the first body line's indentation too: `serializeNew` trims the body although the argument is described as written verbatim
+
+## Comments
+
+2026-12-29, orchestrator, triaged after an audit against 4.1.0: reproduced on comment, tick, resolve and add_criteria, and at a second place on creation. With nested checkboxes only the first loses its indent, which changes the list's structure.

@@ -3,9 +3,10 @@ frontier: ticket
 id: T78
 title: CONTEXT.md gains the Foreign entry and T50's decided wording
 kind: build
-status: open
+status: dropped
 triage: ready-for-agent
 blocked_by: [T58, T81]
+dropped_reason: "Its subject is gone: ADR 0008 removed Handle, Temporary key and id_pattern, ADR 0009 removed Foreign. CONTEXT.md on 4.1.0 already has the corrected Edge entry, and the Board entry already warns against calling the directory a board."
 ---
 
 **What to build:** the glossary changes [[T57]] and [[T50]] decided. This Ticket owns every `CONTEXT.md` edit so they land in one commit instead of two Tickets fighting over one file — see the comment on [[T72]], whose `CONTEXT.md` criterion moves here.
