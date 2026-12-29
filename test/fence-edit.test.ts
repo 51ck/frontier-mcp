@@ -47,6 +47,10 @@ function file(lines: readonly string[], eol = '\n', body = 'Body prose.'): strin
   return ['---', ...lines, '---', '', body, ''].join(eol);
 }
 
+function asLf(value: string): string {
+  return value.replaceAll('\r\n', '\n');
+}
+
 /** The fence's lines, by the line ending the file uses. */
 function fenceLines(contents: string, eol = '\n'): string[] {
   const lines = contents.split(eol);
@@ -616,6 +620,138 @@ describe('a body written in CRLF', () => {
     expect(after.startsWith(head + body)).toBe(true);
     expect(after).not.toMatch(/(?<!\r)\n/);
     expect(after).toContain('Follow up after review.\r\n');
+  });
+});
+
+describe.each([
+  ['LF', '\n'],
+  ['CRLF', '\r\n'],
+])('a body opening with an indented line, in %s', (_name, eol) => {
+  const text = (...lines: string[]) => lines.join(eol);
+  const fence = text('---', 'frontier: ticket', 'title: One', 'status: open', '---', '');
+  const nested = text('  - [ ] Outer', '    - [ ] Inner', '', 'Prose.', '');
+  const code = text('\tcode();', '', 'Prose.', '');
+
+  const edits: ReadonlyArray<[string, Record<string, unknown>, string]> = [
+    ['a comment', { comment: 'Noted.' }, text(nested, '## Comments', '', 'Noted.', '')],
+    ['a tick', { tick: ['Inner'] }, nested.replace('[ ] Inner', '[x] Inner')],
+    ['a tick of that line', { tick: ['Outer'] }, nested.replace('[ ] Outer', '[x] Outer')],
+    [
+      'an answer',
+      { resolve: { answer_gist: 'done', answer: 'Did it.' } },
+      text(nested, '## Answer', '', 'Did it.', ''),
+    ],
+    [
+      'an answer that opens indented and ends in spaces',
+      { resolve: { answer_gist: 'done', answer: '\n  \n    run()\nDid it.  \n\n' } },
+      text(nested, '## Answer', '', '    run()', 'Did it.  ', ''),
+    ],
+    [
+      'add_criteria',
+      { add_criteria: ['Another'] },
+      nested.replace(`Inner${eol}`, `Inner${eol}  - [ ] Another${eol}`),
+    ],
+  ];
+
+  it.each(edits)('keeps the indentation through %s', async (_edit, args, expected) => {
+    const { frontier, read } = await setup({ 'one.md': fence + eol + nested });
+    await frontier.call('update_ticket', { id: 'one', ...args });
+    const after = await read('one.md');
+    expect(after.slice(after.indexOf(`${eol}---${eol}`) + `${eol}---${eol}`.length)).toBe(
+      eol + expected,
+    );
+  });
+
+  it.each([
+    ['no blank line', ''],
+    ['one', eol],
+    ['several, some holding spaces', text('', '   ', '\t', '', '')],
+  ])('makes the blank lines above it exactly one, from %s', async (_blank, above) => {
+    const { frontier, read } = await setup({ 'one.md': fence + above + code });
+    await frontier.call('update_ticket', { id: 'one', comment: 'Noted.' });
+    expect(await read('one.md')).toBe(fence + eol + text(code, '## Comments', '', 'Noted.', ''));
+  });
+
+  it.each([
+    ['as given', '', ''],
+    ['between blank lines', text('', '  ', ''), text('', '  ', '')],
+  ])('is kept whole by create_tickets, %s', async (_given, above, under) => {
+    const { frontier, read } = await setup({});
+    const body = text('  - [ ] Outer', '    - [ ] Inner', '', 'Ends in spaces.  ');
+    await frontier.call('create_tickets', {
+      effort: 'alpha',
+      tickets: [{ name: 'made', title: 'Made', body: above + body + eol + under }],
+    });
+    const after = await read('made.md');
+    // The fence create_tickets writes is LF; the body keeps the endings it was given.
+    expect(after.slice(after.indexOf('\n---\n') + '\n---\n'.length)).toBe(`\n${body}\n`);
+  });
+
+  it('is shown whole by get_tickets, its first indentation and last spaces kept', async () => {
+    const body = text(nested, 'Ends in spaces.  ');
+    const { frontier } = await setup({
+      'one.md': fence + text('', '  ', '') + body + text('', '  ', ''),
+    });
+    const shown = await frontier.call('get_tickets', { ids: ['one'] });
+    expect(shown.slice(shown.indexOf('\n\n'))).toBe(`\n\n${body}`);
+  });
+
+  it('takes an answer ending in a lone carriage return without keeping it', async () => {
+    const { frontier, read } = await setup({ 'one.md': fence + eol + nested });
+    await frontier.call('update_ticket', {
+      id: 'one',
+      resolve: { answer_gist: 'done', answer: 'Did it.\r' },
+    });
+    expect((await read('one.md')).endsWith(text('', '## Answer', '', 'Did it.', ''))).toBe(true);
+  });
+
+  it('leaves a section read as it was, the text above the first heading in no section', async () => {
+    const section = text('## Notes', '', '    code();', 'Prose.');
+    const { frontier } = await setup({ 'one.md': fence + eol + text(nested, section, '') });
+    const shown = await frontier.call('get_tickets', { ids: ['one'], sections: ['Notes'] });
+    expect(shown.slice(shown.indexOf('\n\n'))).toBe(`\n\n${section}`);
+  });
+});
+
+describe.each([
+  ['LF', '\n'],
+  ['CRLF', '\r\n'],
+])('a section opening the body, in %s', (_name, eol) => {
+  const text = (...lines: string[]) => lines.join(eol);
+  const fence = text('---', 'frontier: ticket', 'title: One', 'status: open', '---', '');
+  const answer = { resolve: { answer_gist: 'done', answer: 'Did it.' } };
+  const log = text('## Comments', '', 'Noted.', '');
+  const answered = text('## Answer', '', 'Did it.', '');
+
+  it.each<[string, string, Record<string, unknown>, string]>([
+    ['a comment on no body', '', { comment: 'Noted.' }, log],
+    ['a comment on a blank body', text('', '  ', ''), { comment: 'Noted.' }, log],
+    ['a comment on spaces alone', '  ', { comment: 'Noted.' }, log],
+    ['an answer on no body', '', answer, answered],
+    ['an answer on a blank body', text('', '  ', ''), answer, answered],
+    ['an answer above a comment log', eol + log, answer, text(answered, log)],
+    ['an answer replacing one', text('', '## Answer', '', 'Old.', ''), answer, answered],
+    [
+      'an answer and a comment on no body',
+      '',
+      { ...answer, comment: 'Noted.' },
+      text(answered, log),
+    ],
+    [
+      'a criterion on no body',
+      '',
+      { add_criteria: ['New'] },
+      text('## Acceptance criteria', '', '- [ ] New', ''),
+    ],
+  ])('sits one blank line below the fence: %s', async (_edit, body, args, expected) => {
+    const { frontier, read } = await setup({ 'one.md': fence + body });
+    await frontier.call('update_ticket', { id: 'one', ...args });
+    const after = await read('one.md');
+    const close = `${eol}---${eol}`;
+    const written = after.slice(after.indexOf(close) + close.length);
+    expect(written.startsWith(eol)).toBe(true);
+    // Which ending an empty body's new lines take is not this test's question.
+    expect(asLf(written)).toBe(asLf(eol + expected));
   });
 });
 

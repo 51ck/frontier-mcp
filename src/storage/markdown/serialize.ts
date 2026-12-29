@@ -30,7 +30,13 @@ import {
   NoSuchKey,
   SchemaKeyNotDroppable,
 } from '../driver.ts';
-import { fenceBounds, readerKey, splitFrontmatter } from './frontmatter.ts';
+import {
+  fenceBounds,
+  readerKey,
+  splitFrontmatter,
+  withoutLeadingBlankLines,
+  withoutOuterBlankLines,
+} from './frontmatter.ts';
 import { FIELD_ORDER, MARKER_KEY, MARKER_VALUE, SCHEMA_KEYS } from './schema.ts';
 
 /** The body sections a write may touch. Everything else is opaque prose. */
@@ -114,9 +120,10 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
     // body mixing both is edited as it stands.
     const crlf = /\r\n/.test(body) && !/(?<!\r)\n/.test(body);
     if (crlf) body = body.replaceAll('\r\n', '\n');
-    // Only the outer edges are trimmed, and only newlines at the end — trailing
-    // spaces on the last line of a comment are part of what the author wrote.
-    body = body.replace(/^\s+/, '').replace(/(?:\r?\n)+$/, '');
+    // Only the outer edges are trimmed: whole blank lines at the start, never the
+    // first line's indentation, and only newlines at the end — trailing spaces on
+    // the last line of a comment are part of what the author wrote.
+    body = withoutLeadingBlankLines(body).replace(/(?:\r?\n)+$/, '');
     // Before the ticks, so a criterion this call adds is one it may tick.
     body = withAddedCriteria(body, edit.addCriteria);
     body = withTicks(body, edit.tick);
@@ -133,7 +140,7 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
     for (const key of removals) target.delete(key);
     for (const write of writes) target.set(write.key, write.node(target));
     const bom = contents.startsWith('\uFEFF') ? '\uFEFF' : '';
-    updated = `${bom}---\n${render(target)}\n---\n\n${body.replace(/^\s+/, '').replace(/\n+$/, '')}\n`;
+    updated = `${bom}---\n${render(target)}\n---\n\n${withoutLeadingBlankLines(body).replace(/\n+$/, '')}\n`;
   } else {
     const fence =
       writes.length === 0 && removals.length === 0
@@ -980,7 +987,7 @@ function withComment(body: string, comment: string | undefined): string {
   if (comment === undefined) return body;
 
   const heading = /^##[ \t]+Comments[ \t]*$/m.exec(body);
-  if (heading === null) return `${body}\n\n${COMMENTS_HEADING}\n\n${comment}`;
+  if (heading === null) return below(body, `${COMMENTS_HEADING}\n\n${comment}`);
 
   // At the end of the Comments section, not the end of the body — a Ticket
   // whose log is followed by another section would otherwise take the comment
@@ -1040,7 +1047,7 @@ export function serializeNew(
     refuseReserved(key);
     document.set(key, document.createNode(value, { aliasDuplicateObjects: false }));
   }
-  const prose = body?.trim() ?? '';
+  const prose = withoutOuterBlankLines(body ?? '');
   const rendered = document.toString({ lineWidth: 0, flowCollectionPadding: false });
   const build = (frontmatter: string) =>
     prose === '' ? `---\n${frontmatter}---\n` : `---\n${frontmatter}---\n\n${prose}\n`;
@@ -1107,24 +1114,29 @@ function schemaFor(defaults: Defaults): Document {
 function withAnswer(body: string, answer: string | undefined): string {
   if (answer === undefined) return body;
 
-  const section = `${ANSWER_HEADING}\n\n${answer.trim()}`;
+  const section = `${ANSWER_HEADING}\n\n${withoutOuterBlankLines(answer)}`;
   const start = findAnswerHeading(body);
 
   if (start === -1) {
     // No Answer section yet. It goes above the comment log if there is one, so
     // the log stays at the bottom where it is appended and read.
     const comments = /^##[ \t]+Comments[ \t]*$/m.exec(body);
-    if (comments === null) return `${body}\n\n${section}`;
+    if (comments === null) return below(body, section);
 
     const head = body.slice(0, comments.index).replace(/\n+$/, '');
-    return `${head}\n\n${section}\n\n${body.slice(comments.index)}`;
+    return `${below(head, section)}\n\n${body.slice(comments.index)}`;
   }
 
   const end = endOfSection(body, start + ANSWER_HEADING.length);
   const head = body.slice(0, start).replace(/\n+$/, '');
   const rest = body.slice(end).replace(/^\n+/, '');
 
-  return rest === '' ? `${head}\n\n${section}` : `${head}\n\n${section}\n\n${rest}`;
+  return rest === '' ? below(head, section) : `${below(head, section)}\n\n${rest}`;
+}
+
+/** A section a blank line below what precedes it, or opening the body when nothing does. */
+function below(head: string, section: string): string {
+  return head === '' ? section : `${head}\n\n${section}`;
 }
 
 /** `## Answer` at the start of a line, and not the start of `## Answerable`. */
