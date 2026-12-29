@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T65
 title: Two minting strategies, chosen statically from the compiled pattern
 kind: build

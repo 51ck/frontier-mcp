@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T56
 title: How a consumer is warned about a pattern that collides
 kind: decision

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T17
 title: Release docs tell one story
 kind: build

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T1qp3fw
 title: The no-tracker result gives its conventions to an agent that cannot read MCP resources
 kind: build

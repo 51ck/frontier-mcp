@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T6
 title: Header docs — edit_map sections, generated Decisions-so-far, spec get/put
 kind: build

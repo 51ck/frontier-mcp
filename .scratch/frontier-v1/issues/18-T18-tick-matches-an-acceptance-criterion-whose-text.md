@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T18
 title: tick matches an acceptance criterion whose text wraps across lines
 kind: build

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T74
 title: get_tickets surfaces a foreign fence without writing it
 kind: build

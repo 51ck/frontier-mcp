@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T47
 title: How to approach the ecosystem this is built on
 kind: decision

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T98
 title: A multi-line add_fog or rule_out value breaks the Map's bullet list
 kind: build

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T25
 title: The tracker doc never forbids hand-scanning for the next id
 kind: build

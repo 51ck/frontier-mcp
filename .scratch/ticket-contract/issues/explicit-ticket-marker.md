@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 title: A file is a Ticket only when marked, valid and in a supported location
 kind: build
 status: resolved

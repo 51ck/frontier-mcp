@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T51
 title: How other trackers constrain a configurable key format
 kind: decision

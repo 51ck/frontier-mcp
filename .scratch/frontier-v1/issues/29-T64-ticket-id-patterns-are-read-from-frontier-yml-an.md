@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T64
 title: Ticket id patterns are read from frontier.yml and compiled
 kind: build

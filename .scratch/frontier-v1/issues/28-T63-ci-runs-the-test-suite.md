@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T63
 title: CI runs the test suite
 kind: build

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T31
 title: A write names the workspace it resolved
 kind: build

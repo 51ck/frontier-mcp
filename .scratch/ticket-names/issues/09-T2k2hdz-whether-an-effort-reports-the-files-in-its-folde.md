@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T2k2hdz
 title: Whether an Effort reports the files in its folder that nothing links to
 kind: decision

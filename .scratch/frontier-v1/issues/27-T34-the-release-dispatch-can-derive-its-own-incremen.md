@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T34
 title: The release dispatch can derive its own increment
 kind: build

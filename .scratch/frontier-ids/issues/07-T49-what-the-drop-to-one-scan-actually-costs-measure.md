@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T49
 title: What the drop to one scan actually costs, measured
 kind: decision

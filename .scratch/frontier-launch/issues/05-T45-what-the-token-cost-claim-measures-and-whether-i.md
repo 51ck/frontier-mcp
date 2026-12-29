@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T45
 title: What the token-cost claim measures, and whether it survives a skeptic
 kind: decision

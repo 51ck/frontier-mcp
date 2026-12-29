@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T69
 title: migrate_effort mints under both strategies, drops rename, previews by handle
 kind: build

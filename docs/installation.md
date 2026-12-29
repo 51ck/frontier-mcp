@@ -6,16 +6,17 @@ changes, and pins never update themselves.
 
 ## Current release and verified server pin
 
-npm's current release is `frontier-mcp@0.5.0`, and the installation recipes pin the server to it.
-The 0.5.0 artifact also supplies the setup bootstrap, which is unchanged from 0.4.1 (bootstrap
-revision 2). A simple manual Cursor configuration is:
+npm's current release is `frontier-mcp@4.1.0`. The direct client entries and the manual Node recipe
+below pin the server to it. [Automatic setup](#automatic-setup) stays on 0.5.0: that artifact supplies
+the setup bootstrap, unchanged from 0.4.1 (bootstrap revision 2), and it refuses a 4.1.0 server,
+whose eight tools are not the ones it checks for. A simple manual Cursor configuration is:
 
 ```json
 {
   "mcpServers": {
     "frontier": {
       "command": "npx",
-      "args": ["-y", "frontier-mcp@0.5.0"]
+      "args": ["-y", "frontier-mcp@4.1.0"]
     }
   }
 }
@@ -27,8 +28,8 @@ Cursor. Other MCP clients use the same command and arguments in their user-level
 Claude Code and Codex register servers through their own CLIs, which write their user scope:
 
 ```sh
-claude mcp add --scope user frontier -- npx -y frontier-mcp@0.5.0
-codex mcp add frontier -- npx -y frontier-mcp@0.5.0
+claude mcp add --scope user frontier -- npx -y frontier-mcp@4.1.0
+codex mcp add frontier -- npx -y frontier-mcp@4.1.0
 ```
 
 Claude Code stores user and local scope in `~/.claude.json`; Codex stores user scope in
@@ -183,9 +184,9 @@ outside the consumer project. This POSIX recipe gives the exact pin a stable dir
 the absolute `ENTRY` used below:
 
 ```sh
-INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/frontier-mcp/0.5.0"
+INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/frontier-mcp/4.1.0"
 mkdir -p "$INSTALL_DIR"
-pnpm --dir "$INSTALL_DIR" add --save-exact frontier-mcp@0.5.0
+pnpm --dir "$INSTALL_DIR" add --save-exact frontier-mcp@4.1.0
 ENTRY="$INSTALL_DIR/node_modules/frontier-mcp/dist/bin.js"
 test -f "$ENTRY" && printf '%s\n' "$ENTRY"
 ```
@@ -193,9 +194,9 @@ test -f "$ENTRY" && printf '%s\n' "$ENTRY"
 The PowerShell equivalent is:
 
 ```powershell
-$InstallDir = Join-Path $env:LOCALAPPDATA "frontier-mcp\0.5.0"
+$InstallDir = Join-Path $env:LOCALAPPDATA "frontier-mcp\4.1.0"
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-pnpm --dir "$InstallDir" add --save-exact frontier-mcp@0.5.0
+pnpm --dir "$InstallDir" add --save-exact frontier-mcp@4.1.0
 $Entry = Join-Path $InstallDir "node_modules\frontier-mcp\dist\bin.js"
 if (-not (Test-Path -LiteralPath $Entry)) { throw "FrontierMCP entry was not installed" }
 $Entry
@@ -203,7 +204,7 @@ $Entry
 
 Both commands require pnpm in that compatible Node shell and may access the npm registry. They do
 not add files to the consumer project. The examples below use 24.15.0, the supported 24.x floor for
-the 0.5.0 server pin. Commands in the last column run the absolute `ENTRY`; quotes protect
+the 4.1.0 server pin. Commands in the last column run the absolute `ENTRY`; quotes protect
 paths with spaces.
 
 | Manager | Discover and install | Resolve or run 24.15.0 |

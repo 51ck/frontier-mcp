@@ -1,10 +1,12 @@
 ---
+frontier: ticket
 id: T83
 title: Status inference is lossy by keyword and reports success either way
 kind: build
-status: open
+status: dropped
 triage: ready-for-agent
 blocked_by: []
+dropped_reason: "Its premise was removed in 3.0 (ADR 0009, ticket-contract.explicit-ticket-marker): nothing infers a Status from prose any more, and `migrate_effort` is gone, replaced by the read-only `check_tracker`. A file is a Ticket only when marked and valid; an out-of-range `status` is an `invalid-value` Diagnostic, never a guess. Nothing is left to report guesses about."
 ---
 
 Same migration. The 191 Tickets carried a freeform `Status:` prose line that had grown **seventeen distinct values** over the repo's life. `migrate_effort` maps it by leading keyword, and fifteen Tickets landed on a wrong status:

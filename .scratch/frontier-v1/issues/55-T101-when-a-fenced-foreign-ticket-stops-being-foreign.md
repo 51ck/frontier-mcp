@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T101
 title: When a fenced Foreign Ticket stops being Foreign, and what happens to its unimported keys
 kind: decision

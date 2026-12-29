@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T102
 title: get_tickets surfaces Unimported keys on any Ticket, not only a Foreign one
 kind: build

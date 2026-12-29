@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T16
 title: Does a local pnpm release publish, or is publishing CI-only?
 kind: decision

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T48
 title: Which venues carry the launch, in what order, with what artifact
 kind: decision

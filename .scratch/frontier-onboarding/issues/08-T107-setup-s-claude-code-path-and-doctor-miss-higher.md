@@ -1,10 +1,12 @@
 ---
+frontier: ticket
 id: T107
 title: Setup's Claude Code path and doctor miss higher-precedence scopes and some config shapes
 kind: build
-status: open
+status: resolved
 triage: ready-for-agent
 blocked_by: []
+answer_gist: Preview and --apply name every local-scope or .mcp.json entry that outranks user scope. The doctor shares the .mcp.json walk, reads every Codex TOML form, and names an approval that starts nothing. The local key was measured on macOS; Windows is unverified and its criterion stays unticked. Commit 53ac0e5.
 ---
 
 Filed from the T93 review on 2026-11-12. These were rated below the findings fixed inside T93 and left out of its scope.
@@ -21,10 +23,28 @@ Filed from the T93 review on 2026-11-12. These were rated below the findings fix
 
 ## Acceptance criteria
 
-- [ ] The claude-code preview warns when a higher-precedence `frontier` entry exists for the current directory, naming the file and scope
-- [ ] The doctor recognizes an inline-table and a dotted-key `frontier` entry in `~/.codex/config.toml`
+- [x] The claude-code preview warns when a higher-precedence `frontier` entry exists for the current directory, naming the file and scope
+- [x] The doctor recognizes an inline-table and a dotted-key `frontier` entry in `~/.codex/config.toml`
 - [ ] The `projects[...]` key Claude Code actually writes is verified on macOS or Linux and on Windows, and the doctor's lookup matches it
-- [ ] The doctor reports `enabledMcpjsonServers` naming `frontier` when no read location defines it
+- [x] The doctor reports `enabledMcpjsonServers` naming `frontier` when no read location defines it
+
+## Answer
+
+Commit `53ac0e5` on `overnight/standalone-2026-11-21`.
+
+- **Shadowing.** `prepareClaudeCode` finds a local-scope `frontier` entry at the directory's project key, and every `.mcp.json` declaring it from the launch directory's real path upward. The preview warns once per entry. After `--apply`, one line (`claudeShadowNotice`) lists every entry that still wins, and a `.mcp.json` entry wins only "once approved".
+- **Local-scope key, measured with the real `claude` 2.1.329 under a temporary HOME on macOS.**
+  - Inside a git repo the key is the git root of the launch directory's real path, not the launch directory. A subdirectory or a symlinked path both give the repo root.
+  - A worktree keys at its main checkout.
+  - A bare repo's worktree keys at the `x.git` directory.
+  - A submodule keys at its own root, and a submodule's worktree at `.git/modules/<mod>`.
+  - Outside git the key is the launch directory exactly.
+- **Windows is unverified.** The binary's strings suggest `\` is replaced by `/`, and the doctor applies that. Drive-letter case, and what `realpath` does with subst or mapped drives, are unknown. No CI leg installs Claude Code, so the third criterion stays unticked.
+- **Codex.** A line scan replaces the one regex. It recognizes the table header, dotted keys, and inline tables at any level, and needs a `command` or `url`. It skips multi-line strings and arrays. Documented limit: a multi-line inline table is read only on its first line.
+- **`enabledMcpjsonServers`.** It is read from `.claude/settings*.json` at the launch directory and the repo, `~/.claude/settings.json`, and local scope. It is named only when no `.mcp.json` on the walk defines `frontier`.
+- **Docs.** README.md:67 now says Claude Code reads `.mcp.json` in the launch directory and every parent. `docs/installation.md` and `scripts/AGENTS.md` are updated.
+
+Checks: the offline setup check passes on Node 24.15.0 and 16.20.2, and `pnpm run check` and `pnpm test` pass. Two reviews; every finding was fixed except one accepted limit. The offline fixture's "nothing outranks" assertions would trip on a machine with a declaring `.mcp.json` in an ancestor of the OS temp directory.
 
 ## Comments
 

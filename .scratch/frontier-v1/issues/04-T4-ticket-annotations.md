@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T4
 title: Ticket annotations — comments, acceptance criteria, triage role
 kind: build

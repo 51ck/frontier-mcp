@@ -14,7 +14,8 @@ wait for a major.
 
 ## Requirements
 
-- Node 20.20.2+ on 20.x, 22.17.1+ on 22.x, or 24.15.0+ on 24.x for `frontier-mcp@0.5.0`
+- Node 20.20.2+ on 20.x, 22.17.1+ on 22.x, or 24.15.0+ on 24.x for `frontier-mcp@0.5.0` and
+  `4.1.0`
 - Node 16.20.2+ to run the setup bootstrap; pnpm for development of this repository
 
 Node 24 LTS is recommended for new installations. The package floors passed on macOS, Linux, and Windows in
@@ -50,7 +51,7 @@ Cursor entry instead:
     },
     "frontier": {
       "command": "npx",
-      "args": ["-y", "frontier-mcp@0.5.0"]
+      "args": ["-y", "frontier-mcp@4.1.0"]
     }
   }
 }
@@ -61,11 +62,11 @@ Restart Cursor after saving. The pin is the version you get; updates remain manu
 For Claude Code, register it with the CLI rather than editing a file:
 
 ```sh
-claude mcp add --scope user frontier -- npx -y frontier-mcp@0.5.0
+claude mcp add --scope user frontier -- npx -y frontier-mcp@4.1.0
 ```
 
 Claude Code keeps user and local scope in `~/.claude.json` and reads project scope from
-`.mcp.json` in the directory it starts in and every directory above it. For Codex, `codex mcp add frontier -- npx -y frontier-mcp@0.5.0`
+`.mcp.json` in the directory it starts in and every directory above it. For Codex, `codex mcp add frontier -- npx -y frontier-mcp@4.1.0`
 writes `~/.codex/config.toml`.
 
 User scope is the recommendation: one entry serves every repository. To pin a version per
@@ -240,7 +241,7 @@ to avoid.
    last tag is releasable, `auto` exits green having shipped nothing, so confirm a new tag appeared.
 3. The workflow runs checks + tests, bumps `package.json`, updates `CHANGELOG.md`, tags
    `v*`, creates a GitHub Release, and publishes to npm with `pnpm`.
-4. Replace the current `frontier-mcp@0.5.0` pin in your user MCP config with the exact version you
+4. Replace the current `frontier-mcp@4.1.0` pin in your user MCP config with the exact version you
    released when you want the new build — pins stay manual on purpose.
 
 The workflow is dispatchable from any branch but refuses to run off `master`: release-it commits,

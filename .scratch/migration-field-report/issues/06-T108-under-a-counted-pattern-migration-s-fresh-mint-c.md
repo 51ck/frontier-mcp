@@ -1,10 +1,12 @@
 ---
+frontier: ticket
 id: T108
 title: Under a counted pattern, migration's fresh mint can silently satisfy a dangling prose Edge
 kind: build
-status: open
+status: dropped
 triage: ready-for-agent
 blocked_by: []
+dropped_reason: "Its premise was removed in 2.0 and 3.0: nothing is minted (ADR 0008), so no counter can reach an id a dangling Edge names; there is no id pattern, and `migrate_effort` and prose Edge inference are gone (ADR 0009). A dangling Edge stays dangling until someone writes a Ticket with that name on purpose."
 ---
 
 Filed from the T69 review on 2026-11-12. Not introduced by T69 or T82; both left it as it was.

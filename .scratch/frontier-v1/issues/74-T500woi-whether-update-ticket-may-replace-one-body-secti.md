@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T500woi
 title: Whether update_ticket may replace one body section, and which sections
 kind: decision

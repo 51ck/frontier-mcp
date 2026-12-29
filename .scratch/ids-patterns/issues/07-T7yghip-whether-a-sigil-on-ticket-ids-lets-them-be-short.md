@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T7yghip
 title: Whether a sigil on Ticket ids lets them be short and readable
 kind: decision

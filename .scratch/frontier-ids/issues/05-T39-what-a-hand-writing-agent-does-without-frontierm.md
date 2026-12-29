@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T39
 title: What a hand-writing agent does without FrontierMCP
 kind: decision

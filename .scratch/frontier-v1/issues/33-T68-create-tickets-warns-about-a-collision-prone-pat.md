@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T68
 title: create_tickets warns about a collision-prone pattern
 kind: build

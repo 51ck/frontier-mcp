@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T57
 title: The agent-fed migration pass and the tool it writes through
 kind: decision

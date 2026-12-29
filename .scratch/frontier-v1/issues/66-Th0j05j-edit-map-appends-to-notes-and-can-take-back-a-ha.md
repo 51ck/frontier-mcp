@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: Th0j05j
 title: edit_map appends to Notes and can take back a hand-ruled Out-of-scope item
 kind: build

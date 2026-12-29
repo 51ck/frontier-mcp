@@ -1,13 +1,13 @@
 ---
+frontier: ticket
 id: T79
 title: Foreign above the Ticket — an Effort, and a whole tracker
 kind: decision
 type: grilling
-status: claimed
-triage: ready-for-agent
+status: resolved
+triage: ready-for-human
 blocked_by: [T57]
-claimed_by: claude
-claimed_at: 2026-11-18T19:07:06.343Z
+answer_gist: "Decided by ADR 0009, built as ticket-contract.explicit-ticket-marker: the frontier: ticket marker is the adoption test, Foreign no longer exists at any level, misplaced marked files are diagnosed, and detection writes nothing."
 ---
 
 ## Question
@@ -33,6 +33,17 @@ Related: [[T60]] decides who owns the tracker vocabulary, which bears on what a 
 - [ ] The test that tells a consumer which adoption path they are on is stated, or its absence is accepted with a reason
 - [ ] Whether detection at these levels writes anything is stated, consistent with [[T57]]'s Ticket-level rule
 - [ ] The vocabulary is recorded so [[T78]]'s glossary entry for **Foreign** covers all three levels or explicitly scopes itself to one
+
+## Answer
+
+ADR 0009 records the owner's decision on this Ticket; it was never closed here.
+
+- A Foreign Effort: the word is gone. A marked file outside `issues/` is diagnosed `ticket-outside-issues`; other files are ignored.
+- A tracker outside `.scratch/`: out of scope. The layout contract names only `.scratch/<effort>/issues/`.
+- The adoption test: the marker. A file carrying it and valid is a Ticket; nothing else is read as one.
+- Detection writes nothing.
+
+One consequence is left over and filed as `frontier-onboarding.unmarked-tracker-silent`: a tracker written by the stock skills reads as empty. Closed 2026-12-29 by the orchestrator's backlog audit.
 
 ## Comments
 

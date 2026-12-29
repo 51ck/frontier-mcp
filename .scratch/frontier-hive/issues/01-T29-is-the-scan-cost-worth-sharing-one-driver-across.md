@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T29
 title: Is the scan cost worth sharing one driver across processes
 kind: decision

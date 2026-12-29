@@ -1,11 +1,13 @@
 ---
+frontier: ticket
 id: T81
 title: Whether a glossary entry gets an accepted-synonym slot
 kind: decision
 type: grilling
-status: open
+status: dropped
 triage: ready-for-agent
 blocked_by: [T60]
+dropped_reason: Its only customer was T78, dropped as dead. The tracker doc's skill-mapping table already translates the skills' words, and T50's ruling on synonyms stands.
 ---
 
 ## Question

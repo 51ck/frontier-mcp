@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: Tjgohfq
 title: migrate_effort normalizes without minting
 kind: build

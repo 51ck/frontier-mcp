@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T94
 title: Published engines.node is >=24 while the README claims 20.x and 22.x support
 kind: build

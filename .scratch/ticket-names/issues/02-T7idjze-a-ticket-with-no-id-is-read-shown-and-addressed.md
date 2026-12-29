@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T7idjze
 title: A Ticket with no id is read, shown and addressed by its name
 kind: build

@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: Ti75suj
 title: What makes a fence Foreign once no new Ticket carries an id
 kind: decision

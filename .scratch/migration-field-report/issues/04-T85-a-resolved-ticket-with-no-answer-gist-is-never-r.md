@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T85
 title: A resolved Ticket with no `answer_gist` is never reported
 kind: build

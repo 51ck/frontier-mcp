@@ -1,4 +1,5 @@
 ---
+frontier: ticket
 id: T95
 title: The server exits when its client disconnects
 kind: build

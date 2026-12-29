@@ -1,10 +1,12 @@
 ---
+frontier: ticket
 id: Tb0znxz
 title: A Ticket read shows what it blocks, and a resolve says what it made takeable
 kind: build
-status: open
+status: resolved
 triage: ready-for-agent
 blocked_by: []
+answer_gist: "The get_tickets header gains blocks= (local bare, T9@beta, beta.name). A resolve adds `now takeable: …`; a drop adds `now blocked by a dropped Ticket, which never unblocks: …`, and says nothing on a re-drop. Both capped at ten, and no extra file is read. Commit 19e030f."
 ---
 
 goals: effective, fast
@@ -25,13 +27,25 @@ This is a graph query off the cached scan, not a text search. It needs no new ar
 
 ## Done when
 
-- [ ] The `get_tickets` header of a Ticket lists the Tickets that name it in `blocked_by`, and is unchanged for a Ticket nothing depends on
-- [ ] A dependent in another Effort renders the way a foreign blocker does today (`T9@beta`)
-- [ ] An `update_ticket` `resolve` result names the Tickets that became takeable because of it, and says nothing when there are none
-- [ ] A dependent still held by another open blocker is not reported as takeable
-- [ ] `drop` reports the dependents it orphaned, or the Ticket records why it does not
-- [ ] A duplicated id follows the existing rule: an Edge is satisfied only when every claimant is resolved
-- [ ] Both come from the cached scan; no extra file is read
+- [x] The `get_tickets` header of a Ticket lists the Tickets that name it in `blocked_by`, and is unchanged for a Ticket nothing depends on
+- [x] A dependent in another Effort renders the way a foreign blocker does today (`T9@beta`)
+- [x] An `update_ticket` `resolve` result names the Tickets that became takeable because of it, and says nothing when there are none
+- [x] A dependent still held by another open blocker is not reported as takeable
+- [x] `drop` reports the dependents it orphaned, or the Ticket records why it does not
+- [x] A duplicated id follows the existing rule: an Edge is satisfied only when every claimant is resolved
+- [x] Both come from the cached scan; no extra file is read
+
+## Answer
+
+Commit `19e030f`.
+
+- **Header.** `effort=alpha  kind=build  status=open  blocks=T3,wiring,T9@beta,beta.token-cache`. Over ten it ends `… and 2 more`. A Ticket nothing depends on has no `blocks=`. The reverse lookup is `Names.dependents` in `src/names.ts`, on the existing `node()`/`nodeOf()` resolution. `readTickets` now also returns `all`, the summaries from the walk its bodies came from (a seam change), so `get_tickets` still walks once.
+- **Resolve.** `now takeable: freed, T9@beta, beta.cache`. `graphEffect` in `src/tools/update-ticket.ts` takes the cached scan the write's revision was checked against, puts the written Ticket in place of the read one, and names dependents in the new Frontier that were not in the old. A dependent still held by another blocker, a claimed one, or one waiting on a duplicate's unresolved claimant is not named.
+- **Drop.** `now blocked by a dropped Ticket, which never unblocks: …`, listing the open and claimed dependents. A dropped blocker never satisfies an Edge in `src/frontier.ts`. Nothing is said when the Ticket was already dropped.
+- **Staleness.** Other Tickets are as fresh as that cached scan. The tracker doc says the Board is the authority when another session is writing.
+- **Token cost.** `blocks=` adds 9 tokens to the reads test's `get_tickets` call and 42 across fifteen Tickets. The resolve line costs 11. Pinned.
+
+Tests: `test/reverse-edges.test.ts`, 14 tests, including a driver-call count showing no extra read. Each fails with the feature removed. Checks: `pnpm run check`, `pnpm test` (741) and `taskpolicy -b pnpm test` pass. Reviewed; the three minor findings were fixed (the re-drop line, and two doc wordings). The tracker doc is at revision 16.
 
 ## Comments
 
