@@ -304,13 +304,14 @@ Stack, settled:
   landing in that window is dropped outright rather than replayed. So every attach, a per-directory
   re-sync that attaches any watch included, also schedules a few unconditional invalidations on a
   settle schedule; without them a server started and hand-edited immediately serves a stale Board
-  until the next edit. A settle drops the scan without a re-sync, so a Board can show a new Effort
-  before any watch covers it; the debounce its creation started then re-syncs and drops the scan
-  again. The window was measured at up to 345ms while this suite runs, and past 500ms while
+  until the next edit. A settle drops the scan without a re-sync, so in per-directory mode a Board
+  can show a new Effort before any watch covers it. If a watch heard its creation, the debounce that event started then
+  re-syncs and drops the scan again; if the event was lost, the Effort stays unwatched until the
+  next event that is heard. The window was measured at up to 345ms while this suite runs, and past 500ms while
   `fseventsd` was saturated, so no fixed wait makes a macOS watch live. A change the Board shows
   does not prove one live either, since a settle can have shown it: `quiesce` in
   `test/watcher.test.ts` writes probe Tickets there until the Board has shown one more than the
-  invalidations an attach can leave pending.
+  invalidations one attach can leave pending, which several attaches in a row could still exceed.
   `{ recursive: true }` is used only on macOS and Windows, where it is native. On Linux it is
   Node's JavaScript emulation, which from 24.22.0 throws `ENOTDIR` inside its own event callback
   when a watched directory is replaced by a same-named file — uncatchable, so the server died

@@ -279,26 +279,30 @@ describe('stored text with a line break', () => {
         [`.scratch/${slug}/map.md`]: map('There.'),
         [`.scratch/${slug}/spec.md`]: '# Spec\n',
       });
-      const locked = [
-        [ISSUES, 0o500, 0o700],
-        [`.scratch/${slug}/map.md`, 0o000, 0o600],
-        [`.scratch/${slug}/spec.md`, 0o000, 0o600],
-      ] as const;
-      await frontier.call('list_efforts');
-      await Promise.all(locked.map(([path, mode]) => chmod(join(root, path), mode)));
-      try {
-        const errors = [
-          await frontier.callExpectingError('update_ticket', { id: 'T1', comment: 'c' }),
-          await frontier.callExpectingError('edit_map', { effort: slug }),
-          await frontier.callExpectingError('spec', { effort: slug }),
-        ];
-        expect(errors[0]).toMatch(/^EACCES: .*x\\nroot: etc\.md/);
-        expect(errors[1]).toContain(`open '"${root}/.scratch/be\\u2028root: etc/map.md"'`);
-        expect(errors[2]).toContain(`open '"${root}/.scratch/be\\u2028root: etc/spec.md"'`);
-        for (const error of errors) expect(error).not.toMatch(/[\n\u2028]/);
-      } finally {
-        await Promise.all(locked.map(([path, , mode]) => chmod(join(root, path), mode)));
-      }
+      // One path at a time: a scan fails on whichever unreadable file it meets first.
+      const errorWhile = async (
+        path: string,
+        locked: number,
+        unlocked: number,
+        tool: string,
+        args: Record<string, unknown>,
+      ) => {
+        await chmod(join(root, path), locked);
+        try {
+          return await frontier.callExpectingError(tool, args);
+        } finally {
+          await chmod(join(root, path), unlocked);
+        }
+      };
+      const errors = [
+        await errorWhile(ISSUES, 0o500, 0o700, 'update_ticket', { id: 'T1', comment: 'c' }),
+        await errorWhile(`.scratch/${slug}/map.md`, 0o000, 0o600, 'edit_map', { effort: slug }),
+        await errorWhile(`.scratch/${slug}/spec.md`, 0o000, 0o600, 'spec', { effort: slug }),
+      ];
+      expect(errors[0]).toMatch(/^EACCES: .*x\\nroot: etc\.md/);
+      expect(errors[1]).toContain(`open '"${root}/.scratch/be\\u2028root: etc/map.md"'`);
+      expect(errors[2]).toContain(`open '"${root}/.scratch/be\\u2028root: etc/spec.md"'`);
+      for (const error of errors) expect(error).not.toMatch(/[\n\u2028]/);
     },
   );
 
