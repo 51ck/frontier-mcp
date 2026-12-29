@@ -62,4 +62,6 @@ What happens to a value's own line endings:
 - Trimmed: a value's trailing edge. An answer loses the blank lines around it as it is written, and a lone `\r` ending it with them. A comment is written whole, but line endings closing it at the end of the body become one at the next body edit.
 - Preserved: in an LF or a mixed body the value is written with the endings it was given, as before, so a CRLF value leaves an LF body mixed.
 
+In a mixed body, `tick` and `add_criteria` find a criterion whether its line ends in `\r\n` or `\n`, and one whose text ends in a lone `\r`. Before, a CRLF criterion above the last line was not seen, so it could not be ticked and could be added twice. A criterion added below another takes the ending of the line it follows. Under an LF fence the last line of a mixed body keeps its `\r\n`.
+
 `add_criteria` still refuses a value holding a line break.

@@ -816,6 +816,111 @@ describe('the line endings of a value written to the body', () => {
     );
   });
 
+  describe('leave a criterion findable whatever ends its line', () => {
+    const section = '\n## Acceptance criteria\n\n';
+    const both = { add_criteria: ['Two'], tick: ['Two'] };
+
+    it.each<[string, string, string, Record<string, unknown>, string]>([
+      [
+        'a tick of a CRLF last line',
+        LF_FENCE,
+        `${section}- [ ] Do it\r\n`,
+        { tick: ['Do it'] },
+        `${section}- [x] Do it\r\n`,
+      ],
+      [
+        'a tick of a CRLF last line above CRLF blank lines',
+        LF_FENCE,
+        `${section}- [ ] Do it\r\n\r\n\r\n`,
+        { tick: ['Do it'] },
+        `${section}- [x] Do it\r\n`,
+      ],
+      [
+        'a criterion added and ticked below a CRLF last line',
+        LF_FENCE,
+        `${section}- [ ] Do it\n  now\r\n`,
+        both,
+        `${section}- [ ] Do it\n  now\r\n- [x] Two\r\n`,
+      ],
+      [
+        'a tick of a CRLF line above the last',
+        LF_FENCE,
+        `${section}- [ ] One\r\n- [ ] Three\n`,
+        { tick: ['One'] },
+        `${section}- [x] One\r\n- [ ] Three\n`,
+      ],
+      [
+        'a tick of a wrapped CRLF criterion above the last line',
+        LF_FENCE,
+        `${section}- [ ] One\r\n  more\r\n\nAfter.\n`,
+        { tick: ['One more'] },
+        `${section}- [x] One\r\n  more\r\n\nAfter.\n`,
+      ],
+      [
+        'a criterion added below a CRLF line, in CRLF',
+        LF_FENCE,
+        `${section}- [ ] One\n- [ ] Three\r\n\nAfter.\n`,
+        both,
+        `${section}- [ ] One\n- [ ] Three\r\n- [x] Two\r\n\nAfter.\n`,
+      ],
+      [
+        'a criterion added below an LF line, in LF',
+        LF_FENCE,
+        `${section}- [ ] One\r\n- [ ] Three\n\nAfter.\n`,
+        both,
+        `${section}- [ ] One\r\n- [ ] Three\n- [x] Two\n\nAfter.\n`,
+      ],
+      [
+        'a criterion added below a CRLF line under a CRLF fence',
+        CRLF_FENCE,
+        `\r\n- [ ] One\r\n\nAfter.\r\n`,
+        both,
+        `\r\n- [ ] One\r\n- [x] Two\r\n\nAfter.\r\n`,
+      ],
+      [
+        'a tick of a line whose own text ends in a carriage return',
+        CRLF_FENCE,
+        '\r\n- [ ] One\r\r\n',
+        { tick: ['One'] },
+        '\r\n- [x] One\r\r\n',
+      ],
+      [
+        'a criterion added below such a line, the return not copied',
+        CRLF_FENCE,
+        '\r\n- [ ] One\r\r\n\r\nAfter.\r\n',
+        both,
+        '\r\n- [ ] One\r\r\n- [x] Two\r\n\r\nAfter.\r\n',
+      ],
+    ])('%s', async (_edit, fence, body, args, expected) => {
+      expect(await bodyAfter(fence + body, args)).toBe(expected);
+    });
+
+    it.each([
+      ['the CRLF last line', `${section}- [ ] Do it\r\n`],
+      ['a CRLF line above the last', `${section}- [ ] Do it\r\n- [ ] Other\n`],
+    ])('an added duplicate of %s is refused', async (_where, body) => {
+      const { frontier, read } = await setup({ 'one.md': LF_FENCE + body });
+      const error = await frontier.callExpectingError('update_ticket', {
+        id: 'one',
+        add_criteria: ['Do it'],
+      });
+      expect(error).toContain('Do it');
+      expect(await read('one.md')).toBe(LF_FENCE + body);
+    });
+
+    it.each([
+      ['an LF body, ending in CRLF', LF_FENCE, '\nBody.\n', '- [ ] follow up\r\n'],
+      ['an LF body, ending in a lone return', LF_FENCE, '\nBody.\n', '- [ ] follow up\r'],
+      ['a CRLF body, ending in a lone return', CRLF_FENCE, '\r\nBody.\r\n', '- [ ] follow up\r'],
+    ])('a tick of a checkbox a comment left in %s', async (_in, fence, body, comment) => {
+      const { frontier, read } = await setup({ 'one.md': fence + body });
+      await frontier.call('update_ticket', { id: 'one', comment: `Left:\n${comment}` });
+      const before = (await read('one.md')).replace(/\n+$/, '\n').replace(/(?:\r\n)+$/, '\r\n');
+      await frontier.call('update_ticket', { id: 'one', tick: ['follow up'] });
+      expect(await read('one.md')).toBe(before.replace('[ ] follow up', '[x] follow up'));
+    });
+  });
+
   describe.each([
     ['a CRLF body under a CRLF fence', CRLF_FENCE, '\r\n', '\r\n'],
     ['a CRLF body under an LF fence', LF_FENCE, '\r\n', '\r\n'],

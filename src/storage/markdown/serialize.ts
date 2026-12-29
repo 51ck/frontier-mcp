@@ -133,7 +133,7 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
     // would take the `\r` for half of it.
     body = withoutLeadingBlankLines(body).replace(trailingEndings(crlf, eol), '');
     // Before the ticks, so a criterion this call adds is one it may tick.
-    body = withAddedCriteria(body, edit.addCriteria);
+    body = withAddedCriteria(body, edit.addCriteria, crlf);
     body = withTicks(body, edit.tick);
     // The answer goes in before the comment log so the log stays at the bottom,
     // which is where the skills append and where a reader looks for it.
@@ -190,9 +190,11 @@ function lineEnding(raw: string): string {
 }
 
 /**
- * The line endings closing a body as it is edited. One edited as LF has no
- * other ending, so any `\r` left is content. One edited as it stands closes on
- * the fence's ending: under an LF fence the last line keeps a `\r` before it.
+ * What to cut from the end of a body before it is edited: its trailing blank
+ * lines, and from the last line above them only the ending the write puts back.
+ * In a body edited as LF any `\r` left is content. In one edited as it stands
+ * under an LF fence that ending is `\n`, so a last line closed by `\r\n` is
+ * edited still holding its `\r`; under a CRLF fence the whole `\r\n` is cut.
  */
 function trailingEndings(editedAsLf: boolean, eol: string): RegExp {
   if (editedAsLf) return /\n+$/;
@@ -780,7 +782,8 @@ function withTicks(body: string, tick: readonly string[] | undefined): string {
   return ticked.join('\n');
 }
 
-const CHECKBOX = /^(\s*[-*]\s*\[)( |x|X)(\]\s*)(.*)$/;
+/** `.` stops at a `\r`, which a line of a body edited as it stands may end in. */
+const CHECKBOX = /^(\s*[-*]\s*\[)( |x|X)(\]\s*)(.*\r*)$/;
 
 interface Criterion {
   /** Index of the checkbox line — the only line a tick may rewrite. */
@@ -867,7 +870,11 @@ function findCriteria(lines: readonly string[]): Criterion[] {
  * Every value is checked first, against every criterion `tick` could match,
  * so a refusal leaves the body as it was.
  */
-function withAddedCriteria(body: string, add: readonly string[] | undefined): string {
+function withAddedCriteria(
+  body: string,
+  add: readonly string[] | undefined,
+  editedAsLf: boolean,
+): string {
   if (add === undefined || add.length === 0) return body;
 
   const lines = body === '' ? [] : body.split('\n');
@@ -903,8 +910,9 @@ function withAddedCriteria(body: string, add: readonly string[] | undefined): st
     const list = listed.filter(criterion => sectionOf[criterion.line] === sectionOf[first.line]);
     const last = list.at(-1) ?? first;
     const [, indent, bullet] = /^(\s*)([-*])/.exec(lines[first.line] ?? '') ?? [];
-    // In a body mixing endings, a new line ends as the line it follows does.
-    const eol = (lines[last.end] ?? '').endsWith('\r') ? '\r' : '';
+    // In a body mixing endings, a new line ends as the line it follows does. In
+    // one edited as LF, a `\r` there is that line's content and not copied.
+    const eol = !editedAsLf && (lines[last.end] ?? '').endsWith('\r') ? '\r' : '';
     const added = add.map(value => `${indent ?? ''}${bullet ?? '-'} [ ] ${value}${eol}`);
     return [...lines.slice(0, last.end + 1), ...added, ...lines.slice(last.end + 1)].join('\n');
   };
