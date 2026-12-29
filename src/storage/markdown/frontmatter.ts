@@ -64,8 +64,9 @@ export function withoutLeadingBlankLines(prose: string): string {
 /** Prose without the blank lines around it, every line it keeps whole: indentation and trailing spaces. */
 export function withoutOuterBlankLines(prose: string): string {
   const kept = withoutLeadingBlankLines(prose);
-  const lastLine = kept.indexOf('\n', kept.trimEnd().length);
-  return lastLine === -1 ? kept : kept.slice(0, lastLine).replace(/\r$/, '');
+  const end = kept.trimEnd().length;
+  const trailingSpaces = /^[^\r\n]*/.exec(kept.slice(end))?.[0] ?? '';
+  return kept.slice(0, end) + trailingSpaces;
 }
 
 /**

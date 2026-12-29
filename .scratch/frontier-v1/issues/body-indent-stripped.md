@@ -5,7 +5,7 @@ kind: build
 status: resolved
 triage: ready-for-agent
 blocked_by: []
-answer_gist: Body edits and creation strip only whole blank lines above the body, so its first line keeps its indentation.
+answer_gist: Body edits, creation, an answer and a Ticket read drop only blank lines around the prose, so its first line keeps its indentation.
 ---
 
 ## Problem
@@ -23,9 +23,15 @@ Every body edit (a comment, a tick, a resolve answer, `add_criteria`) runs `body
 
 ## Answer
 
-`withoutLeadingBlankLines` in `src/storage/markdown/serialize.ts` replaces the `/^\s+/` trim in both branches of `applyEdit` and the `trim()` in `serializeNew`. A line holding only spaces or tabs is still a blank line. The end of the body is trimmed as before.
+Two helpers in `src/storage/markdown/frontmatter.ts` replace the whitespace trims. `withoutLeadingBlankLines` drops whole blank lines above the prose. `withoutOuterBlankLines` drops those below it too. A line holding only spaces or tabs is a blank line, and the lines kept are whole: first indentation and last trailing spaces.
 
-`test/fence-edit.test.ts` pins it for LF and CRLF bodies: a comment, a tick, an answer, `add_criteria`, none, one or several blank lines above the body, and `create_tickets`. 20 of the new cases fail on the old code. The branch for a file with no frontmatter has no test, because no tool can write such a file.
+- A body edit uses the first. As before, it removes only line endings at the body's end.
+- `create_tickets`, `resolve.answer` and the body `get_tickets` shows use the second.
+- A comment or an answer that opens the body sits one blank line below the fence, on an empty or blank-only body too.
+
+`test/fence-edit.test.ts` pins this for LF and CRLF bodies. The branch for a file with no frontmatter has no test, because no tool can write such a file.
+
+Line endings inside a value written to a CRLF file are a separate defect, `crlf-value-endings`.
 
 ## Comments
 

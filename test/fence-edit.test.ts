@@ -687,10 +687,22 @@ describe.each([
     expect(after.slice(after.indexOf('\n---\n') + '\n---\n'.length)).toBe(`\n${body}\n`);
   });
 
-  it('is shown by get_tickets with its indentation', async () => {
-    const { frontier } = await setup({ 'one.md': fence + text('', '  ', '') + nested });
+  it('is shown whole by get_tickets, its first indentation and last spaces kept', async () => {
+    const body = text(nested, 'Ends in spaces.  ');
+    const { frontier } = await setup({
+      'one.md': fence + text('', '  ', '') + body + text('', '  ', ''),
+    });
     const shown = await frontier.call('get_tickets', { ids: ['one'] });
-    expect(shown.slice(shown.indexOf('\n\n'))).toBe(`\n\n${nested.trimEnd()}`);
+    expect(shown.slice(shown.indexOf('\n\n'))).toBe(`\n\n${body}`);
+  });
+
+  it('takes an answer ending in a lone carriage return without keeping it', async () => {
+    const { frontier, read } = await setup({ 'one.md': fence + eol + nested });
+    await frontier.call('update_ticket', {
+      id: 'one',
+      resolve: { answer_gist: 'done', answer: 'Did it.\r' },
+    });
+    expect((await read('one.md')).endsWith(text('', '## Answer', '', 'Did it.', ''))).toBe(true);
   });
 
   it('leaves a section read as it was, the text above the first heading in no section', async () => {
