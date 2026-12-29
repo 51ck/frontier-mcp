@@ -76,6 +76,16 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const SETTLE_MS = [10, 50, 500];
 
 /**
+ * One more than the invalidations one attach can leave pending: its settles and
+ * the debounce that ran it. So a watch heard at least one probe, unless the
+ * watches were attached again more than once while the probes ran, which can
+ * leave more pending. No count excludes that; one late event is what was seen.
+ */
+const PROBES_SHOWN = SETTLE_MS.length + 2;
+
+let probes = 0;
+
+/**
  * Outwait the settle, then read, so the cache holds a scan only a watch can
  * drop — and in per-directory mode every drop a watch provokes runs after a
  * re-sync. Without the read, a settle that already dropped the scan lets the
@@ -83,34 +93,31 @@ const SETTLE_MS = [10, 50, 500];
  *
  * An inotify watch is live once `watch()` returns, so on Linux that is enough.
  * An FSEvents one goes live at a moment no wait can bound, and an event before
- * it is lost for good, so elsewhere a probe is rewritten until a watch carries
- * one of the rewrites.
+ * it is lost for good, so elsewhere probes are written until the Board has
+ * shown {@link PROBES_SHOWN} of them. One is not enough: macOS can report the
+ * fixture's own creation late, which attaches the watches again, and the settle
+ * of that attach shows a probe while the new watches are still deaf.
  */
 async function quiesce(frontier: ConnectedFrontier, root: string, effort = 'alpha') {
   await sleep(Math.max(...SETTLE_MS) + 2 * DEBOUNCE_MS);
   await frontier.call('list_efforts');
-  if (process.platform !== 'linux') await probeUntilShown(frontier, root, effort, 250);
-}
+  if (process.platform === 'linux') return;
 
-/** Rewrite a probe Ticket in `effort`, giving each rewrite `patience` ms to reach its Board. */
-async function probeUntilShown(
-  frontier: ConnectedFrontier,
-  root: string,
-  effort: string,
-  patience: number,
-) {
   const deadline = Date.now() + WAIT_MS;
-  const probe = async (attempt: number): Promise<void> => {
-    const title = `Probe ${String(attempt)}.`;
+  const probe = async (missing: number): Promise<void> => {
+    if (missing === 0) return;
+    // Never a title used before: a moved Effort brings its last probe along.
+    const title = `Probe ${String((probes += 1))}.`;
     writeFileSync(join(root, `.scratch/${effort}/issues/99-probe.md`), ticket('PROBE', title));
     try {
-      await waitFor(boardOf(frontier, effort), text => text.includes(title), Date.now() + patience);
+      await waitFor(boardOf(frontier, effort), text => text.includes(title), Date.now() + 250);
     } catch (error) {
       if (Date.now() >= deadline) throw error;
-      await probe(attempt + 1);
+      return probe(missing);
     }
+    return probe(missing - 1);
   };
-  await probe(1);
+  await probe(PROBES_SHOWN);
 }
 
 /**
@@ -430,20 +437,40 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
     await counted(watching);
 
     const storage = join(root, '.scratch');
+    // A watch the last re-sync attached can still be deaf once that re-sync's
+    // settle is spent, and the Board, shown by the settle, does not tell. A swap
+    // made then is lost for good on macOS, so the write that ends each swap is
+    // repeated there until it shows. This test counts watches; that re-synced
+    // ones hear is proved by the tests above, and on Linux only. An inotify
+    // watch is live at once, so there one write must do.
+    const writeUntilShown = async (path: string, text: string, shown: string) => {
+      const deadline = Date.now() + WAIT_MS;
+      const attempt = async (): Promise<void> => {
+        writeFileSync(path, text);
+        const until = process.platform === 'linux' ? deadline : Date.now() + 250;
+        try {
+          await waitFor(boardOf(frontier, 'alpha'), board => board.includes(shown), until);
+        } catch (error) {
+          if (Date.now() >= deadline) throw error;
+          await attempt();
+        }
+      };
+      await attempt();
+    };
     const swapRound = async (round: number) => {
       const issues = join(storage, 'alpha/issues');
       rmSync(issues, { recursive: true });
       mkdirSync(issues);
-      writeFileSync(join(issues, `R${String(round)}.md`), ticket(`R${String(round)}`, 'Remade'));
-      await waitFor(boardOf(frontier, 'alpha'), text => text.includes(`R${String(round)} `));
+      const remade = `R${String(round)}`;
+      await writeUntilShown(join(issues, `${remade}.md`), ticket(remade, 'Remade'), `${remade} `);
       await counted(watching);
 
       renameSync(join(storage, 'alpha'), join(storage, 'swap'));
       renameSync(join(storage, 'other'), join(storage, 'alpha'));
       renameSync(join(storage, 'swap'), join(storage, 'other'));
-      const moved = join(storage, `alpha/issues/M${String(round)}.md`);
-      writeFileSync(moved, ticket(`M${String(round)}`, 'Moved'));
-      await waitFor(boardOf(frontier, 'alpha'), text => text.includes(`M${String(round)} `));
+      const id = `M${String(round)}`;
+      const moved = join(storage, `alpha/issues/${id}.md`);
+      await writeUntilShown(moved, ticket(id, 'Moved'), `${id} `);
       await counted(watching);
 
       const kept = join(root, 'kept');
@@ -452,8 +479,8 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
       renameSync(join(kept, 'alpha'), join(storage, 'alpha'));
       renameSync(join(kept, 'other'), join(storage, 'other'));
       rmSync(kept, { recursive: true });
-      writeFileSync(moved, ticket(`M${String(round)}`, `Restored ${String(round)}`));
-      await waitFor(boardOf(frontier, 'alpha'), text => text.includes(`Restored ${String(round)}`));
+      const restored = `Restored ${String(round)}`;
+      await writeUntilShown(moved, ticket(id, restored), restored);
       await counted(watching);
     };
     await [1, 2, 3].reduce(
@@ -466,14 +493,20 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
   });
 
   /**
-   * A re-sync runs only when the debounce fires, and the debounce here is far
-   * longer than the settle. So once the Board shows the new Effort, the next
-   * invalidation an event can cause is a whole debounce away, and only the
-   * settle of the re-sync that attached the Effort's watches comes sooner.
+   * The debounce here is far longer than the settle, so once a re-sync has run,
+   * the next invalidation an event can cause is a whole debounce away, and only
+   * that re-sync's own settle comes sooner.
+   *
+   * The re-sync is seen by its watches, not by the Board. The Board can show
+   * the new Effort before any re-sync has: macOS can report a directory made just
+   * before its watch attached as an event on the directory itself, so the first
+   * watches are dropped and attached again, and the settle of that attach reads
+   * whatever is on disk.
    */
   it('in per-directory mode settles after a re-sync that attached a watch', async () => {
-    const debounceMs = 1500;
-    const settleMs = 400;
+    const debounceMs = 2500;
+    const settleMs = 800;
+    const before = watchCounts().node;
     const root = await makeFixtureTree({ [FILE]: ticket('T1', 'Open work') });
     const frontier = await connectFrontier({
       cwd: root,
@@ -486,20 +519,31 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
         }),
     });
     expect(await frontier.call('get_board', { effort: 'alpha' })).toContain('Open work');
-    // Past the first attach's own settle, with a scan cached after it.
-    await sleep(settleMs + 50);
-    await frontier.call('list_efforts');
-    // And until the first watches are live, which no fixed wait promises on macOS.
-    await probeUntilShown(frontier, root, 'alpha', debounceMs + 500);
 
+    // The storage directory, alpha, beta and their issues/. No re-sync can run
+    // before the first attach's settle is spent. A watch still warming up
+    // loses the mkdir, so an edit provokes the re-sync when it has not come.
     mkdirSync(join(root, '.scratch/beta/issues'), { recursive: true });
-    await probeUntilShown(frontier, root, 'beta', debounceMs + 500);
+    let provokeAt = Date.now() + debounceMs + 500;
+    await waitFor(
+      () => {
+        if (Date.now() >= provokeAt) {
+          writeFileSync(join(root, FILE), ticket('T1', 'Open work'));
+          provokeAt = Date.now() + debounceMs + 500;
+        }
+        return Promise.resolve(watchCounts().node);
+      },
+      count => count === before + 5,
+      Date.now() + 2 * WAIT_MS,
+    );
+    // So the cache holds a scan taken after the re-sync and before the write.
+    expect(await frontier.call('list_efforts')).toContain('beta');
 
     writeFileSync(join(root, '.scratch/beta/issues/late.md'), ticket('T2', 'Late one'));
     const board = await waitFor(
       boardOf(frontier, 'beta'),
       text => text.includes('Late one'),
-      Date.now() + 1000,
+      Date.now() + debounceMs - 1000,
     );
     expect(board).toContain('Late one');
   });
@@ -725,13 +769,13 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
    * arrives exactly once, so a watcher that missed it would go on watching the
    * root forever while every change inside the storage directory went unseen.
    *
-   * The assertion is deliberately about a *second* change, made once the settle
-   * schedule is spent. Seeing the Effort appear proves nothing — dropping the
-   * scan alone does that, because a fresh walk reads whatever is on disk. Only
-   * a watch that actually handed over can carry the edit that comes after.
+   * The assertion is deliberately about a *second* change, made once
+   * {@link quiesce} has outwaited the settle schedule. Seeing the Effort appear
+   * proves nothing — dropping the scan alone does that, because a fresh walk
+   * reads whatever is on disk. Only a watch that actually handed over can carry
+   * the edit that comes after, or, off Linux, the probes before it.
    */
   it('starts watching a storage directory that appeared after the driver did', async () => {
-    const settleMs = [10, 20];
     const root = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
     const frontier = await connectFrontier({
       cwd: root,
@@ -739,7 +783,7 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
       createDriver: driverRoot =>
         createMarkdownDriver(driverRoot, {
           watcherDebounceMs: DEBOUNCE_MS,
-          watcherSettleMs: settleMs,
+          watcherSettleMs: SETTLE_MS,
         }),
     });
 
@@ -754,9 +798,7 @@ describe('filesystem watcher', { timeout: TEST_TIMEOUT_MS }, () => {
       text => text.includes('alpha'),
     );
 
-    // Past the last settle, so nothing but the recursive watch is left to
-    // notice anything.
-    await new Promise(resolve => setTimeout(resolve, Math.max(...settleMs) * 2));
+    await quiesce(frontier, root);
 
     await writeFile(join(root, FILE), ticket('T1', 'Edited once watched'), 'utf8');
 

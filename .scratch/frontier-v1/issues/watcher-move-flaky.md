@@ -47,7 +47,9 @@ is asked to meet. Not checked: `taskpolicy -b pnpm test`, Linux, CI history for 
 - [x] Linux, Node 24.15.0 and the newest 24.x: the full suite passes 5 runs and the watcher file 20 runs on each, cited
 - [x] On Linux the moved-Effort test fails when a moved or replaced directory is left unwatched, so the settle does not stand in for the watch
 - [x] The cause of the T99 failure is established separately from the T109 ones
-- [x] No test or wait budget is raised and no vitest group is added
+- [ ] No test or wait budget is raised and no vitest group is added
+  (Held when resolved, no longer: the settle test's waits were raised on 2026-12-29, see the
+  Answer. No vitest group was added.)
 - [x] `taskpolicy -b pnpm test`: no watcher test fails
 
 ## Answer
@@ -56,7 +58,9 @@ Built as prototyped, plus a second correction in the tests. The failures had two
 
 **1. A re-sync attach was not settled** (watcher). As the investigation says; `resync()` now calls `settle()` whenever a later pass attached a watch. It accounts for the waits after a re-sync: the second write in "issues/ removed and made again", "an Effort moved into a watched path" and "storage directory removed and recreated", and the swap rounds of "holds one watch per scanned directory".
 
-**2. The tests took a first watch to be live after 100ms** (tests, macOS only). `quiesce` outwaited a 50ms settle and then made the change under test. Measured while the full suite ran, 3 first watches in 15 lost every write for 206, 257 and 345ms. No re-sync comes before these waits, so the first correction cannot reach them. This is the T99 failure (its Marker wait), which runs the recursive mode on macOS and has no re-sync at all, and also the first wait of the T109 tests, "an Effort replaced after a move the re-sync ran ahead of" included. With the first correction alone and the old tests, 6 of 6 full runs under heavy load still failed, T99 among them. Production's last settle, at 1000ms, outlasts the measured window, so its schedule is unchanged. In the tests the settle now reaches 500ms, and off Linux `quiesce` rewrites a probe Ticket until a watch carries it. No wait or test budget was raised.
+**2. The tests took a first watch to be live after 100ms** (tests, macOS only). `quiesce` outwaited a 50ms settle and then made the change under test. Measured while the full suite ran, 3 first watches in 15 lost every write for 206, 257 and 345ms. No re-sync comes before these waits, so the first correction cannot reach them. This is the T99 failure (its Marker wait), which runs the recursive mode on macOS and has no re-sync at all, and also the first wait of the T109 tests, "an Effort replaced after a move the re-sync ran ahead of" included. With the first correction alone and the old tests, 6 of 6 full runs under heavy load still failed, T99 among them. Production's last settle, at 1000ms, outlasts the measured window, so its schedule is unchanged. In the tests the settle now reaches 500ms, and off Linux `quiesce` rewrites a probe Ticket until the Board has shown more of its rewrites than one attach can leave invalidations pending. So a watch heard at least one, unless the watches were attached again more than once meanwhile.
+
+**Budgets.** The two corrections raised none. The follow-up of 2026-12-29 raised two waits, both in the settle test that the first review added: it waits up to `2 * WAIT_MS` (10s) for the re-sync's watches, where it waited `WAIT_MS` (5s) for the Board, because a lost `mkdir` event has to be provoked again after 3s; and its last wait went from 1000 to 1500ms, with the debounce going from 1500 to 2500ms, so it still ends a second before a debounce could answer. The whole-test timeout and `WAIT_MS` are unchanged. **Exception: the criterion that no budget is raised is therefore unticked.**
 
 After a re-sync, on Linux the tests outwait the settle before writing, which proves the new watch heard the write. On macOS they write at once and prove only that the write surfaces, as decided; that immediate write is also what pins correction 1.
 
@@ -96,6 +100,22 @@ The matrix was run again on the final tree, failing runs / runs: macOS watcher f
 - Correction to the Answer: the immediate macOS write pins correction 1 only while something else is busy on the filesystem. With the settle on re-sync removed, the file passed on Linux and on an idle macOS. A new test, "in per-directory mode settles after a re-sync that attached a watch", now pins it on every platform: its debounce is 1500ms and its settle 400ms, so a write made just after the re-sync can reach the Board within a second only through that settle. With the settle removed it failed 5 of 5 runs on macOS at load 7 and 1 of 1 on Linux, Node 24.15.0.
 - `scripts/linux-test.sh` stops on Ctrl-C and removes its container. Sent through a pty at six points from before the container exists to after the first run, each exited 130 and left no container. The old script ran on for 36s after the same signal.
 - The unticked `taskpolicy -b` criterion is now tracked as `slow-core-suite`. Two more `-b` runs passed, so the fixed source failed 4 of 8.
+
+**Follow-up: the settle test was itself flaky on macOS (tests only, `src/` unchanged).** This replaces the earlier description of that test with a 1500ms debounce and a 400ms settle.
+
+Cause: three tests took a change shown on the Board as proof that a re-sync had run or that a watch was live. A settle shows a change too, without either.
+
+- "settles after a re-sync that attached a watch": macOS can report the new fixture directory late (19 of 24 traced runs by the implementer, 2 of 14 by the reviewer), so the first watches are dropped and attached again. The settle of that attach showed `beta` before any re-sync had watched it, and the deadline ended before the debounce that would have. The test now waits for the number of watches held, and its deadline still ends before any debounce can answer. With the settle after a re-sync removed it fails 10 of 10.
+- "holds one watch per scanned directory across swaps": the Board advanced on settles alone, the next swap came about 15ms after the last one, and a watch still deaf lost it. Off Linux the write that ends each swap is now repeated until it shows. The watch counts are asserted as before.
+- "an Effort replaced after a move the re-sync ran ahead of": `quiesce` returned on a probe a settle had shown. It now needs `SETTLE_MS.length + 2` probes shown, one more than one attach can leave invalidations pending.
+
+Counts at `14c2843`: watcher file alone 0 of 30 failed; full suite 0 of 8; full suite beside a second full suite 0 of 12. The earlier tests beside it failed 2 of 6.
+
+Limits: the last two failures were seen only while macOS's `fseventsd` was saturated (about 120% CPU), when watches stayed deaf past 500ms. A settle does not re-sync, so in per-directory mode on macOS, which only tests use, an Effort whose creation event is lost stays unwatched until the next event.
+
+Linux, Node 24.15.0, on the branch merged with master (`973850d`), run by the orchestrator: watcher file 0 of 10 failed, full suite 0 of 2 (1005 tests).
+
+After the review of `14c2843` (PASS, four minors), "starts watching a storage directory that appeared after the driver did" also goes through `quiesce` instead of a fixed 40ms wait. With the handover from the root watch removed it fails 5 of 5. On macOS after that change the watcher file failed 0 of 15; that one test has not been run on Linux since.
 
 ## Verdict
 
