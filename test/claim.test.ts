@@ -176,7 +176,7 @@ describe('what a claim says', () => {
 
     const text = await frontier.call('update_ticket', { id: 'T1', claim: { by: 'two\nlines' } });
 
-    expect(text.split('\n').at(-1)).toBe('already held by two lines since 2026-11-30 10:00');
+    expect(text.split('\n').at(-1)).toBe('already held by "two\\nlines" since 2026-11-30 10:00');
   });
 
   it('says nothing of an earlier holder once the claim was released', async () => {

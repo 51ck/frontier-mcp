@@ -1,6 +1,8 @@
 import { lstatSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
+import { onOneLine } from './one-line.ts';
+
 /** The environment variable that overrides the workspace for a whole session. */
 export const WORKSPACE_ENV_VAR = 'FRONTIER_ROOT';
 
@@ -141,7 +143,7 @@ function findRootMarker(from: string): LocatedWorkspace | undefined {
 
 function requireDirectory(path: string, source: string): string {
   if (!isDirectory(path)) {
-    throw new Error(`Workspace from ${source} is not a directory: ${path}`);
+    throw new Error(`Workspace from ${source} is not a directory: ${onOneLine(path)}`);
   }
   return path;
 }

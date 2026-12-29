@@ -6,6 +6,7 @@ import type { TriageRole } from '../domain.ts';
 import { cycleThrough, renderCycle, type EdgesOf } from '../edges.ts';
 import { frontierOf, holding, type Hold } from '../frontier.ts';
 import { fullNameOf, indexNames, type Names } from '../names.ts';
+import { flat, onOneLine, onOneLineOrFlat, proseOnOneLine } from '../one-line.ts';
 import {
   extraInput,
   extraProblems,
@@ -14,7 +15,7 @@ import {
   reservedKeyMessage,
   UPDATE_ARGUMENTS,
 } from './extra.ts';
-import { firstNamed, flat, renderEdge, renderNamedFrom } from './get-board.ts';
+import { firstNamed, renderEdge, renderNamedFrom } from './get-board.ts';
 import { tagsInput } from './tags.ts';
 
 const updateTicketFields = z.strictObject({
@@ -287,7 +288,7 @@ function refuseReserved(
   request: UpdateRequest,
   reserved: ReadonlySet<string>,
 ): void {
-  const subject = fullNameOf(ticket);
+  const subject = shownName(ticket);
   for (const key of request.drop_keys ?? []) {
     if (key === PROTO) throw new Error(`${subject}: ${PROTO_REFUSED}`);
     if (reserved.has(key)) {
@@ -305,12 +306,16 @@ function refuseReserved(
   }
 }
 
+function shownName(ticket: TicketSummary): string {
+  return onOneLine(fullNameOf(ticket));
+}
+
 function identityFor(ticket: TicketSummary, request: UpdateRequest): TicketEdit {
   const resultingKind = request.kind ?? ticket.kind;
 
   if (request.type !== undefined && resultingKind !== 'decision') {
     throw new Error(
-      `"${request.title ?? ticket.title}" is a build Ticket, so it has no type — that field records which ` +
+      `"${proseOnOneLine(request.title ?? ticket.title)}" is a build Ticket, so it has no type — that field records which ` +
         'wayfinder shape a decision Ticket is.',
     );
   }
@@ -409,16 +414,19 @@ function incremental(
  * stored form to pass instead.
  */
 function notHeld(ticket: TicketSummary, names: Names, reference: string): Error {
-  const subject = `${fullNameOf(ticket)} holds no Edge to ${reference}, so nothing was written.`;
+  const subject = `${shownName(ticket)} holds no Edge to ${onOneLine(reference)}, so nothing was written.`;
   const shown = ticket.blockedBy.find(
     edge => renderEdge(edge, ticket, names).toLowerCase() === reference.toLowerCase(),
   );
   if (shown !== undefined) {
+    const stored = onOneLine(shown);
     return new Error(
-      `${subject} '${reference}' is how a Board shows the Edge ${shown}; pass '${shown}'.`,
+      `${subject} '${onOneLine(reference)}' is how a Board shows the Edge ${stored}; pass ` +
+        (stored === shown ? `'${stored}'.` : 'the text that JSON string stands for.'),
     );
   }
-  const held = ticket.blockedBy.length === 0 ? '(none)' : ticket.blockedBy.join(', ');
+  const held =
+    ticket.blockedBy.length === 0 ? '(none)' : ticket.blockedBy.map(onOneLine).join(', ');
   return new Error(`${subject} Its Edges: ${held}.`);
 }
 
@@ -431,14 +439,14 @@ function notHeld(ticket: TicketSummary, names: Names, reference: string): Error 
 function claimEdit(ticket: TicketSummary, by: string, now: string): TicketEdit {
   if (ticket.claimedBy !== undefined && ticket.claimedBy !== by) {
     throw new Error(
-      `${fullNameOf(ticket)} is already claimed by ${ticket.claimedBy}` +
-        `${ticket.claimedAt === undefined ? '' : ` since ${ticket.claimedAt}`}. ` +
+      `${shownName(ticket)} is already claimed by ${onOneLine(ticket.claimedBy)}` +
+        `${ticket.claimedAt === undefined ? '' : ` since ${proseOnOneLine(ticket.claimedAt)}`}. ` +
         'Claims are never auto-released; use release or take it up with the holder.',
     );
   }
   if (ticket.status === 'resolved' || ticket.status === 'dropped') {
     throw new Error(
-      `${fullNameOf(ticket)} is already ${ticket.status}, so there is nothing to claim.`,
+      `${shownName(ticket)} is already ${ticket.status}, so there is nothing to claim.`,
     );
   }
 
@@ -452,7 +460,7 @@ function claimEdit(ticket: TicketSummary, by: string, now: string): TicketEdit {
 function reopenEdit(ticket: TicketSummary, reason: string): TicketEdit {
   if (ticket.status !== 'resolved' && ticket.status !== 'dropped') {
     throw new Error(
-      `${fullNameOf(ticket)} is ${ticket.status}, so it cannot be reopened — only resolved or ` +
+      `${shownName(ticket)} is ${ticket.status}, so it cannot be reopened — only resolved or ` +
         'dropped Tickets can.',
     );
   }
@@ -479,7 +487,7 @@ function reopenEdit(ticket: TicketSummary, reason: string): TicketEdit {
 function releaseEdit(ticket: TicketSummary): TicketEdit {
   if (ticket.status !== 'claimed') {
     throw new Error(
-      `${fullNameOf(ticket)} is ${ticket.status}, so its claim cannot be released — only claimed ` +
+      `${shownName(ticket)} is ${ticket.status}, so its claim cannot be released — only claimed ` +
         'Tickets can.',
     );
   }
@@ -499,8 +507,8 @@ function alreadyHeld(read: TicketSummary): string | undefined {
   const since =
     read.claimedAt === undefined || Number.isNaN(Date.parse(read.claimedAt))
       ? ''
-      : ` since ${flat(read.claimedAt)}`;
-  return `already held by ${flat(read.claimedBy)}${since}`;
+      : ` since ${onOneLine(flat(read.claimedAt))}`;
+  return `already held by ${onOneLineOrFlat(read.claimedBy)}${since}`;
 }
 
 /** Why an Edge holds: it names no Ticket, or the Status of each claimant not resolved. */
@@ -600,13 +608,17 @@ export function renderUpdate(
 ): string {
   const fields = [
     `status=${ticket.status}`,
-    ticket.claimedBy === undefined ? undefined : `claimed_by=${ticket.claimedBy}`,
-    ticket.claimedAt === undefined ? undefined : `claimed_at=${ticket.claimedAt}`,
-    ticket.answerGist === undefined ? undefined : `answer_gist=${ticket.answerGist}`,
-    ticket.droppedReason === undefined ? undefined : `dropped_reason=${ticket.droppedReason}`,
+    ticket.claimedBy === undefined ? undefined : `claimed_by=${onOneLine(ticket.claimedBy)}`,
+    ticket.claimedAt === undefined ? undefined : `claimed_at=${proseOnOneLine(ticket.claimedAt)}`,
+    ticket.answerGist === undefined
+      ? undefined
+      : `answer_gist=${proseOnOneLine(ticket.answerGist)}`,
+    ticket.droppedReason === undefined
+      ? undefined
+      : `dropped_reason=${proseOnOneLine(ticket.droppedReason)}`,
   ].filter(field => field !== undefined);
 
-  const body = [`${fullNameOf(ticket)} ${outcome}`, fields.join('  '), edges, effect]
+  const body = [`${shownName(ticket)} ${outcome}`, fields.join('  '), edges, effect]
     .filter(line => line !== undefined)
     .join('\n');
   if (warnings.length === 0) return body;

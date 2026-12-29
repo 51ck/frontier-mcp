@@ -66,7 +66,9 @@ describe('an Effort slug that is not one directory name', () => {
       const error = await frontier.callExpectingError(tool, { effort: slug, ...args });
 
       // The message is all a typed failure shows across the tool layer.
-      expect(error).toContain(`${JSON.stringify(slug)} is not an Effort slug`);
+      expect(error).toContain(
+        `${JSON.stringify(slug).replace('\u007f', '\\u007f')} is not an Effort slug`,
+      );
       expect(await snapshot(root)).toEqual(before);
       expect(existsSync(join(root, 'nest', 'escaped'))).toBe(false);
       expect(existsSync(join(root, 'nest', 'ws', '.scratch', 'a'))).toBe(false);

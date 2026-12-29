@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { bareIdOf } from '../domain.ts';
 import type { Diagnostic, Ticket, TicketSummary } from '../domain.ts';
 import { duplicateKindOf, fullNameOf, indexNames, type Names } from '../names.ts';
+import { onOneLine, proseOnOneLine } from '../one-line.ts';
 import { sectionsOf } from '../sections.ts';
 import { renderDiagnostic } from './diagnostics.ts';
 import { renderNamedFrom } from './get-board.ts';
@@ -64,7 +65,7 @@ export function renderTickets(
     if (claimants.length > 1) {
       const fix = duplicateKindOf(claimants) === 'id' ? 'renumbered' : 'renamed';
       blocks.push(
-        `${name} is carried by ${String(claimants.length)} Tickets — writes to it are refused ` +
+        `${onOneLine(name)} is carried by ${String(claimants.length)} Tickets — writes to it are refused ` +
           `until all but one are ${fix} by hand`,
       );
     }
@@ -76,7 +77,9 @@ export function renderTickets(
       `not found: ${missing
         .map(name => {
           const bare = bareIdOf(name);
-          return bare === undefined ? name : `${name} (name it '${bare}')`;
+          return bare === undefined
+            ? onOneLine(name)
+            : `${onOneLine(name)} (name it '${onOneLine(bare)}')`;
         })
         .join(' ')}`,
     );
@@ -88,10 +91,11 @@ export function renderTickets(
 /** A file that would answer to the name, were it a valid Ticket. */
 export function renderExcluded(name: string, diagnostics: readonly Diagnostic[]): string {
   const excluded = diagnostics.some(entry => entry.effect === 'excluded');
+  const shown = onOneLine(name);
   return [
     excluded
-      ? `${name} is not a Ticket — excluded until fixed by hand:`
-      : `${name} is not a Ticket — unmarked, so it is not read as one:`,
+      ? `${shown} is not a Ticket — excluded until fixed by hand:`
+      : `${shown} is not a Ticket — unmarked, so it is not read as one:`,
     ...diagnostics.map(entry => `  ${renderDiagnostic(entry)}`),
   ].join('\n');
 }
@@ -99,21 +103,27 @@ export function renderExcluded(name: string, diagnostics: readonly Diagnostic[])
 function renderOne(ticket: Ticket, workspace: Names, sections?: readonly string[]): string {
   const dependents = workspace.dependents(ticket);
   const fields = [
-    `effort=${ticket.effort}`,
+    `effort=${onOneLine(ticket.effort)}`,
     `kind=${ticket.kind}`,
-    ticket.type === undefined ? undefined : `type=${ticket.type}`,
+    ticket.type === undefined ? undefined : `type=${onOneLine(ticket.type)}`,
     `status=${ticket.status}`,
     ticket.triage === undefined ? undefined : `triage=${ticket.triage}`,
-    ticket.blockedBy.length > 0 ? `blocked_by=${ticket.blockedBy.join(',')}` : undefined,
+    ticket.blockedBy.length > 0
+      ? `blocked_by=${ticket.blockedBy.map(onOneLine).join(',')}`
+      : undefined,
     dependents.length > 0 ? `blocks=${renderNamedFrom(dependents, ticket.effort, ',')}` : undefined,
     ticket.tags.length > 0 ? `tags=${renderTags(ticket.tags)}` : undefined,
-    ticket.claimedBy === undefined ? undefined : `claimed_by=${ticket.claimedBy}`,
-    ticket.claimedAt === undefined ? undefined : `claimed_at=${ticket.claimedAt}`,
-    ticket.answerGist === undefined ? undefined : `answer_gist=${ticket.answerGist}`,
-    ticket.droppedReason === undefined ? undefined : `dropped_reason=${ticket.droppedReason}`,
+    ticket.claimedBy === undefined ? undefined : `claimed_by=${onOneLine(ticket.claimedBy)}`,
+    ticket.claimedAt === undefined ? undefined : `claimed_at=${proseOnOneLine(ticket.claimedAt)}`,
+    ticket.answerGist === undefined
+      ? undefined
+      : `answer_gist=${proseOnOneLine(ticket.answerGist)}`,
+    ticket.droppedReason === undefined
+      ? undefined
+      : `dropped_reason=${proseOnOneLine(ticket.droppedReason)}`,
   ].filter(field => field !== undefined);
 
-  const header = `# ${fullNameOf(ticket)} — ${ticket.title}\n${fields.join('  ')}\n\n`;
+  const header = `# ${onOneLine(fullNameOf(ticket))} — ${proseOnOneLine(ticket.title)}\n${fields.join('  ')}\n\n`;
   if (sections !== undefined) return header + renderSections(ticket, sections);
   const head = header + ticket.body;
   return ticket.unimported === undefined
@@ -143,7 +153,7 @@ function renderSections(ticket: Ticket, asked: readonly string[]): string {
   const found = new Set(kept.map(section => section.heading.toLowerCase()));
   const missing = [...wanted]
     .filter(([folded]) => !found.has(folded))
-    .map(([, name]) => `no section: ## ${name}`);
+    .map(([, name]) => `no section: ## ${onOneLine(name)}`);
 
   return [
     ...kept.map(section => section.text),

@@ -6,12 +6,14 @@
  */
 
 import type { TicketSummary } from './domain.ts';
+import { onOneLine } from './one-line.ts';
 
 /** Thrown when tool input is a bare name that Tickets of several Efforts have. */
 export class AmbiguousName extends Error {
   constructor(name: string, candidates: readonly string[]) {
     super(
-      `'${name}' names ${String(candidates.length)} Tickets: ${candidates.join(', ')}. ` +
+      `'${onOneLine(name)}' names ${String(candidates.length)} Tickets: ` +
+        `${candidates.map(onOneLine).join(', ')}. ` +
         'Name the one meant in full.',
     );
     this.name = 'AmbiguousName';
@@ -25,9 +27,10 @@ const STILL_TO_WRITE =
 /** Thrown when an Edge supplied on a write resolves to nothing and is a near miss of a name that does. */
 export class ProbableTypo extends Error {
   constructor(reference: string, nearest: string) {
+    const [given, near] = [onOneLine(reference), onOneLine(nearest)];
     super(
-      `'${reference}' names no Ticket and is close to '${nearest}'. Write '${nearest}' if that ` +
-        `is the Ticket meant. If a Ticket named '${reference}' ${STILL_TO_WRITE}`,
+      `'${given}' names no Ticket and is close to '${near}'. Write '${near}' if that ` +
+        `is the Ticket meant. If a Ticket named '${given}' ${STILL_TO_WRITE}`,
     );
     this.name = 'ProbableTypo';
   }
@@ -36,10 +39,12 @@ export class ProbableTypo extends Error {
 /** Thrown when a bare Edge supplied on a write is a Ticket's name only in another Effort. */
 export class NameInAnotherEffort extends Error {
   constructor(reference: string, effort: string, candidates: readonly string[]) {
+    const [given, own] = [onOneLine(reference), onOneLine(effort)];
     super(
-      `'${reference}' names no Ticket of ${effort}, and is the name of ${candidates.join(', ')}. ` +
-        `Write that full name if it is the Ticket meant. If a Ticket of ${effort} named ` +
-        `'${reference}' ${STILL_TO_WRITE}`,
+      `'${given}' names no Ticket of ${own}, and is the name of ` +
+        `${candidates.map(onOneLine).join(', ')}. ` +
+        `Write that full name if it is the Ticket meant. If a Ticket of ${own} named ` +
+        `'${given}' ${STILL_TO_WRITE}`,
     );
     this.name = 'NameInAnotherEffort';
   }
@@ -49,8 +54,8 @@ export class NameInAnotherEffort extends Error {
 export class BoardFormAsEdge extends Error {
   constructor(reference: string, write: string) {
     super(
-      `'${reference}' is how a Board shows an Edge into another Effort, not a name. ` +
-        `Write '${write}'. Nothing was written.`,
+      `'${onOneLine(reference)}' is how a Board shows an Edge into another Effort, not a name. ` +
+        `Write '${onOneLine(write)}'. Nothing was written.`,
     );
     this.name = 'BoardFormAsEdge';
   }

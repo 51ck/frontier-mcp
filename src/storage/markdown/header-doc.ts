@@ -1,5 +1,6 @@
 import { splitFrontmatter } from './frontmatter.ts';
 import { MultiLineBullet, NoSuchFogPatch, SectionBreakInValue } from '../driver.ts';
+import { flat, onOneLine } from '../../one-line.ts';
 import type { MapDocument, MapEdit } from '../../domain.ts';
 
 /**
@@ -214,7 +215,9 @@ function renderPointers(pointers: readonly DerivedPointer[]): string {
   if (pointers.length === 0) return '';
   return pointers
     .map(pointer => {
-      const head = `- [${pointer.id} — ${oneLine(pointer.title)}](${pointer.link})`;
+      // A name or filename a hand gave a line break would split the bullet too.
+      const link = pointer.link.replace(/[\p{Cc}\u2028\u2029]/gu, char => encodeURIComponent(char));
+      const head = `- [${onOneLine(pointer.id)} — ${oneLine(pointer.title)}](${link})`;
       const gist = oneLine(pointer.gist);
       return gist === '' ? head : `${head} — ${gist}`;
     })
@@ -227,7 +230,7 @@ function renderPointers(pointers: readonly DerivedPointer[]): string {
  * `##` headings that split the section and strand the GENERATED block.
  */
 function oneLine(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
+  return onOneLine(flat(text));
 }
 
 export function readSection(contents: string, heading: string): string | undefined {
@@ -284,11 +287,12 @@ function removeBullet(contents: string, heading: string, text: string): string {
   if (raw === undefined) throw new NoSuchFogPatch(text);
 
   const lines = stripGenerated(raw).split('\n');
-  const index = lines.findIndex(line => {
-    const match = BULLET.exec(line);
-    return match?.[1] === text;
-  });
-  if (index < 0) throw new NoSuchFogPatch(text);
+  const patches = lines.map(line => BULLET.exec(line)?.[1]);
+  const index = patches.indexOf(text);
+  if (index < 0) {
+    const shown = patches.some(patch => patch !== undefined && onOneLine(patch) === text);
+    throw new NoSuchFogPatch(text, shown);
+  }
 
   const next = [...lines.slice(0, index), ...lines.slice(index + 1)]
     .join('\n')
