@@ -706,7 +706,9 @@ Rendering rules that are load-bearing, not cosmetic:
   - 1 to 40: the line `Every unfinished Ticket, as get_board shows it. Claim one marked > by name: the
     claim returns its full text.`, then each as its Board line, `>` included, in Board order. With more
     than one Effort in the workspace each group opens with `<slug>:`, and an Effort with nothing
-    unfinished has none. `ticketLines` in `src/tools/get-board.ts` renders both, so they cannot differ,
+    unfinished has none. A line shows the bare name, as on a Board, so two groups can both show `cache`;
+    a claim of `cache` is then refused with both full names, and the full name is the group's slug, a dot
+    and the name. `ticketLines` in `src/tools/get-board.ts` renders both, so they cannot differ,
     and the order is taken over the whole Effort before finished Tickets are left out. Of a Board's
     warnings only the stale-claim line comes along, indented below its Effort's Tickets; the others,
     dangling Edges and blockers that were dropped among them, stay on the Board.
@@ -725,7 +727,11 @@ Rendering rules that are load-bearing, not cosmetic:
   - The hint stands in the result because agents followed it there and not in the instructions alone.
     Its wording is measured, like theirs. 28 tokens for the hint, 371 for fifteen Tickets whose whole
     Board is 354, 478 for forty short ones, 136 for forty-one and 20 for the line about asking, pinned
-    in `test/read-path-cost.test.ts`.
+    in `test/read-path-cost.test.ts`. **Real Tickets cost more, about 37 tokens each**, for their longer
+    titles, Triage roles and Edges: 1,077 for 29 of this repository's and 1,464 for 39, on 2026-12-30.
+    So a list near the limit costs several times what one past it does, 326 here.
+  - The tool description says it too, for a client that does not pass the instructions on: 22
+    tokens, the entry 139, pinned there. That wording is not measured in sessions.
 - **`list_efforts` names the server version; nothing else does** (T4pe7az). The handshake's
   `serverInfo.version` reaches the client, never the agent, so every `list_efforts` result — populated,
   `(no efforts)` and the four-line no-tracker one — ends its `root:` line, after any

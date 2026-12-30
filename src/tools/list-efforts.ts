@@ -24,7 +24,8 @@ export const listEffortsInputSchema = z.strictObject({
 });
 
 export const listEffortsDescription =
-  'List the Efforts in a repo, each with its Ticket count and which header docs it holds.';
+  'List the Efforts in a repo, each with its Ticket count and which header docs it holds. ' +
+  'Also shows unfinished Tickets, takeable ones marked >: call it for what to work on next.';
 
 /**
  * One line per Effort, preceded by the workspace that produced them so that a

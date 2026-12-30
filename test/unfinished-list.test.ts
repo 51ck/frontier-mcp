@@ -129,6 +129,22 @@ describe('up to 40 unfinished Tickets', () => {
     ]);
   });
 
+  it('are claimed by slug, dot and name where two Efforts show the same one', async () => {
+    const frontier = await connect({
+      '.scratch/alpha/issues/cache.md': named('Cache'),
+      '.scratch/beta/issues/cache.md': named('Cache'),
+    });
+    const line = '> cache  Cache  build/open';
+    expect(await listed(frontier)).toEqual([HINT, 'alpha:', line, 'beta:', line]);
+
+    const claim = { by: 'me' };
+    const refusal = await frontier.callExpectingError('update_ticket', { id: 'cache', claim });
+    expect(refusal).toContain('alpha.cache, beta.cache');
+    expect(await frontier.call('update_ticket', { id: 'beta.cache', claim })).toContain(
+      'beta.cache updated',
+    );
+  });
+
   it('come after the unread line of another Effort', async () => {
     const frontier = await connect({
       '.scratch/alpha/issues/one.md': named('One'),

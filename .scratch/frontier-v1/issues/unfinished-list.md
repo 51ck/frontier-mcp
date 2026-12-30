@@ -73,11 +73,16 @@ What a reader loses above 40: blocked and claimed Tickets are not in the first a
 - **With nothing takeable past 40** the first line ends `None is takeable now.`
 - **One line was added to the measured result**, only where a Ticket marked `>` in it is triaged `wontfix` or `ready-for-human`: `Ask the user before claiming one with triage=wontfix or triage=ready-for-human.` The counts are below.
 - **The Board's stale-claim warning** follows an Effort's Tickets when one is stale, as the Board words it. The other warnings stay on the Board.
+- **Two Efforts can show one name.** The lines are Board lines, so both show `> cache`, and a claim of `cache` is refused with both full names. AGENTS.md and the tracker doc say how to write the full one.
 - Past 40 the opening line is the prototype's, which was measured with a limit of 10.
 
 ### Cost
 
 Bytes over four, pinned: 28 tokens for the opening line, 371 for fifteen Tickets whose whole Board is 354, 478 for forty short ones, 136 for forty-one, 20 for the line about asking. The instructions are 311 with an unfinished Ticket and 199 without.
+
+Those lists have short titles and few fields. Real Tickets cost about 37 tokens each: 1,077 for 29 of this repository's, 1,464 for 39 of them, with whole Efforts left out to come under the limit. The review saw 1,071 for 28 in another tracker. Past the limit this repository's answer is 326.
+
+The tool description gained `Also shows unfinished Tickets, takeable ones marked >: call it for what to work on next.`, for a client that does not pass the instructions on: 22 tokens, the `list_efforts` entry from 117 to 139. **This wording is unmeasured**: every session counted here ran without it.
 
 What a Claude Code 2.1.358 session pays for the instructions, as the difference in first-request input with and without them: 494 and 343 tokens on Haiku 5.5, four sessions a setup, and 492 and 344 on Opus 5.6, two sessions a setup. Sessions are compared where the client listed the same number of tools.
 

@@ -411,6 +411,15 @@ describe('the cost of the unfinished Tickets in list_efforts', () => {
     expect(tokens(await belowEfforts(await withOpenTickets(41)))).toBe(136);
   });
 
+  it('is told in the tool description, for a client that does not pass the instructions on', async () => {
+    const { client } = await withOpenTickets(0);
+    const { tools } = await client.listTools();
+    const entry = tools.find(tool => tool.name === 'list_efforts');
+    // Paid in every session that loads the schema. 117 before it said this, +22.
+    expect(entry?.description).toMatch(/unfinished Tickets.*what to work on next\.$/);
+    expect(tokens(JSON.stringify(entry))).toBe(139);
+  });
+
   it('adds a line only where one to ask about is marked', async () => {
     const without = await belowEfforts(await withOpenTickets(2));
     const asking = await belowEfforts(await withOpenTickets(2, { triage: 'wontfix' }));

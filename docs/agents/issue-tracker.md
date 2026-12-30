@@ -78,7 +78,8 @@ takes keys of your choosing.
 ### Typical agent flow
 
 1. `list_efforts` — pick a Ticket marked `>`. Ask the user before you take one with `triage=wontfix`
-   or `triage=ready-for-human`.
+   or `triage=ready-for-human`. Where two Efforts show the same name, claim it in full: the group's
+   slug, a dot and the name.
 2. `get_board` on an Effort — for what was done or decided, for its warnings, or when `list_efforts`
    says that more than 40 Tickets are unfinished.
 3. `get_tickets` only to read a Ticket you are not about to claim: step 4 returns the text of the one
