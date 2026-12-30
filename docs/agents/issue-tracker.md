@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 23. To check a vendored copy, compare this number with the one in the
+Tracker doc revision 24. To check a vendored copy, compare this number with the one in the
 `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale.
 
@@ -14,6 +14,13 @@ of reading every Ticket file. When it is **not** loaded, follow the [File conven
 literally — the same files, the same fields, written by hand.
 
 Read this document once at setup. In Cursor it is also available as MCP resource `frontier://tracker-doc`.
+
+## When a Ticket is implemented
+
+Before you report the work done, call `update_ticket`: `tick` each acceptance criterion you verified,
+`resolve` the Ticket, and commit its file under `.scratch/` with the work. If a criterion is not met
+or you could not verify it, leave it unticked, do not `resolve`, say what is left in a `comment`, and
+commit that.
 
 ## Workspace
 
