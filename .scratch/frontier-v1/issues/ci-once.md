@@ -22,7 +22,7 @@ A branch pushed without a pull request is then not checked until it has one; `wo
 - [ ] A push to a branch with an open pull request starts one run, the `pull_request` one
 - [x] The jobs of that run are the same 14 as before
 - [x] AGENTS.md and CONTRIBUTING.md say when CI runs
-- [ ] After the merge, the push to `master` starts a run
+- [x] After the merge, the push to `master` starts a run
 
 ## Comments
 
