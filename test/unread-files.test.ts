@@ -69,7 +69,7 @@ describe('an Effort with no Ticket and unmarked files', () => {
       '.scratch/gamma/issues/README.md': '# Notes\n',
     });
 
-    const efforts = (await frontier.call('list_efforts')).split('\n').slice(1);
+    const efforts = (await frontier.call('list_efforts')).split('\n\n')[0]?.split('\n').slice(1);
     expect(efforts).toEqual([
       'alpha  tickets=0  docs=none  frontier=0  unread=1',
       'beta  tickets=0  docs=none  frontier=0  unread=2',

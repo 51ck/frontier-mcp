@@ -380,6 +380,57 @@ describe('the cost of the server version', () => {
   });
 });
 
+/** What `list_efforts` says below its lines on the Efforts. */
+async function belowEfforts(frontier: ConnectedFrontier): Promise<string> {
+  const text = await frontier.call('list_efforts');
+  return text.slice(text.indexOf('\n\n'));
+}
+
+async function withOpenTickets(count: number, fields = {}): Promise<ConnectedFrontier> {
+  const tickets = Array.from({ length: count }, (_, index) => [
+    `.scratch/checkout/issues/${String(index + 1)}.md`,
+    fixtureTicket(`T${String(index + 10)}`, 'Orders keep their receipt', fields),
+  ]);
+  const cwd = await makeFixtureTree({ '.scratch/.keep': '', ...Object.fromEntries(tickets) });
+  return connectFrontier({ cwd, env: {} });
+}
+
+describe('the cost of the unfinished Tickets in list_efforts', () => {
+  it('is one line and a Board line per Ticket up to 40, and near constant past that', async () => {
+    const frontier = await withOpenTickets(0);
+    await createNamedTelegram(frontier);
+
+    // The fifteen named Tickets, every one unfinished. Measured: 371 tokens, 28
+    // of them the hint, against 354 for the whole Board nobody has to open.
+    const few = await belowEfforts(frontier);
+    expect(tokens(few.split('\n').slice(0, 3).join('\n'))).toBe(28);
+    expect(tokens(few)).toBe(371);
+
+    // The longest list, of short titles without Edges, and one Ticket more.
+    expect(tokens(await belowEfforts(await withOpenTickets(40)))).toBe(478);
+    expect(tokens(await belowEfforts(await withOpenTickets(41)))).toBe(136);
+  });
+
+  it('is told in the tool description, for a client that does not pass the instructions on', async () => {
+    const { client } = await withOpenTickets(0);
+    const { tools } = await client.listTools();
+    const entry = tools.find(tool => tool.name === 'list_efforts');
+    // Paid in every session that loads the schema. 117 before it said this, +22.
+    expect(entry?.description).toMatch(/unfinished Tickets.*what to work on next\.$/);
+    expect(tokens(JSON.stringify(entry))).toBe(139);
+  });
+
+  it('adds a line only where one to ask about is marked', async () => {
+    const without = await belowEfforts(await withOpenTickets(2));
+    const asking = await belowEfforts(await withOpenTickets(2, { triage: 'wontfix' }));
+    const line =
+      'Ask the user before claiming one with triage=wontfix or triage=ready-for-human.\n';
+    expect(asking).toContain(line);
+    expect(without).not.toContain(line);
+    expect(tokens(asking) - tokens(asking.replace(line, ''))).toBe(20);
+  });
+});
+
 async function instructionCost(tree: FixtureTree): Promise<number> {
   const { client } = await connectFrontier({ cwd: await makeFixtureTree(tree), env: {} });
   return tokens(client.getInstructions() ?? '');
@@ -388,18 +439,18 @@ async function instructionCost(tree: FixtureTree): Promise<number> {
 describe('the cost of the server instructions', () => {
   it('is paid by every session, tools used or not, and stays under 200 tokens', async () => {
     // Bytes over four, as everywhere here. A Claude Code session was observed to
-    // pay about 345 tokens for it, wrapping included: see AGENTS.md, Local Contracts.
+    // pay about 345 tokens for it, 495 with the parts below, wrapping included: see AGENTS.md, Local Contracts.
     const bare = await instructionCost({ '.git/HEAD': 'ref: refs/heads/main\n' });
     expect(bare).toBeLessThanOrEqual(200);
     expect(bare).toBe(199);
   });
 
-  it('is 71 tokens more where a Ticket is unfinished, and stays under 270', async () => {
+  it('is 112 tokens more where a Ticket is unfinished, and stays under 311', async () => {
     const tracked = await instructionCost({
       '.scratch/checkout/issues/01-T1-a.md': fixtureTicket('T1', 'A'),
     });
-    expect(tracked).toBeLessThanOrEqual(270);
-    expect(tracked).toBe(270);
+    expect(tracked).toBeLessThanOrEqual(311);
+    expect(tracked).toBe(311);
   });
 });
 
@@ -436,9 +487,9 @@ describe('the cost of extra', () => {
     // checked in code, not in the schema, which would add the JSON grammar.
     // Declaring no additional properties took them to 540 and 1075; update_ticket
     // add_criteria took it to 1115, +40; add_blocked_by and remove_blocked_by
-    // to 1209, +94.
+    // to 1209, +94; saying that a claim returns the text from 1207 to 1218, +11.
     expect(entry('create_tickets')).toBeCloseTo(540, -1.5);
-    expect(entry('update_ticket')).toBeCloseTo(1209, -1.5);
+    expect(entry('update_ticket')).toBeCloseTo(1218, -1.5);
   });
 });
 
@@ -478,6 +529,11 @@ describe('the cost of adding and removing one Edge', () => {
   });
 });
 
+/** A claim's result above the Ticket's text, which every claim ends with and is priced apart. */
+function own(claimed: string): string {
+  return claimed.split('\n\n')[0] ?? '';
+}
+
 describe('the cost of what a claim says', () => {
   it('is nothing on a fresh takeable claim, and one line each when held or blocked', async () => {
     const frontier = await connectFrontier({ cwd: await makeMarkedWorkspace({}), env: {} });
@@ -485,11 +541,11 @@ describe('the cost of what a claim says', () => {
     const claim = () =>
       frontier.call('update_ticket', { id: 'group-boot', claim: { by: 'claude-7f3a' } });
 
-    const fresh = await claim();
+    const fresh = own(await claim());
     expect(fresh.split('\n')).toHaveLength(3);
 
     // Measured: 15 tokens for the holder the tracker doc gives as its example.
-    const again = await claim();
+    const again = own(await claim());
     const line = again.split('\n').at(-1) ?? '';
     expect(line).toMatch(/^already held by claude-7f3a since \S+Z$/);
     expect(tokens(`\n${line}`)).toBe(15);
@@ -500,7 +556,7 @@ describe('the cost of what a claim says', () => {
       claim: { by: 'claude-7f3a' },
     });
     const two = 'claimed while blocked by: inline-keyboard (open), reminder-delivery (open)';
-    expect(blocked.split('\n').slice(3)).toEqual([two]);
+    expect(own(blocked).split('\n').slice(3)).toEqual([two]);
     expect(tokens(`\n${two}`)).toBe(19);
 
     await frontier.call('create_tickets', {
@@ -511,6 +567,32 @@ describe('the cost of what a claim says', () => {
     const ten = ship.split('\n')[3] ?? '';
     expect(ten).toMatch(/ and 5 more$/);
     expect(tokens(`\n${ten}`)).toBe(71);
+  });
+
+  it('is then the text get_tickets returns and a blank line, said in eleven tokens', async () => {
+    const root = await makeMarkedWorkspace({ telegram: 'sobrina-telegram' });
+    const frontier = await connectFrontier({ cwd: root, env: {} });
+    // The fixture's Tickets are all resolved, and only an open one can be claimed.
+    await frontier.call('update_ticket', { id: 'T31', reopen: { reason: 'Again.' } });
+
+    const claimed = await frontier.call('update_ticket', {
+      id: 'T31',
+      claim: { by: 'claude-7f3a' },
+    });
+    const read = await frontier.call('get_tickets', { ids: ['T31'] });
+
+    // An agent that reads first pays for the text twice; one that claims unread
+    // pays for it once, in one request instead of two. Measured: 368 here.
+    expect(claimed.endsWith(`\n\n${read}`)).toBe(true);
+    expect(tokens(read)).toBe(368);
+    expect(tokens(claimed) - tokens(claimed.slice(0, -read.length))).toBe(tokens(read));
+
+    // Paid in every session, in the tool description.
+    const { tools } = await frontier.client.listTools();
+    const entry = JSON.stringify(tools.find(tool => tool.name === 'update_ticket'));
+    const says = ' (returns the full text; no get_tickets first)';
+    expect(entry).toContain(says);
+    expect(tokens(entry) - tokens(entry.replace(says, ''))).toBe(11);
   });
 });
 
