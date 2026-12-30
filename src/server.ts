@@ -104,9 +104,9 @@ function readPackageVersion(): string {
  * Every session pays for it: 200 tokens, as bytes over four, is the ceiling,
  * and a client's wrapping comes on top.
  *
- * A workspace holding an unfinished Ticket gets more, up to 311 in all: that
- * `list_efforts` shows those Tickets, a passage for a request that names none,
- * and the commit. No other workspace gets it: its `list_efforts` shows no
+ * A workspace holding an unfinished Ticket gets more, up to 341 in all: that
+ * `list_efforts` shows those Tickets, which two schemas work on one needs, a
+ * passage for a request that names none, and the commit. No other workspace gets it: its `list_efforts` shows no
  * Ticket, and an agent spends rounds finding out that the passage does not
  * apply, up to 40% of a small session's cost in pilots.
  *
@@ -118,13 +118,16 @@ function readPackageVersion(): string {
  */
 function serverInstructions(session: string, unfinishedTickets: boolean): string {
   const find = unfinishedTickets
-    ? `- What is next, or by topic: \`list_efforts\` shows the unfinished ones, \`>\` what is takeable. Claim it unread: the claim returns its text.
+    ? `- What is next, or by topic: \`list_efforts\` shows the unfinished ones, \`>\` what is takeable.
+- To build or fix, load just \`list_efforts\` and \`update_ticket\`, not \`get_tickets\`: the claim returns the text.
 - What was done or decided: \`get_board { effort }\`.`
     : `- By topic, or what is next: \`list_efforts\`, then \`get_board { effort }\`; \`>\` marks what is takeable.`;
   const unnamed = unfinishedTickets
     ? `Before you add or fix program behaviour, not docs, call \`list_efforts\`, even if nobody named a Ticket: if an open one describes the work, claim it. If none does, just build; if another session holds it, ask first. Do only what was asked: if the Ticket wants more, never \`resolve\`; \`comment\` what is left with \`release: true\`.\n`
     : '';
-  const commit = unfinishedTickets ? ' Then commit its file with the code.' : '';
+  const commit = unfinishedTickets
+    ? ' Then commit its file with the code. If your calls run in order, send both in one message.'
+    : '';
   return `These tools serve the Tickets in a repository's \`.scratch/\`. Asked about a Ticket, a Ticket id, or what to work on next, call them first. Do not list, search or read \`.scratch/\` yourself:
 - By id or name: \`get_tickets { ids: [...] }\`.
 ${find}

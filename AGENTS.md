@@ -268,13 +268,15 @@ Design decisions settled and binding until an ADR revises them:
   for, since unmarked files are not served; pass `root` in another checkout; claim before work under a
   holder no other session uses, and leave a Ticket another holder has; tick and resolve when it is
   done. Claude Code shows an agent this text while the tool schemas are still deferred.
-  - Three parts are sent only where the workspace holds an `open` or `claimed` Ticket. For what is next
-    or by topic, `list_efforts` shows the unfinished Tickets and one is claimed unread, with `get_board`
-    left for what was done or decided; every other workspace keeps the older line, `list_efforts` then
-    `get_board`, because its `list_efforts` lists no Ticket. A passage before the `root` line covers work
+  - Four parts are sent only where the workspace holds an `open` or `claimed` Ticket. For what is next
+    or by topic, `list_efforts` shows the unfinished Tickets, with `get_board` left for what was done or
+    decided; to build or fix, only the schemas of `list_efforts` and `update_ticket` are loaded. Every
+    other workspace keeps the older line, `list_efforts` then `get_board`, because its `list_efforts`
+    lists no Ticket. A passage before the `root` line covers work
     asked for with no Ticket named: call `list_efforts`, claim an open Ticket that describes the work,
     build only what was asked, and `comment` and `release` instead of `resolve` when the Ticket wants
-    more. The last line adds: commit the Ticket's file with the code. An agent cannot tell that the
+    more. The last line adds: commit the Ticket's file with the code, in one message with the resolve if
+    calls run in order. An agent cannot tell that the
     passage does not apply without spending rounds on it, which took a small session in a repository
     with no tracker or an unmarked one past 10% extra cost; the server knows from the warm-up scan. So
     `McpServer` is built when `FrontierMCP.server` is first read, after `warmUp()`: the SDK takes
@@ -284,23 +286,29 @@ Design decisions settled and binding until an ADR revises them:
     docs" because without that an agent looked in the tracker for a README request too.
   - **A held Ticket wins over "just build".** Asked in plain words for work whose Ticket another session
     holds, an agent asks before it builds, and the passage says so.
+  - **Two sentences save Opus 5.6 a request and the schemas it never calls**
+    (`frontier-v1.leaner-opus-session`). The first names `get_tickets` because Opus loaded it in half the
+    sessions told only which two to load. "If your calls run in order" is there for a client that runs
+    the calls of one message side by side, where the commit could miss the closed Ticket. A refused
+    resolve no longer stops the commit beside it: the agent resolves again and amends or commits again.
   - The holder carries six hex characters drawn once per server process, because models told to
     invent random characters invent the same ones. A client that serves several conversations from
     one process gives them all the same six, and only the four characters the agent adds tell those
     apart: weakly.
   - Every session pays for it. By this repository's measure, bytes over four, the ceiling is 200
-    tokens without the three parts and 311 with them; it costs 199 and 311, pinned in
-    `test/read-path-cost.test.ts`. **What a session pays is more: about 345 and 495 tokens** in
-    Claude Code 2.1.358, on Haiku 5.5 and Opus 5.6 alike, the client's own wrapping included, observed as
-    the difference in first-request input between matched sessions with and without the text. Quote
-    those as the cost to a user.
+    tokens without the four parts and 341 with them; it costs 199 and 341, pinned in
+    `test/read-path-cost.test.ts`. The ceiling was 311 before the two sentences above, which take 30.
+    **What a session pays is more: about 345 and 540 tokens** in Claude Code 2.1.358, the client's own
+    wrapping included, observed as the difference in first-request input between matched sessions. The
+    second is 495, measured on Haiku 5.5 and Opus 5.6 alike before the two sentences, plus about 42 for
+    them on Opus. Quote those as the cost to a user.
   - The passage also costs a look at the tracker. A small request to change code that no Ticket
     describes cost 7% more on Haiku 5.5 than without the passage, on the analyst's prototype
     (`frontier-v1.unfinished-list`). With the older wording, which sent the agent to the Board, it was
     29% on Haiku and 37% on Opus 5.6 (`frontier-v1.plain-request-board`); Opus is not measured on the
     present one. Past 40 unfinished Tickets the agent may still open a Board.
   - The wording is pinned in `test/ship.test.ts` because its effect was measured on that wording:
-    change it only with the sessions of `frontier-v1.server-instructions` run again, and the three parts
+    change it only with the sessions of `frontier-v1.server-instructions` run again, and the four parts
     with the chains of `frontier-v1.unfinished-list`: a near variant left the asked-for Ticket open in 5
     of 24.
 - **Scope stops at `.scratch/`.** `CONTEXT.md` and `docs/adr/` are out — they have no graph and low
