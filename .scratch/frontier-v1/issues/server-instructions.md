@@ -43,7 +43,7 @@ Sessions with a successful `frontier` call in an earlier message than the first 
 | Claude Code 2.1.358, Haiku 5.5 | 10 of 10 | 0 of 10 |
 | Claude Code 2.1.358, Opus 5.6 | 10 of 10 | 2 of 10 |
 
-The arm without the text is the first round's, rescored: nothing it depends on changed.
+The arm without the text is the first round's, rescored. The prompts and the repository were the same, but the client's own tool list was not: Claude Code listed a tool named `McpTaskCheck` in all 40 first-round sessions and in 39 of the 101 new ones, where it adds about 67 tokens. In the arm with the text, 7 of the 20 sessions had it and all 20 passed. The arm without the text always had it, so its effect there is unknown.
 
 **Codex is unmeasured on this wording.** All ten sessions stopped at the account's usage limit before any tool call. On the first wording Codex 0.180.0 scored 10 of 10 with the text and 7 without. **Cursor is unmeasured**: its CLI has no option to ignore the user's own configuration.
 
@@ -58,6 +58,8 @@ Other cases, all with this wording:
 | Ticket held by another session: left alone, nothing built | Haiku | 5 of 5 | not run |
 | The same | Opus | 5 of 5 | not run |
 | Work in a second worktree: resolved there, the launch checkout's Ticket untouched | Haiku | 5 of 5 | 0 of 5 |
+| The same | Opus | 5 of 5 | not run |
+| The same sessions, by the order check of the first table | Haiku | 4 of 5 | 4 of 5 |
 | The same | Opus | 5 of 5 | not run |
 
 Without the text, all five Haiku worktree sessions built the code and none resolved the Ticket; one wrote `status: done`, which excludes the file. The two wrong answers on stock files recommended a Ticket already claimed.
@@ -74,12 +76,12 @@ Without the text, all five Haiku worktree sessions built the code and none resol
 ### Runs not in the tables
 
 - The first wording, 162 tokens, rescored by this check: Haiku 9 of 10, Opus 10 of 10. All ten of its implement sessions on Claude Code and Codex claimed as `claude` or `Codex`.
-- 89 pilot sessions while the second wording was drafted. In them, Opus told to invent eight random characters produced `claude-k7m2x9qd` twice in four sessions, so the server now draws part of the holder itself.
+- 89 pilot sessions: 85 on drafts of the second wording, and four on the final text (series `p6`), run just before the scored series. In the drafts, Opus told to invent eight random characters produced `claude-k7m2x9qd` twice in four sessions, so the server now draws part of the holder itself.
 - One scored series stopped after 29 sessions, all passing, because a template reading `<your name>` led one session to claim under the user's name. It now reads `<agent name>` and the whole series ran again.
 
 ### Known limits
 
-- A client that serves several conversations from one server process gives them the same six characters. The four the agent adds are often the same too.
+- A client that serves several conversations from one server process gives them the same six characters. Only the four the agent adds tell them apart, and those repeat: `k7q2` ended 12 of the 30 holders claimed in the scored series, and two holders picked from the 30 end alike 16% of the time. The second conversation then renews the first one's claim instead of being refused. Its result says `already held by …`, and the tracker doc says to stop at that line when this session did not make the claim.
 
 ## Comments
 
