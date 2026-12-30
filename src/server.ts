@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -99,14 +100,24 @@ function readPackageVersion(): string {
  * What a client puts in front of its agent at session start. Claude Code shows
  * it while the tool schemas are still deferred, so it is the one place that can
  * tie a question about Tickets to these tools before the agent opens the files.
- * Every session pays for it: 200 tokens is the ceiling.
+ * Every session pays for it: 200 tokens, as bytes over four, is the ceiling,
+ * and a client's wrapping comes on top.
+ *
+ * It names arguments because a model may call a deferred tool without loading
+ * its schema first. `session` is random per server process, because models told
+ * to invent random characters were measured inventing the same ones, and two
+ * sessions sharing a `by` are one holder. The agent adds characters of its own
+ * for a client that serves several conversations from one process.
  */
-const SERVER_INSTRUCTIONS = `Tickets in a repository's \`.scratch/\` directory are served by these tools. Asked about a Ticket, a Ticket id, or what to work on next, call them instead of reading or searching \`.scratch/\`:
-- A Ticket by id or name (T12, token-cache): \`get_tickets\`.
-- A Ticket known only by topic: \`list_efforts\`, then \`get_board\`.
-- What to work on next: \`list_efforts\`, then \`get_board\`; a line starting \`>\` can be taken now.
-Before starting work on a Ticket, \`update_ticket\` with \`claim\`.
-When the work is done, before reporting it, \`update_ticket\` with \`tick\` for each acceptance criterion you verified and \`resolve\`. Finished code alone leaves the Ticket open.`;
+function serverInstructions(session: string): string {
+  return `These tools serve the Tickets in a repository's \`.scratch/\`. Asked about a Ticket, a Ticket id, or what to work on next, call them first. Do not list, search or read \`.scratch/\` yourself:
+- By id or name: \`get_tickets { ids: [...] }\`.
+- By topic, or what is next: \`list_efforts\`, then \`get_board { effort }\`; \`>\` marks what is takeable.
+Only if they show no Tickets, or not the one asked for, read the files: unmarked ones are not served.
+In a checkout the session did not start in, pass its path as \`root\` on every call.
+Before work, \`update_ticket { id, claim: { by } }\`, \`by\` being \`<agent name>-${session}-<4 random characters>\` all session. If another holds it, do not start: take another or ask.
+When done, before reporting, \`update_ticket\`: \`tick\` each criterion you verified, and \`resolve\`.`;
+}
 
 export interface CreateServerOptions {
   /** The server process's working directory. */
@@ -196,7 +207,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
     // update that never comes.
     {
       capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
-      instructions: SERVER_INSTRUCTIONS,
+      instructions: serverInstructions(randomBytes(3).toString('hex')),
     },
   );
 

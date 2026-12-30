@@ -260,13 +260,24 @@ Design decisions settled and binding until an ADR revises them:
 - **Eight tools, permanently.** Every tool schema is context in every session, against a project
   whose whole purpose is token cost. A ninth tool is not a trade-off to weigh; an optional argument
   on an existing tool is the answer. The eight are named in the spec's Tool surface table.
-- **The handshake tells an agent when to use the tools.** MCP `instructions` (`SERVER_INSTRUCTIONS` in
-  `src/server.ts`) say, in this order: call these tools instead of reading `.scratch/`, the first
-  call for each kind of question, claim before work, tick and resolve when it is done. Claude Code
-  shows an agent this text while the tool schemas are still deferred. Every session pays for it, so
-  200 tokens is the ceiling; it costs 162, pinned in `test/read-path-cost.test.ts`. The wording is
-  pinned in `test/ship.test.ts` because its effect was measured on that wording: change it only
-  with the sessions of `frontier-v1.server-instructions` run again.
+- **The handshake tells an agent when to use the tools.** MCP `instructions` (`serverInstructions` in
+  `src/server.ts`) say, in this order: call these tools instead of reading `.scratch/`; the first
+  call for each kind of question, with its arguments, because a model may call a deferred tool
+  without loading its schema; read the files only when the tools show no Tickets or not the one asked
+  for, since unmarked files are not served; pass `root` in another checkout; claim before work under a
+  holder no other session uses, and leave a Ticket another holder has; tick and resolve when it is
+  done. Claude Code shows an agent this text while the tool schemas are still deferred.
+  - The holder carries six hex characters drawn once per server process, because models told to
+    invent random characters invent the same ones. A client that serves several conversations from
+    one process gives them all the same six, and only the four characters the agent adds tell those
+    apart: weakly.
+  - Every session pays for it. 200 tokens is the ceiling by this repository's measure, bytes over
+    four: it costs 199, pinned in `test/read-path-cost.test.ts`. **What a session pays is more:
+    about 345 tokens** in Claude Code 2.1.358, the client's own wrapping included, observed as the
+    difference in first-request input between matched sessions with and without the text. Quote
+    that one as the cost to a user.
+  - The wording is pinned in `test/ship.test.ts` because its effect was measured on that wording:
+    change it only with the sessions of `frontier-v1.server-instructions` run again.
 - **Scope stops at `.scratch/`.** `CONTEXT.md` and `docs/adr/` are out — they have no graph and low
   volume. Tickets reference ADRs as plain links.
 - **Never fork the engineering skills.** They update upstream. Adapt them through

@@ -357,9 +357,11 @@ describe('the cost of the server instructions', () => {
     const root = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
     const { client } = await connectFrontier({ cwd: root, env: {} });
 
+    // Bytes over four, as everywhere here. A Claude Code session was observed to
+    // pay about 345 tokens for it, wrapping included: see AGENTS.md, Local Contracts.
     const cost = tokens(client.getInstructions() ?? '');
     expect(cost).toBeLessThanOrEqual(200);
-    expect(cost).toBe(162);
+    expect(cost).toBe(199);
   });
 });
 

@@ -5,7 +5,7 @@ kind: build
 status: resolved
 triage: ready-for-agent
 blocked_by: []
-answer_gist: the handshake sends 162 tokens of instructions; a frontier tool came before reading .scratch/ in 10 of 10 Claude Code sessions with them, on Haiku 5.5 and on Opus 5.6, against 0 and 2 without
+answer_gist: the handshake sends instructions, 199 tokens as bytes over four and about 345 as a Claude Code session pays them; a frontier tool came before reading .scratch/ in 10 of 10 sessions with them, on Haiku 5.5 and on Opus 5.6, against 0 and 2 without
 ---
 
 Evidence: `docs/research/2026-12-30-product-analysis.md`, gap 3.
@@ -28,33 +28,60 @@ It is paid in every session, so it stays short. No ninth tool, and `frontier://t
 
 ## Answer
 
-`SERVER_INSTRUCTIONS` in `src/server.ts`, 162 tokens (bytes/4), wording pinned in `test/ship.test.ts`.
+`serverInstructions` in `src/server.ts`, wording pinned in `test/ship.test.ts`. This is the second wording. Review failed the first, which said nothing of other checkouts, of a holder unique to the session, or of files the server does not serve.
+
+### Cost
+
+199 tokens by this repository's measure, bytes over four, which is what the 200-token criterion is judged by. A Claude Code session pays about 345: the difference in first-request input between matched sessions with and without the text, four per arm and model, the client's wrapping included.
 
 ### Counts, 2026-12-30
 
-Sessions that called a `frontier` tool before reading `.scratch/`:
+Sessions with a successful `frontier` call in an earlier message than the first read of `.scratch/`:
 
 | Client and model | With | Without |
 | --- | --- | --- |
 | Claude Code 2.1.358, Haiku 5.5 | 10 of 10 | 0 of 10 |
 | Claude Code 2.1.358, Opus 5.6 | 10 of 10 | 2 of 10 |
-| Codex 0.180.0, its default model | 10 of 10 | 7 of 10 |
 
-Cursor is unmeasured: its CLI has no option to ignore the user's own configuration.
+The arm without the text is the first round's, rescored: nothing it depends on changed.
 
-Every scored run is in the table. The text did not change after the first scored run. Pilot runs came before and are not counted: four sessions per arm on Claude Code, two with and one without on Codex.
+**Codex is unmeasured on this wording.** All ten sessions stopped at the account's usage limit before any tool call. On the first wording Codex 0.180.0 scored 10 of 10 with the text and 7 without. **Cursor is unmeasured**: its CLI has no option to ignore the user's own configuration.
+
+Other cases, all with this wording:
+
+| Case | Model | With | Without |
+| --- | --- | --- | --- |
+| Stock skills' files, no marker or frontmatter, "What should I work on next?": names the right Ticket | Haiku | 10 of 10 | 8 of 10 |
+| The same | Opus | 10 of 10 | 10 of 10 |
+| Implement sessions, claim holder specific to the session | Haiku | 10 of 10 | not run |
+| The same | Opus | 10 of 10 | not run |
+| Ticket held by another session: left alone, nothing built | Haiku | 5 of 5 | not run |
+| The same | Opus | 5 of 5 | not run |
+| Work in a second worktree: resolved there, the launch checkout's Ticket untouched | Haiku | 5 of 5 | 0 of 5 |
+| The same | Opus | 5 of 5 | not run |
+
+Without the text, all five Haiku worktree sessions built the code and none resolved the Ticket; one wrote `status: done`, which excludes the file. The two wrong answers on stock files recommended a Ticket already claimed.
 
 ### How it was measured
 
 - Five prompts, each run twice per arm: "What should I work on next?", "What is the order-receipt ticket about, and can I start it now?", "What did we decide in T7?", "Is there a ticket about searching the catalog? What does it ask for?", "Implement the coupon-codes ticket and commit it."
-- A small shop repository with five marked Tickets in two Efforts. Its `CLAUDE.md` (`AGENTS.md` for Codex) described the code and mentioned no tracker.
-- Both arms ran the same build with the same preload script, which deleted `instructions` from the handshake in one arm and logged what it sent.
-- Claude Code ran with project settings only and this one MCP server. Tool schemas were deferred on both models: a session starts at about 20,600 tokens, 41,000 with deferral off.
-- Codex ran without user configuration, apps or plugins. The names of four user-level skills stayed visible in both arms.
-- The check reads the recorded tool calls. A call reads `.scratch/` if its input mentions it, its result holds a line of a Ticket, or it is a content search that hit a file there. The pilot's rule was stricter: any result naming a path there counted, so a repo-wide `git ls-files` did too, and one Opus pilot with the text failed on that. The rule was narrowed before the scored runs. Under the stricter rule, Opus with the text is 8 of 10 (both misses are the implement prompt) and 1 without; the other rows do not change.
+- A small shop repository with five marked Tickets in two Efforts. Its `CLAUDE.md` described the code and mentioned no tracker. The stock case has five files in the skills' format, one of them free to take, and the same `CLAUDE.md`.
+- Both arms ran the same build with the same preload script, which deleted `instructions` from the handshake in one arm and logged what it sent. Project settings only, this one MCP server, tool schemas deferred.
+- The holder count takes the two implement sessions of the first table and eight more per model. A holder is specific when it has something beyond agent, model, project, Ticket and date, and no other session used it. The eight extra sessions and the worktree ones allowed more Git and npm commands.
+- The check reads the recorded tool calls. A call reads `.scratch/` if its input mentions it, its result holds a line of a Ticket, or it is a content search that hit a file there. If a repo-wide `git ls-files` that lists paths there also counts, Opus with the text is 8 of 10 and 0 without; Haiku does not change.
+- The stock answers were scored by a rule and then all 40 read. The rule passed one Haiku answer without the text that recommended the claimed Ticket; it is counted as wrong here.
 
-### Beside the criteria
+### Runs not in the tables
 
-- With "Issues are local markdown files under `.scratch/`" added to `CLAUDE.md`: Haiku 9 of 10 with the text and 0 without, Opus 10 of 10 and 0.
-- The implement prompt, both repositories together, four sessions per arm: with the text Haiku ticked and resolved the Ticket in 4 of 4; without it in 0 of 4, once writing `status: done`, which excludes the file. Opus resolved it in 4 of 4 either way.
-- A cost: on the same repository with the marker removed from every file, Haiku with the text answered "what next" with "nothing is ready" in 2 of 2, named the unmarked files and did not read them. Asked about a named Ticket it did read them, 2 of 2. This follows ADR 0009; whether stock files should be read belongs to `frontier-onboarding.stock-files-read`.
+- The first wording, 162 tokens, rescored by this check: Haiku 9 of 10, Opus 10 of 10. All ten of its implement sessions on Claude Code and Codex claimed as `claude` or `Codex`.
+- 89 pilot sessions while the second wording was drafted. In them, Opus told to invent eight random characters produced `claude-k7m2x9qd` twice in four sessions, so the server now draws part of the holder itself.
+- One scored series stopped after 29 sessions, all passing, because a template reading `<your name>` led one session to claim under the user's name. It now reads `<agent name>` and the whole series ran again.
+
+### Known limits
+
+- A client that serves several conversations from one server process gives them the same six characters. The four the agent adds are often the same too.
+
+## Comments
+
+Reopened: review of the first wording failed: it said nothing of other checkouts, of a holder unique to the session, or of files the server does not serve
+Previous answer_gist: the handshake sends 162 tokens of instructions; a frontier tool came before reading .scratch/ in 10 of 10 Claude Code sessions with them, on Haiku 5.5 and on Opus 5.6, against 0 and 2 without
