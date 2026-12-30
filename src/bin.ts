@@ -6,8 +6,11 @@ import { createFrontierMCP } from './server.ts';
 const frontier = createFrontierMCP();
 
 // The index is built by a full scan before the transport connects, so the first
-// call is served warm. A workspace that cannot be scanned yet is not fatal:
-// every call resolves its own workspace regardless.
+// call is served warm. The same scan decides which instructions the handshake
+// sends, and the first read of `frontier.server` fixes them, so this line has
+// to stay above every such read. A workspace that cannot be scanned is not
+// fatal: every call resolves its own workspace, and the session gets the
+// instructions of one with no unfinished Ticket.
 await frontier.warmUp().catch(() => {});
 
 await frontier.server.connect(new StdioServerTransport());

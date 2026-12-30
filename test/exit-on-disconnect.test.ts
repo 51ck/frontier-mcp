@@ -240,6 +240,10 @@ describe('the packaged binary exits when its client disconnects', () => {
       const client = new Client({ name: 'exit-on-disconnect-test', version: '0.0.0' });
       await client.connect(transport);
 
+      // Only the packaged entry point fixes the order of its startup scan and
+      // the first read of `server`, and the wrong order fails nothing else.
+      expect(client.getInstructions()).toContain('with no Ticket named');
+
       const board = await client.callTool({ name: 'list_efforts', arguments: {} });
       expect(board.isError).not.toBe(true);
 

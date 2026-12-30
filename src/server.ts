@@ -154,7 +154,12 @@ export interface CreateServerOptions {
 }
 
 export interface FrontierMCP {
-  /** Built on first access, which fixes the instructions its handshake sends. */
+  /**
+   * Built on first access, which fixes the instructions its handshake sends, so
+   * `await warmUp()` comes first. Destructuring `server` from the result of
+   * `createFrontierMCP()` is such an access: it loses the part for a workspace
+   * with an unfinished Ticket, and nothing reports it.
+   */
   readonly server: McpServer;
   /**
    * Scan the session's own workspace, before `server` is first read. Calls

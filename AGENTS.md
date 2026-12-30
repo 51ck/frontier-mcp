@@ -275,7 +275,8 @@ Design decisions settled and binding until an ADR revises them:
     without spending rounds on it, which took a small session in a repository with no tracker or an
     unmarked one past 10% extra cost; the server knows from the warm-up scan. So `McpServer` is built
     when `FrontierMCP.server` is first read, after `warmUp()`: the SDK takes `instructions` at
-    construction and has no setter. The scan decides once: a session that starts before the first
+    construction and has no setter. Reading `server` first loses the passage and fails nothing, so
+    `test/exit-on-disconnect.test.ts` asks the packaged binary for it. The scan decides once: a session that starts before the first
     unfinished Ticket exists never gets the passage. It says "not docs" because without that an agent
     looked on the Board for a README request too.
   - The holder carries six hex characters drawn once per server process, because models told to
@@ -288,6 +289,11 @@ Design decisions settled and binding until an ADR revises them:
     Claude Code 2.1.358, the client's own wrapping included, observed as the difference in
     first-request input between matched sessions with and without the text. Quote those as the cost
     to a user.
+  - The passage also costs a look at the Board. A small request to change code that no Ticket describes
+    cost 29% more on Haiku 5.5 ($0.0014) and 37% more on Opus 5.6 ($0.06), in a repository of one Effort
+    whose Board is 1,867 tokens. That grows with the Boards an agent reads: on 2026-12-30 this
+    repository's 11 were about 16,000 tokens, the largest 8,040. The analyst accepted it as an exception
+    in `frontier-v1.plain-request-board`; never quote the figures without the size of the Board.
   - The wording is pinned in `test/ship.test.ts` because its effect was measured on that wording:
     change it only with the sessions of `frontier-v1.server-instructions` run again, and the passage
     with those of `frontier-v1.plain-request-board`.
