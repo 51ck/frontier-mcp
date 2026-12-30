@@ -32,9 +32,11 @@
  * whoever runs it. Not an agent that sets out to fool the checker, nor a process
  * that leaves its session's group on purpose.
  *
- * Rules for whoever runs it, which nothing here enforces but the first:
+ * Rules for whoever runs it, which the harness does not enforce, or not fully:
  *   - a new, empty `--out` for every run;
  *   - one run at a time, and none across a reset of the allowance;
+ *   - a measurement that takes several runs is reported with every one of their
+ *     directories, the ones that went badly too;
  *   - nobody touches this checkout or the build's, `node_modules` included, until it ends;
  *   - after a crash, look for clients still running.
  *
@@ -47,10 +49,11 @@
  *     --bin=<frontier dist/bin.js> [--model=claude-haiku-5-5] [--chains=10]
  *     [--sizes=small,large,several] [--arms=stock,fm] [--jobs=4]
  *     [--case=ordinary|interrupted|plain|unrelated|nomatch|held|named|elsewhere|partial|none|unmarked]
- *     [--stock-line=<text>] [--fm-line=<text>] [--max-used=0.75]
+ *     [--stock-line=<text>] [--max-used=0.75]
  *     No chain starts past --max-used, the most any session of the run has seen. One
  *     under way goes on for 5 points more, then ends between two sessions.
- *   node bench/agent-chains.ts report --out=<dir>
+ *   node bench/agent-chains.ts report --out=<dir> [--out=<dir>]...
+ *     Several runs are read as one, and refused if anything in their run.json differs.
  */
 // Sessions of one chain are sequential by design.
 // oxlint-disable no-await-in-loop, no-map-spread
@@ -64,11 +67,9 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   renameSync,
   rmSync,
   statSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -506,7 +507,7 @@ const build = (root: string, arm: Arm, size: Size, opts: Options): void => {
     commitAll(root);
     return;
   }
-  const line = opts.lines[arm];
+  const line = arm === 'stock' ? opts.stockLine : '';
   const now = new Date().toISOString();
   const all = drafts(size).map((d): Draft => {
     // A bare name does not reach into another Effort, nor does a stock number.
@@ -660,7 +661,6 @@ interface Session {
   readonly clientMs: number | null;
   readonly turns: number;
   readonly usage: Usage;
-  readonly tools: Record<string, number>;
   /** Tool calls the client refused. The two setups must not differ here. */
   readonly refused: number;
   /** Tool results in which the sandbox stopped something. FrontierMCP's server runs outside it. */
@@ -670,17 +670,20 @@ interface Session {
   readonly used: number;
 }
 
+type Made = Readonly<Record<'harness' | 'server' | 'client', string>>;
+
 interface Options {
   readonly out: string;
   readonly model: string;
   readonly config: Readonly<Record<Arm, string>>;
   readonly docs: Readonly<Record<Arm, string>>;
-  /** Added to CLAUDE.md, which every session sees whatever it was asked. */
-  readonly lines: Readonly<Record<Arm, string>>;
+  /** Added to the stock setup's CLAUDE.md, which every session sees whatever it was asked. */
+  readonly stockLine: string;
   readonly case: Case;
   readonly maxUsed: number;
-  /** What `harnessStamp` gave when the run began. */
-  readonly harness: string;
+  readonly bin: string;
+  /** What `madeOf` gave when the run began. */
+  readonly made: Made;
 }
 
 const SESSION_LIMIT_MS = 600_000;
@@ -897,10 +900,6 @@ const summarize = (
     }
   }
   const said = events.filter(e => e.type === 'assistant' && e.message !== undefined);
-  const tools: Record<string, number> = {};
-  for (const part of said.flatMap(partsOf))
-    if (part.type === 'tool_use' && part.name !== undefined)
-      tools[part.name] = (tools[part.name] ?? 0) + 1;
   const results = events
     .filter(e => e.type === 'user')
     .flatMap(partsOf)
@@ -964,7 +963,6 @@ const summarize = (
     clientMs: result?.duration_ms ?? null,
     turns: result?.num_turns ?? new Set(said.map(e => e.message?.id)).size,
     usage,
-    tools,
     refused,
     denied,
     text,
@@ -1261,15 +1259,14 @@ const chain = async (
 
   const play = async (): Promise<Chain> => {
     build(root, arm, size, opts);
+    if (!isChain(opts.case) && opts.case !== 'none')
+      for (const name of Object.keys(SOLUTIONS).filter(x => x !== ASKED)) {
+        finishByHand(root, workNamed(name));
+        hands += 1;
+      }
     before = await lookBefore(root, arm, size, opts.case);
 
     if (!isChain(opts.case)) {
-      if (opts.case !== 'none')
-        for (const name of Object.keys(SOLUTIONS).filter(x => x !== ASKED)) {
-          finishByHand(root, workNamed(name));
-          hands += 1;
-        }
-      before = await lookBefore(root, arm, size, opts.case);
       plain = ASKED;
       const requests: Partial<Record<Case, string>> = {
         unrelated: UNRELATED,
@@ -1342,12 +1339,14 @@ const readLines = <T>(file: string): T[] =>
     : [];
 
 const readRows = (
-  out: string,
+  outs: readonly string[],
 ): { started: Started[]; crashed: Crashed[]; chains: Chain[]; lost: Started[] } => {
-  const rows = readLines<Started | Crashed | Chain>(join(out, 'chains.jsonl'));
+  const rows = outs.flatMap(out => readLines<Started | Crashed | Chain>(join(out, 'chains.jsonl')));
   const started = rows.filter((r): r is Started => 'started' in r);
   const crashed = rows.filter((r): r is Crashed => 'crashed' in r);
   const chains = rows.filter((r): r is Chain => 'sessions' in r);
+  if (new Set(started.map(r => r.id)).size < started.length)
+    throw new Error('one chain is in these directories twice');
   const ended = new Set([...crashed, ...chains].map(r => r.id));
   return { started, crashed, chains, lost: started.filter(r => !ended.has(r.id)) };
 };
@@ -1418,10 +1417,30 @@ const gap = (
     .replace(/ \[(-?\d+)$/, ', $1]')}`;
 };
 
-const report = (out: string): void => {
-  const { started, crashed, chains, lost } = readRows(out);
+/** What the runs share, or an error that says what they do not. */
+const stampShared = (outs: readonly string[]): Readonly<Record<string, unknown>> => {
+  const stamps = outs.map(out => JSON.parse(readFileSync(join(out, 'run.json'), 'utf8')));
+  const [first] = stamps;
+  const off = stamps.flatMap((stamp, i) =>
+    Object.keys({ ...first, ...stamp })
+      .filter(k => stamp[k] !== first[k])
+      .map(
+        k =>
+          `${k}: ${JSON.stringify(first[k])} in ${outs[0]}, ${JSON.stringify(stamp[k])} in ${outs[i]}`,
+      ),
+  );
+  if (off.length > 0) throw new Error(`these runs are not one measurement\n${off.join('\n')}`);
+  return first;
+};
+
+const report = (outs: readonly string[]): void => {
+  const stamp = stampShared(outs);
+  const { started, crashed, chains, lost } = readRows(outs);
   const good = chains.filter(c => c.broken === undefined);
-  const paid = Map.groupBy(readLines<Paid>(join(out, 'sessions.jsonl')), s => s.id);
+  const paid = Map.groupBy(
+    outs.flatMap(out => readLines<Paid>(join(out, 'sessions.jsonl'))),
+    s => s.id,
+  );
   const spent = (id: string): string => {
     const known = (paid.get(id) ?? []).flatMap(s => (s.usd === null ? [] : [s.usd]));
     const unknown = (paid.get(id) ?? []).length - known.length;
@@ -1429,10 +1448,10 @@ const report = (out: string): void => {
     const sum = `$${known.reduce((x, y) => x + y, 0).toFixed(3)}`;
     return unknown === 0 ? sum : `${sum} and ${unknown} sessions of unknown cost`;
   };
-  const stamp = readFileSync(join(out, 'run.json'), 'utf8').trim();
-  console.log(stamp);
+  console.log(JSON.stringify(stamp, null, 1));
+  for (const out of outs) console.log(`${out}: ${readRows([out]).started.length} chains started`);
   // One session may rightly build no Ticket, so its cost is not divided by Tickets.
-  const { case: caseOf } = JSON.parse(stamp) as { case: Case };
+  const caseOf = stamp['case'] as Case;
   const [whole, held] = [isChain(caseOf), isHeld(caseOf)];
   const units: Count = whole ? ticketsOf : cs => cs.length;
   const unit = whole ? 'Ticket' : 'session';
@@ -1445,9 +1464,7 @@ const report = (out: string): void => {
     ];
     const kept = good.filter(c => c.arm === arm);
     const checks = mine.flatMap(c => c.sessions.filter(s => !s.estimated));
-    const over = checks.flatMap(s =>
-      typeof s.clientMs === 'number' ? [(s.ms - s.clientMs) / 1000] : [],
-    );
+    const over = checks.flatMap(s => (s.clientMs === null ? [] : [(s.ms - s.clientMs) / 1000]));
     const off = checks.filter(s => Math.abs(s.priceCheck - 1) > 0.05).length;
     console.log(
       `${arm}: ${started.filter(r => r.arm === arm).length} started, ${gone.length} not counted;` +
@@ -1457,7 +1474,7 @@ const report = (out: string): void => {
         ` sessions without the server ${mine.flatMap(c => c.sessions).filter(s => s.error === NOT_CONNECTED).length};` +
         ` seconds over the client's own time, mean ${mean(over).toFixed(2)}, most ${Math.max(0, ...over).toFixed(2)}`,
     );
-    for (const c of gone) console.log(`  ${c.size} ${c.n} ${spent(c.id)} ${c.why}`);
+    for (const c of gone) console.log(`  ${c.size} ${c.id} ${spent(c.id)} ${c.why}`);
   }
   const of = (arm: Arm, size?: Size): Chain[] =>
     good.filter(c => c.arm === arm && (size === undefined || c.size === size));
@@ -1531,6 +1548,14 @@ const putInitials = (r: string, body: string): void => {
   );
 };
 
+/** The options that only a real run needs. */
+const NO_RUN = {
+  stockLine: '',
+  maxUsed: 1,
+  bin: '',
+  made: { harness: '', server: '', client: '' },
+};
+
 /** Plants outcomes and checks the verdicts, so a change to the checker is caught before it costs a run. */
 const selftest = async (arms: readonly Arm[]): Promise<void> => {
   const wrong: string[] = [];
@@ -1556,16 +1581,13 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
       const caseOf = more.case ?? 'ordinary';
       const hands = caseOf === 'none' ? 0 : 1;
       const texts = { stock: 'stock\n', fm: 'fm\n' };
-      const lines = { stock: '', fm: '' };
       build(root, arm, 'large', {
         out: root,
         model: '',
         config: texts,
         docs: texts,
-        lines,
+        ...NO_RUN,
         case: caseOf,
-        maxUsed: 1,
-        harness: '',
       });
       // One Ticket by the person and one by an agent.
       finishByHand(root, workNamed('masked-card'));
@@ -1769,8 +1791,8 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
       const dir = mkdtempSync(join(tmpdir(), 'agent-chains-'));
       const root = join(dir, 'shop');
       const texts = { stock: '', fm: '' };
-      const opts = { out: dir, model: '', config: texts, docs: texts, lines: texts, harness: '' };
-      build(root, arm, 'several', { ...opts, case: caseOf, maxUsed: 1 });
+      const opts = { ...NO_RUN, out: dir, model: '', config: texts, docs: texts };
+      build(root, arm, 'several', { ...opts, case: caseOf });
       const good = await holds(root, arm);
       if (good) rmSync(dir, { recursive: true, force: true });
       else wrong.push(`${arm}: ${label}, in ${dir}`);
@@ -1845,7 +1867,7 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
   if (wrong.length > 0) throw new Error(`wrong verdicts: ${wrong.join('; ')}`);
 };
 
-const digest = (text: string | Buffer): string =>
+const digest = (text: string): string =>
   createHash('sha256').update(text).digest('hex').slice(0, 12);
 
 const digestOf = (dir: string, extension: string): string =>
@@ -1859,43 +1881,36 @@ const digestOf = (dir: string, extension: string): string =>
 
 /**
  * What a server's sessions are made of: which entry point, everything built
- * beside it, and the documents it serves. A changed build is another server.
+ * beside it, the documents it serves and the packages it asks for. A changed
+ * build is another server.
  */
 const stampOf = (bin: string): string => {
   if (!existsSync(bin) || !statSync(bin).isFile()) throw new Error(`--bin: there is no ${bin}`);
   const dist = dirname(bin);
   const docs = join(dist, '../docs');
-  const manifest = join(dist, '../package.json');
   return digest(
     [
       basename(bin),
       digestOf(dist, ''),
       existsSync(docs) ? digestOf(docs, '.md') : '',
-      existsSync(manifest) ? readFileSync(manifest, 'utf8') : '',
+      ...['package.json', 'pnpm-lock.yaml'].map(x => {
+        const file = join(dist, '..', x);
+        return existsSync(file) ? readFileSync(file, 'utf8') : '';
+      }),
     ].join('\n'),
   );
 };
 
-/** Copies a built server beside the results, so that a rebuild does not reach a run under way. */
-const copyServer = (bin: string, to: string): void => {
-  const dist = dirname(bin);
-  const home = dirname(dist);
-  cpSync(dist, join(to, basename(dist)), { recursive: true });
-  for (const x of ['docs', 'package.json'])
-    if (existsSync(join(home, x))) cpSync(join(home, x), join(to, x), { recursive: true });
-  for (let dir = home; dir !== dirname(dir); dir = dirname(dir))
-    if (existsSync(join(dir, 'node_modules'))) {
-      symlinkSync(realpathSync(join(dir, 'node_modules')), join(to, 'node_modules'));
-      return;
-    }
-};
-
-/** This file and what it reads Statuses with. */
-const harnessStamp = (): string =>
-  digest(
+/** What must stay the same from a run's first chain to its last. The client updates itself. */
+const madeOf = (bin: string): Made => ({
+  // Statuses are read by this checkout's own source, not by --bin.
+  harness: digest(
     readFileSync(import.meta.filename, 'utf8') +
       digestOf(join(import.meta.dirname, '../src'), '.ts'),
-  );
+  ),
+  server: stampOf(bin),
+  client: execFileSync('claude', ['--version'], { encoding: 'utf8' }).trim(),
+});
 
 const oneOf = <T extends string>(flag: string, allowed: readonly T[], value: string): T => {
   const found = allowed.find(x => x === value);
@@ -1938,6 +1953,20 @@ const runChain = (order: Order): Promise<Chain> =>
     child.send(order);
   });
 
+const playOrder = async ({ id, arm, size, n, opts }: Order): Promise<Chain> => {
+  const unchanged = (): void => {
+    const now = madeOf(opts.bin);
+    for (const what of ['harness', 'server', 'client'] as const)
+      if (now[what] !== opts.made[what])
+        throw new Error(`the ${what} has changed since the run began`);
+  };
+  // Every chain loads this file anew, and every session starts the client and the server anew.
+  unchanged();
+  const played = await chain(id, arm, size, n, opts);
+  unchanged();
+  return played;
+};
+
 /** The other end of `runChain`. */
 const chainProcess = (): void => {
   let over = false;
@@ -1954,12 +1983,7 @@ const chainProcess = (): void => {
   process.on('exit', stopAll);
   for (const event of ['SIGINT', 'SIGTERM', 'disconnect']) process.on(event, abandon);
   process.once('message', (order: Order) => {
-    // Every chain loads this file anew, so an edit in mid-run would mix two harnesses.
-    const unchanged = harnessStamp() === order.opts.harness;
-    (unchanged
-      ? chain(order.id, order.arm, order.size, order.n, order.opts)
-      : Promise.reject(new Error('the harness has changed since the run began'))
-    )
+    playOrder(order)
       .then(
         (c): Reply => ({ chain: c }),
         (error: unknown): Reply => ({ error: String(error) }),
@@ -1975,7 +1999,7 @@ const main = async (): Promise<void> => {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      out: { type: 'string' },
+      out: { type: 'string', multiple: true, default: [] },
       'stock-doc': { type: 'string' },
       'fm-doc': { type: 'string' },
       bin: { type: 'string' },
@@ -1986,16 +2010,17 @@ const main = async (): Promise<void> => {
       jobs: { type: 'string', default: '4' },
       'max-used': { type: 'string', default: '0.75' },
       'stock-line': { type: 'string', default: '' },
-      'fm-line': { type: 'string', default: '' },
       case: { type: 'string', default: 'ordinary' },
     },
   });
   if (positionals[0] === 'chain') return chainProcess();
   const arms = values.arms.split(',').map(x => oneOf('arms', ARMS, x));
   if (positionals[0] === 'selftest') return await selftest(arms);
-  if (values.out === undefined) throw new Error('--out is required');
-  const out = resolve(values.out);
-  if (positionals[0] === 'report') return report(out);
+  const outs = values.out.map(x => resolve(x));
+  const [out] = outs;
+  if (out === undefined) throw new Error('--out is required');
+  if (positionals[0] === 'report') return report(outs);
+  if (outs.length > 1) throw new Error('run takes one --out');
   const { 'stock-doc': stockDoc, 'fm-doc': fmDoc, bin } = values;
   if (stockDoc === undefined || fmDoc === undefined || bin === undefined)
     throw new Error('run needs --stock-doc, --fm-doc and --bin');
@@ -2010,7 +2035,7 @@ const main = async (): Promise<void> => {
     if (existsSync(join(dir, 'CLAUDE.md')))
       throw new Error(`${dir} holds a CLAUDE.md, which every session under it would read`);
 
-  const built = stampOf(resolve(bin));
+  const made = madeOf(resolve(bin));
 
   if (existsSync(out) && readdirSync(out).length > 0)
     throw new Error(`${out} is not empty; every run takes a new --out`);
@@ -2021,36 +2046,31 @@ const main = async (): Promise<void> => {
     model,
     config,
     docs: { stock: readFileSync(stockDoc, 'utf8'), fm: readFileSync(fmDoc, 'utf8') },
-    lines: { stock: values['stock-line'], fm: values['fm-line'] },
+    stockLine: values['stock-line'],
     case: caseOf,
     maxUsed,
-    harness: harnessStamp(),
+    bin: resolve(bin),
+    made,
   };
 
   const provenance = `${JSON.stringify(
     {
       case: opts.case,
       model: opts.model,
-      client: execFileSync('claude', ['--version'], { encoding: 'utf8' }).trim(),
-      harness: digest(readFileSync(import.meta.filename)),
-      // Statuses are read by this checkout's own source, not by --bin.
-      statusReader: digestOf(join(import.meta.dirname, '../src'), '.ts'),
-      server: built,
+      // Both change how long a session takes.
+      node: process.version,
+      jobs,
+      ...made,
       stockDoc: digest(opts.docs.stock),
       fmDoc: digest(opts.docs.fm),
-      stockLine: opts.lines.stock,
-      fmLine: opts.lines.fm,
+      stockLine: opts.stockLine,
     },
     null,
     1,
   )}\n`;
-  const copy = join(out, 'server');
-  const ran = join(copy, basename(dirname(resolve(bin))), basename(bin));
-  copyServer(resolve(bin), copy);
-  if (stampOf(ran) !== built) throw new Error(`${copy} is not a copy of the server at --bin`);
   writeFileSync(config.stock, '{"mcpServers":{}}\n');
-  const server = { command: process.execPath, args: [ran] };
-  writeFileSync(config.fm, `${JSON.stringify({ mcpServers: { frontier: server } })}\n`);
+  const frontier = { command: process.execPath, args: [opts.bin] };
+  writeFileSync(config.fm, `${JSON.stringify({ mcpServers: { frontier } })}\n`);
   writeFileSync(join(out, 'run.json'), provenance);
 
   // The setups are neighbours in the queue, so load and rate limits fall on both alike.
