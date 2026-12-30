@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { cleanupFixtures, connectFrontier, makeFixtureTree } from './support/harness.ts';
+import { map, ticket } from './support/fixtures.ts';
+import {
+  cleanupFixtures,
+  connectFrontier,
+  makeFixtureTree,
+  type FixtureTree,
+} from './support/harness.ts';
 
 afterEach(cleanupFixtures);
 
@@ -19,6 +25,12 @@ function shippedTrackerDoc(): string {
     join(import.meta.dirname, '..', 'docs', 'agents', 'issue-tracker.md'),
     'utf8',
   );
+}
+
+/** What a server started in `cwd` tells its client, with the random part of the holder fixed. */
+async function instructionLines(cwd: string, env: Record<string, string> = {}): Promise<string[]> {
+  const { client } = await connectFrontier({ cwd, env });
+  return (client.getInstructions() ?? '').replace(/-[0-9a-f]{6}-/, '-SESSION-').split('\n');
 }
 
 /**
@@ -92,6 +104,35 @@ describe('the shipped surface', () => {
     );
     expect(named).toContain('ids');
     expect(named.filter(name => !surface.includes(`"${name}"`))).toEqual([]);
+  });
+
+  it('tells an agent to look for an unnamed Ticket only where one is unfinished', async () => {
+    const path = '.scratch/checkout/issues/01-T1-coupon-codes.md';
+    const bare = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
+    const unfinished = await makeFixtureTree({ [path]: ticket('T1', 'Coupon codes') });
+    const without = await instructionLines(bare);
+
+    // Word for word, for the reason the test above gives.
+    const withPassage = without.toSpliced(
+      4,
+      0,
+      'Asked to add or fix program behaviour, not docs, with no Ticket named, first look on the Board for an open one that describes it, and claim that. If none does, just build. Do only what was asked: if the Ticket wants more, never `resolve`; `comment` what is left with `release: true`.',
+    );
+    expect(await instructionLines(unfinished)).toEqual(withPassage);
+    expect(await instructionLines(bare, { FRONTIER_ROOT: unfinished })).toEqual(withPassage);
+
+    const cases: [FixtureTree, string[]][] = [
+      [{ [path]: ticket('T1', 'Coupon codes', { status: 'claimed' }) }, withPassage],
+      [{ [path]: ticket('T1', 'Coupon codes', { status: 'resolved' }) }, without],
+      [{ [path]: ticket('T1', 'Coupon codes', { status: 'dropped' }) }, without],
+      [{ [path]: ticket('T1', 'Coupon codes').replace('frontier: ticket\n', '') }, without],
+      [{ [path]: '# 01: Coupon codes\n\n**Status:** ready-for-agent\n' }, without],
+      [{ '.scratch/checkout/map.md': map('Ship checkout.') }, without],
+    ];
+    const sent = await Promise.all(
+      cases.map(async ([tree]) => instructionLines(await makeFixtureTree(tree))),
+    );
+    expect(sent).toEqual(cases.map(([, expected]) => expected));
   });
 
   it('gives each server process its own part of a claim holder', async () => {
