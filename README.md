@@ -1,44 +1,51 @@
-# frontier-mcp
+# FrontierMCP
 
-An MCP server that serves the markdown issue tracker under `.scratch/` as a queryable graph — so agents
-stop re-parsing prose to learn what is open, blocked, or takeable.
+**An issue tracker that lives in your repo.** Tickets are markdown files on your branch. They work
+offline, need no account, and merge like code. FrontierMCP serves them to your coding agent as a
+graph, so it asks "what can I work on?" and gets an answer instead of reading every file.
 
-## Stability
+- One call returns what is open, what is blocked and by what, and what is takeable right now. The
+  takeable Tickets are the *frontier* the name refers to.
+- Tickets are plain markdown: readable on GitHub and editable by hand.
+- On eleven Efforts of 3 to 75 Tickets, one Board call told an agent what is open, blocked and
+  takeable for 8 to 33 times fewer tokens than reading the Effort's Ticket files (median 12x). A
+  hand-written grep over the frontmatter returns the same fields for about the same tokens, and the
+  server adds about 2,300 tokens of tool schemas to every session. What the server gives over grep is
+  a computed answer, not fewer tokens. (An Effort is one directory of Tickets under `.scratch/`, a
+  Board is its listing. Measured in November 2026 on version 2.0.0; all eleven Efforts have one
+  author.)
 
-The package follows semver: since 1.0.0 a breaking change to the eight tools, their arguments and
-results, or the on-disk conventions under `.scratch/` waits for a major. Majors have come often, and
-`CHANGELOG.md` records every break. Pin an exact version (see below) and read the changelog before
-moving the pin.
+## Trade-offs
 
-## Requirements
+The tracker has no server because the tracker is your repo, and the price is that Tickets branch and
+merge like everything else. A Ticket created or claimed on one branch or worktree is invisible to the
+others until you merge. Every Ticket is also a file in your repository, and its history stays there.
 
-- Node 20.20.2+ on 20.x, 22.17.1+ on 22.x, or 24.15.0+ on 24.x for `frontier-mcp@4.1.0`
-- Node 16.20.2+ to run the setup bootstrap; pnpm for development of this repository
-
-Node 24 LTS is recommended for new installations. The package floors passed on macOS, Linux, and Windows in
-[runtime CI](https://github.com/51ck/frontier-mcp/actions/runs/48354169010), on the source 4.1.0 was
-released from; the `v4.1.0` commit adds only the version bump and changelog.
+**Existing trackers show as empty.** A file is a Ticket only when its frontmatter has the line
+`frontier: ticket`. The local-markdown trackers that
+[Matt Pocock's engineering skills](https://github.com/mattpocock/skills) write do not have it, so
+FrontierMCP reports 0 Tickets for them until you convert each file to
+[the format it reads](docs/agents/issue-tracker.md#what-is-a-ticket). It has no converter.
 
 ## Install
 
-Register FrontierMCP once in the client's user scope. The recommended setup downloads the bootstrap
-from the published 4.1.0 tarball, installs the exact 4.1.0 server outside your project, verifies its
-MCP handshake, prints the Cursor user-scope entry, and writes it. The guide states what was measured
-for 4.1.0 and on which platform.
+Claude Code:
 
 ```sh
-SETUP_DIR="$(mktemp -d)"
-curl -fsSL https://registry.npmjs.org/frontier-mcp/-/frontier-mcp-4.1.0.tgz \
-  -o "$SETUP_DIR/frontier-mcp-4.1.0.tgz"
-tar -xzf "$SETUP_DIR/frontier-mcp-4.1.0.tgz" -C "$SETUP_DIR" \
-  package/scripts/frontier-setup.cjs
-node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --version 4.1.0 --apply
+claude mcp add --scope user frontier -- npx -y frontier-mcp@4.1.0
 ```
 
-It may run from a project pinned to Node 16; project runtime markers are evaluated later from the
-client's working directory when the saved launcher starts. Omit `--apply` for a preview. Add
-`--client claude-code` to register Claude Code's user scope instead of Cursor's. For a manual Cursor
-entry instead:
+Codex:
+
+```sh
+codex mcp add frontier -- npx -y frontier-mcp@4.1.0
+```
+
+Both need a [supported Node](#requirements) on the `PATH` your client starts with. Start a new session
+afterwards. The pin is the version you get; updates remain manual.
+
+For Cursor, add the `frontier` entry to `~/.cursor/mcp.json`, keep any other servers, and restart
+Cursor:
 
 ```json
 {
@@ -54,17 +61,31 @@ entry instead:
 }
 ```
 
-Restart Cursor after saving. The pin is the version you get; updates remain manual.
+### Setup script
 
-For Claude Code, register it with the CLI rather than editing a file:
+Use the script when the default Node is too old for the server, or when a desktop client starts with a
+`PATH` that lacks it. It finds a compatible Node you already have, installs the exact 4.1.0 server
+outside your project, verifies its MCP handshake, prints the Cursor user-scope entry, and writes it:
 
 ```sh
-claude mcp add --scope user frontier -- npx -y frontier-mcp@4.1.0
+SETUP_DIR="$(mktemp -d)"
+curl -fsSL https://registry.npmjs.org/frontier-mcp/-/frontier-mcp-4.1.0.tgz \
+  -o "$SETUP_DIR/frontier-mcp-4.1.0.tgz"
+tar -xzf "$SETUP_DIR/frontier-mcp-4.1.0.tgz" -C "$SETUP_DIR" \
+  package/scripts/frontier-setup.cjs
+node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --version 4.1.0 --apply
 ```
 
+It may run from a project pinned to Node 16; project runtime markers are evaluated later from the
+client's working directory when the saved launcher starts. Omit `--apply` for a preview. Add
+`--client claude-code` to register Claude Code's user scope instead of Cursor's. The
+[installation guide](docs/installation.md) states what was measured for 4.1.0 and on which platform.
+
+### Where clients read the entry
+
 Claude Code keeps user and local scope in `~/.claude.json` and reads project scope from
-`.mcp.json` in the directory it starts in and every directory above it. For Codex, `codex mcp add frontier -- npx -y frontier-mcp@4.1.0`
-writes `~/.codex/config.toml`.
+`.mcp.json` in the directory it starts in and every directory above it. `codex mcp add` writes
+`~/.codex/config.toml`.
 
 User scope is the recommendation: one entry serves every repository. To pin a version per
 repository and commit it for a team instead, put the same `frontier` entry in the file each client
@@ -89,6 +110,22 @@ node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --doctor --project .
 The [installation guide](docs/installation.md) covers Node 16 projects, a PowerShell bootstrap,
 runtime managers, absolute desktop paths, Bun and Deno (enabled only for older pins), other
 clients, updates, recovery, and removal.
+
+## Requirements
+
+- Node 20.20.2+ on 20.x, 22.17.1+ on 22.x, or 24.15.0+ on 24.x for `frontier-mcp@4.1.0`
+- Node 16.20.2+ to run the setup bootstrap; pnpm for development of this repository
+
+Node 24 LTS is recommended for new installations. The package floors passed on macOS, Linux, and Windows in
+[runtime CI](https://github.com/51ck/frontier-mcp/actions/runs/48354169010), on the source 4.1.0 was
+released from; the `v4.1.0` commit adds only the version bump and changelog.
+
+## Stability
+
+The package follows semver: since 1.0.0 a breaking change to the eight tools, their arguments and
+results, or the on-disk conventions under `.scratch/` waits for a major. Majors have come often, and
+`CHANGELOG.md` records every break. Pin an exact version (see [Install](#install)) and read the
+changelog before moving the pin.
 
 ## First use in a repository
 
@@ -235,8 +272,20 @@ to avoid.
    last tag is releasable, `auto` exits green having shipped nothing, so confirm a new tag appeared.
 3. The workflow runs checks + tests, bumps `package.json`, updates `CHANGELOG.md`, tags
    `v*`, creates a GitHub Release, and publishes to npm with `pnpm`.
-4. Replace the current `frontier-mcp@4.1.0` pin in your user MCP config with the exact version you
-   released when you want the new build — pins stay manual on purpose.
+4. Move the pins by hand once the new version is on npm. A version is pinned in:
+   - `README.md`: the Requirements section and every command and JSON entry under Install.
+   - `docs/installation.md`: the current release, the client entries, the Node ranges, both setup
+     scripts (POSIX and PowerShell) and both manual install recipes. Sentences there and in the
+     README that say what was tested on a version need a new run, not a new number.
+   - `.agents/mcp.json`: this repository's own entry. `.mcp.json` and `.cursor/mcp.json` are symlinks
+     to it.
+   - Your own user MCP config, when you want the new build.
+
+   `git grep -nF '<old version>' -- README.md docs/installation.md .agents/mcp.json` finds every one
+   in the repository. release-it changes `package.json` and `CHANGELOG.md` itself. Leave the older
+   pins in the Bun and Deno recipes and in `scripts/`: they name the versions those were verified
+   with. The npm page shows the README as it was when the version was published, so it keeps the
+   previous pin until the next release.
 
 The workflow is dispatchable from any branch but refuses to run off `master`: release-it commits,
 tags and pushes as part of the run, so a release from a feature branch would rewrite that branch.
