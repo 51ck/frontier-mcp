@@ -7,7 +7,7 @@ triage: ready-for-agent
 blocked_by: []
 ---
 
-`.github/workflows/runtime.yml` runs on `push` to any branch and on `pull_request`, so each commit of a pull request is checked twice, and once more on `master` after the merge. Each run asks for four macOS jobs. On 2026-12-30 GitHub was short of macOS machines and cancelled jobs it never started, so nearly every pull request and most runs on `master` ended red without one failed test. The maintainer approved this change on 2026-12-31.
+`.github/workflows/runtime.yml` runs on `push` to any branch and on `pull_request`, so each commit of a pull request is checked twice, and once more on `master` after the merge. Each run asks for four macOS jobs. On 2026-12-30 GitHub was short of macOS machines and cancelled jobs it never started, so nearly every pull request and most runs on `master` ended red without one failed test. The maintainer approved this change on 2026-12-30.
 
 ## What to build
 
