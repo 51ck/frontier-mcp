@@ -3,9 +3,10 @@ frontier: ticket
 title: A resolve by a session that lost its claim replaces the other session's answer unseen
 kind: decision
 type: grilling
-status: open
+status: resolved
 triage: ready-for-human
 blocked_by: []
+answer_gist: A resolve that replaces a stored answer says so in its result, at no cost in the schema; it is not refused, and no if_claim argument is added
 ---
 
 Found by the design of `dead-session-claim` on 2026-12-30; see `docs/research/2026-12-30-dead-session-claims.md`.
@@ -18,7 +19,15 @@ Should a write result say that the Ticket was resolved already, or is held by an
 
 ## Acceptance criteria
 
-- [ ] The maintainer's choice is recorded with its token cost
+- [x] The maintainer's choice is recorded with its token cost
+
+## Answer
+
+The maintainer chose the first option on 2026-12-30: the result says that a stored answer was replaced. The loss is seen, not prevented.
+
+- **Cost:** nothing in the schema or the handshake; one line, only when it happens. `resolve-says-replaced` measures and pins it.
+- **Not chosen:** `if_claim`, about 68 tokens in every session, which protects only a caller that passes it. Worth another look once a lost answer is seen in real use. A refusal of every `resolve` on a resolved Ticket, because revising an answer is legitimate.
+- **Correction to the table below:** the line cannot say whose claim it was. A resolve clears `claimed_by`, so only the gist and the answer it replaced are known.
 
 ## Comments
 
