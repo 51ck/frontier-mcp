@@ -5,7 +5,7 @@ kind: decision
 type: research
 status: open
 triage: ready-for-agent
-blocked_by: [frontier-v1.completion-paragraph, shorter-session, frontier-v1.claim-returns-body, frontier-v1.unfinished-list, frontier-v1.short-tracker-doc]
+blocked_by: [frontier-v1.completion-paragraph, shorter-session, frontier-v1.claim-returns-body, frontier-v1.unfinished-list, frontier-v1.short-tracker-doc, frontier-v1.release-unfinished, frontier-v1.leaner-opus-session]
 ---
 
 Evidence: `docs/research/2026-12-30-product-analysis.md`, gap 1.
@@ -94,3 +94,25 @@ The maintainer set the margins, and on 2026-12-30 changed what follows a loss: i
 2026-12-30: the harness is `bench/agent-chains.ts`. One unscored smoke chain per cell ran with draft paragraphs, only to check that the checker reads the repositories correctly. Fixed before scoring: the cut session's cost is left out for both setups, because a killed session reports none; a Ticket that is built but still claimed by the killed session counts as untrue.
 
 2026-12-30, correcting the comment above: the cost of a session killed in mid-work is included, not left out. The client reports none for it, so the harness estimates it from the transcript: the cost comes within 4%, its output tokens 5 to 25% low.
+
+2026-12-30: what the scored run would most likely say, worked out from chains already run. Nothing was run for this.
+
+The Haiku figures are ten chains of the last prototype, which differs from the build on master in rendering details, against eight stock chains of an earlier round that day. The Opus figures are master's build beside stock files, five chains each. Each scored run was played 600 times: chains were drawn at random from the recorded ones, twice over, so that the small number of recorded chains counts as doubt too.
+
+| | Cost, cold | Passes "cheaper", 0.80 | Time | Passes "faster", 0.80 |
+| --- | --- | --- | --- | --- |
+| Haiku, 62 Tickets in one Effort | 0.83 (0.78 to 0.87) | 7% | 0.70 (0.64 to 0.74) | nearly always |
+| Haiku, 12 Tickets | 0.93 (0.86 to 0.98) | never | 0.78 (0.71 to 0.85) | 74% |
+| Haiku, 62 Tickets in several Efforts, not in the rule | 0.92 (0.86 to 0.97) | never | 0.82 (0.76 to 0.88) | 27% |
+| Opus, 62 Tickets, where the rule needs only an interval below 1.00 | 0.91 (0.89 to 0.94) | that part passes | 0.93 (0.87 to 0.97) | that part passes, 91% to nearly always |
+
+- **"Cheaper" will most likely fail on both sizes.** With five more stock chains from an older round in the comparison, the chance on the larger tracker falls from 7% to 1%.
+- **"Faster" on the larger tracker will most likely pass.** On the smaller one it is about three to one.
+- **What can still stop it is the condition of no harm.** It passes 93% of the time if FrontierMCP's chains are fully true 98 times in 100 and stock's always, and 43% at 95 in 100. The prototype had 30 of 30, which fits both.
+- The Haiku time compares rounds run at different hours, so it is less certain than its interval says. On Opus both setups ran side by side.
+
+Why the cold figure cannot fall much: a session opens with about 25,000 tokens of the client's own context, the same in both setups. Written to a cold cache that is about 39% of what a finished Ticket costs with stock files on Haiku, larger tracker, and 53% on Opus. For a total of 0.80 the rest would have to fall to about 0.67 on Haiku and 0.57 on Opus. It is at 0.72 and 0.82.
+
+`frontier-v1.leaner-opus-session` is worth two to five points and does not change this forecast. It still comes first, because it changes the instructions the run would measure. So does `frontier-v1.release-unfinished`, which changes the paragraph both setups use.
+
+The limit of 0.80 stays as it is. Whether a smaller proven saving is worth publishing is a separate question for the maintainer, to be answered before the run.
