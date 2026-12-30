@@ -44,7 +44,7 @@ Haiku 5.5, on drafts of the instructions.
 | 12 Tickets | 1.01 [0.98, 1.05] | 1.00 [0.95, 1.04] | 0.90 [0.86, 0.94] |
 | 62 Tickets | 0.94 [0.89, 1.04] | 0.97 [0.91, 1.07] | 0.83 [0.75, 0.94] |
 
-- Ordinary chains fully true: stock 10 of 10, FrontierMCP 9 of 10. The one miss was a wrong field name in the code, not the tracker; the Ticket now names the field. Both pass rates are high. Ten chains a setup are too few to say that the two do not differ, only that a large gap is unlikely.
+- Ordinary chains fully true: stock 10 of 10, FrontierMCP 9 of 10. The one miss was a wrong field name in the code, not the tracker; the Ticket now names the field. Both pass rates are high, but ten chains a setup settle nothing: the 95% interval for FrontierMCP less stock runs from -40 to +19 points, which leaves room for a large disadvantage.
 - Interrupted chains fully true: stock 4 of 4, FrontierMCP 0 of 4. The killed session's claim stayed, and every later agent went around it (`frontier-v1.dead-session-claim`).
 - Where FrontierMCP's money goes: a session makes five or six tracker requests one after another, Efforts, Board, Ticket, claim, resolve and a commit of its own, and each sends the whole context again.
 - The floor: the same small task with no tracker at all costs $0.0039 a session, against $0.0092 to $0.0097 per finished Ticket with one. Only the part above the floor can shrink, and in larger tasks it is a smaller share of the whole.
