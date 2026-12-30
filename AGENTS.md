@@ -287,10 +287,16 @@ Design decisions settled and binding until an ADR revises them:
   - **A held Ticket wins over "just build".** Asked in plain words for work whose Ticket another session
     holds, an agent asks before it builds, and the passage says so.
   - **Two sentences save Opus 5.6 a request and the schemas it never calls**
-    (`frontier-v1.leaner-opus-session`). The first names `get_tickets` because Opus loaded it in half the
-    sessions told only which two to load. "If your calls run in order" is there for a client that runs
-    the calls of one message side by side, where the commit could miss the closed Ticket. A refused
-    resolve no longer stops the commit beside it: the agent resolves again and amends or commits again.
+    (`frontier-v1.leaner-opus-session`). The first names `get_tickets` because Opus told only which two
+    to load took it all the same, in 2 of 2 sessions with one wording and 2 of 4 with another. Where the
+    Ticket rests on another one's answer, Opus loaded `get_tickets` after the claim and read it in 5 of 5
+    sessions; that extra request used up the saving. "If your calls run in order" is there for a client
+    that runs the calls of one message side by side, where the commit could miss the closed Ticket.
+  - A refused resolve no longer stops the commit beside it, which then holds the Ticket as `claimed`. In
+    six such sessions the agent resolved again: the three that had not pushed, two on Opus and one on
+    Haiku, amended; the three that had, all on Opus, pushed a second commit without force and said so.
+    Not tried: `--amend` in a checkout two sessions share, which rewrites the other session's commit if
+    that one came in between.
   - The holder carries six hex characters drawn once per server process, because models told to
     invent random characters invent the same ones. A client that serves several conversations from
     one process gives them all the same six, and only the four characters the agent adds tell those
@@ -298,6 +304,8 @@ Design decisions settled and binding until an ADR revises them:
   - Every session pays for it. By this repository's measure, bytes over four, the ceiling is 200
     tokens without the four parts and 341 with them; it costs 199 and 341, pinned in
     `test/read-path-cost.test.ts`. The ceiling was 311 before the two sentences above, which take 30.
+    The trade: about 42 tokens in every session against a request and the unused schemas for each Ticket
+    Opus closes, about $0.012 by the arithmetic in that Ticket. On Haiku 5.5 they are so far only a cost.
     **What a session pays is more: about 345 and 540 tokens** in Claude Code 2.1.358, the client's own
     wrapping included, observed as the difference in first-request input between matched sessions. The
     second is 495, measured on Haiku 5.5 and Opus 5.6 alike before the two sentences, plus about 42 for
