@@ -1011,9 +1011,11 @@ pnpm run build        # tsc emit to dist/
 pnpm run release:dry  # needs a clean tree and an upstream branch
 ```
 
-`.github/workflows/runtime.yml` runs `check`, `test`, and `build` on Node 24 for every push
-and pull request, twice: on the 24.15.0 floor, which alone packs the tarball the downstream jobs
-use, and on the newest 24.x, so a Node regression on Linux surfaces in the gate rather than in a
+`.github/workflows/runtime.yml` runs for every pull request, on each push to `master`, and by hand
+(`workflow_dispatch`). A push to any other branch starts nothing by itself, so a pull request's commit
+is checked once, and a branch without a pull request only by a dispatch. It runs `check`, `test`, and
+`build` on two versions of Node 24: the 24.15.0 floor, which alone packs the tarball the downstream
+jobs use, and the newest 24.x, so a Node regression on Linux surfaces in the gate rather than in a
 release (T99). The newest-24.x leg floats, so a new Node release can turn it red on a change that
 touched nothing relevant — check the Node version the leg printed before blaming the change. Its
 development job is the test gate; keep failures blocking the downstream
