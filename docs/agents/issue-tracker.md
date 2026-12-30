@@ -21,8 +21,8 @@ In another checkout, pass its path as `root` on every call.
 Before reporting the work done or stopped, call `update_ticket`: `tick` verified criteria and
 `resolve` the Ticket. If anything it asks for, in prose too, is unfinished or unverified, never
 `resolve`: in one call `release`, `comment` what is left and where the work is (branch, worktree,
-uncommitted) and, if it waits for anyone, `triage: ready-for-human`. Without the server, edit the
-file: `[x]`, `status: open`, or `resolved` with `answer_gist: "<one line>"`, `## Comments`. Commit
+uncommitted) and, if it waits for anyone, `triage: ready-for-human`. Without the server, do so by
+hand: `[x]`, `status: open`/`resolved`, `triage`, `answer_gist: "one line"`, `## Comments`. Commit
 `.scratch/` with the work, unless git ignores it.
 
 ## What a skill asks for

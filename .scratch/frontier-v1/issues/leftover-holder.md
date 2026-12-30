@@ -27,7 +27,7 @@ A claim is refused for its holder only when the Ticket is `claimed`. On an open 
 
 ## Answer
 
-`claimEdit` in `src/tools/update-ticket.ts` now looks at the Status before the holder. An open Ticket with somebody's leftover `claimed_by` is claimed at the first call and gets the new holder and time. A resolved or dropped one is refused with `is already resolved, so there is nothing to claim`, whatever holder is left on it. A `claimed` Ticket of another holder is refused with the same message as before.
+`claimEdit` in `src/tools/update-ticket.ts` now looks at the Status before the holder. An open Ticket with somebody's leftover `claimed_by` is claimed at the first call and gets the new holder and time. A resolved one is refused with `is already resolved, so there is nothing to claim` and a dropped one with `is already dropped, so there is nothing to claim`, whatever holder is left on it. A `claimed` Ticket of another holder is refused with the same message as before.
 
 Three new tests in `test/claim.test.ts`, one of them for each closed Status, go through the tool layer. All three failed before the change. The test that a `claimed` Ticket is refused was there already and still passes.
 

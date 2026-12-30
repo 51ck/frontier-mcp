@@ -1153,9 +1153,10 @@ ask the user about, and `needs-info` holds nothing back. That wording was counte
 short file: `frontier-v1.release-unfinished` has the counts and the method. "If a person must act" in
 place of "if it waits for anyone" left the role unset in 8 of 10 sessions waiting for a provider. The
 example of `answer_gist` is quoted because an unquoted gist with a colon excludes the file, and the
-README's short file says so nowhere else. The sentence for a session without the server is unmeasured;
-`frontier-v1.completion-paragraph` counted the one before it, and holds the stock-file variant. A change
-of the wording or the place is unmeasured until it is counted again.
+README's short file says so nowhere else. The sentence for a session without the server names `triage`
+because a list of edits without it left such a Ticket takeable unasked; five sessions with unfinishable
+work were counted there, none with finished work. `frontier-v1.completion-paragraph` holds the stock-file
+variant. A change of the wording or the place is unmeasured until it is counted again.
 
 The README's `With the engineering skills` section carries that section word for word, pinned in
 `test/ship.test.ts`, inside a short tracker file for other repositories. That file stays short and names
