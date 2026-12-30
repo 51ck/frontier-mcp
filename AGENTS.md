@@ -486,12 +486,12 @@ route around the seam. A fourth wanting one is a design signal, not a fourth exc
 
 Rendering rules that are load-bearing, not cosmetic:
 
-- **A Board never carries a body.** Bodies come from `get_tickets`, by name, only for the Tickets
-  actually being worked. The read path is built that way and not merely rendered that way:
+- **A Board never carries a body.** Bodies come from `get_tickets`, by name, and from a claim, only
+  for the Tickets actually being worked. The read path is built that way and not merely rendered so:
   `listTickets` yields `TicketSummary`, so a scan parses frontmatter and keeps no prose, and the
   driver caches exactly what a Board is built from. `readTickets()` opens the named files and
   is the only route to a body — it walks fresh rather than reading the cached scan, which is why
-  `get_tickets` can never serve prose another process has already rewritten.
+  neither can serve prose another process has already rewritten.
 - **A write names the workspace it resolved; a read does not** ([T11](./.scratch/frontier-v1/issues/11-T11-should-a-mutating-call-report-the-workspace-it-r.md)).
   A Ticket's name is unique within a repository, not across repositories, so `T10 updated` is as plausible
   against the wrong repository as the right one, and it is the one result a caller cannot check from
@@ -605,17 +605,27 @@ Rendering rules that are load-bearing, not cosmetic:
   pinned in `test/read-path-cost.test.ts`.
 - **A claim on a blocked Ticket says what holds it; it is never refused**
   (`frontier-v1.claim-blockers`). `claimed while blocked by: T9 (open), cache? (no such Ticket),
-  beta.auth (dropped, never unblocks)` is the last line of the result before the warnings, below
-  any `already held` line, on a first claim and a re-claim alike, and absent when no Edge holds. A
+  beta.auth (dropped, never unblocks)` is the last line before the warnings and the
+  Ticket's text, below any `already held` line, on a first claim and a re-claim alike, and absent when no Edge holds. A
   line and not a refusal, because the scan is as stale about other Tickets as a Board and a
   person may claim a blocked Ticket on purpose. What holds is `holding` in `src/frontier.ts`, which
   the Frontier itself asks, so the two cannot disagree; an Edge to a duplicated name holds until
   every claimant is resolved, and shows `duplicated` and the Statuses of those that are not. Each
   blocker renders as on a Board, once; the line names ten and counts the rest. `claimEffect` in
-  `src/tools/update-ticket.ts` reads no file: it uses the cached scan the write was checked against
-  or, when the call changes Edges, `TicketWriteResult.settledAgainst`. The Edges judged are those
+  `src/tools/update-ticket.ts` reads no file, nor uses the text's read: it takes the cached scan the
+  write was checked against or, when the call changes Edges, `TicketWriteResult.settledAgainst`. The Edges judged are those
   written and every Status is as read, so a Ticket blocked by itself shows the one it had. 19 tokens at two blockers, 71 at ten, pinned in
   `test/read-path-cost.test.ts`.
+- **A claim ends with the Ticket's text** (`frontier-v1.claim-returns-body`), so a session claims
+  without reading first: one request instead of two. After everything else the result says and a
+  blank line come the bytes `get_tickets` returns for that Ticket, on a first claim and a re-claim
+  alike. `readText` in `src/server.ts` is the one read and rendering both use, run after the write and
+  never on the cached scan. By then the claim has landed, so nothing there may fail the call: a read
+  that throws, or that no longer finds the Ticket, gives the last line `claimed, but its text could not
+  be read, so call get_tickets: <reason>` instead, the reason by `proseOnOneLine`. A refused claim and
+  every other write return no body. An agent that read first pays for the text twice: a median of 663
+  tokens, p90 1518, over this repository's 44 unfinished Tickets on 2026-12-30. The description says so
+  in 11 tokens. That and a claim whose text is 368 tokens are pinned in `test/read-path-cost.test.ts`.
 - **A `create_tickets` result lists each Ticket by full name**, `<effort>.<name>`, with its Edges as
   the Board renders them, so a dangling one shows as `name?` at once. It carries no warning: the
   ignored-`frontier.yml` line belongs to Boards.

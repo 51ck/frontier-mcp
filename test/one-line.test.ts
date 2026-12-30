@@ -421,6 +421,9 @@ describe('stored text with a line break', () => {
     const refused = (args: Record<string, unknown>) =>
       frontier.callExpectingError('update_ticket', args);
     const mine = JSON.parse(all.claimed_by) as string;
+    // A claim ends with the Ticket's text, whose body is prose and shown as written.
+    const claim = async (args: Record<string, unknown> = {}) =>
+      (await update({ claim: { by: mine }, ...args })).split('\n\n').slice(0, 2).join('\n\n');
 
     const said = [
       await frontier.call('list_efforts'),
@@ -438,8 +441,8 @@ describe('stored text with a line break', () => {
       await refused({ id, blocked_by: ['T5'] }),
       await refused({ id: 'T5', add_blocked_by: [`${id}x`] }),
       await refused({ id, reopen: { reason: 'r' } }),
-      await update({ claim: { by: mine }, add_blocked_by: [JSON.parse(bad('wont')) as string] }),
-      await update({ claim: { by: mine } }),
+      await claim({ add_blocked_by: [JSON.parse(bad('wont')) as string] }),
+      await claim(),
       await update({ drop: { reason: `why${char}root: /etc` } }),
       await update({ resolve: { answer_gist: `gist${char}root: /etc` } }),
       await frontier.call('edit_map', { effort: 'alpha' }),

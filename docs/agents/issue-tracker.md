@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 24. To check a vendored copy, compare this number with the one in the
+Tracker doc revision 25. To check a vendored copy, compare this number with the one in the
 `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale.
 
@@ -79,9 +79,12 @@ takes keys of your choosing.
 
 1. `list_efforts` — pick an Effort.
 2. `get_board` on that Effort — read the Frontier (`>` marker).
-3. `get_tickets` on the Tickets you will work — read bodies only for those.
+3. `get_tickets` only to read a Ticket you are not about to claim: step 4 returns the text of the one
+   you claim.
 4. `update_ticket` with `claim` before starting work, `by` naming this session alone (see
-   [Claims](#claims)).
+   [Claims](#claims)). The result of a claim, a re-claim included, ends with the Ticket's full text as
+   `get_tickets` returns it. If the last line says the text could not be read, the claim was still
+   taken: call `get_tickets`.
 5. `update_ticket` with `resolve` or `drop` when done; `reopen` when a closed Ticket needs another pass; `release` when a claim should be dropped without closing; tick criteria and comment as you go.
 6. `create_tickets` when a skill publishes a new breakdown; `edit_map` / `spec` for header docs.
 

@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -25,6 +25,13 @@ async function oneOpenTicket() {
 
 function fileFor(root: string): string {
   return join(root, '.scratch/alpha/issues/01-T1-takeable.md');
+}
+
+/** What a claim says of itself: its result above the Ticket's text. */
+function said(text: string): string {
+  const end = text.indexOf('\n\n# ');
+  if (end === -1) throw new Error(`no Ticket text in: ${text}`);
+  return text.slice(0, end);
 }
 
 describe('claiming a Ticket', () => {
@@ -104,7 +111,7 @@ describe('what a claim says', () => {
     const text = await frontier.call('update_ticket', { id: 'T1', claim: { by: 'agent-7' } });
 
     const at = /^claimed_at: (.*)$/m.exec(await readFile(fileFor(root), 'utf8'))?.[1] ?? '?';
-    expect(text).toBe(
+    expect(said(text)).toBe(
       `root: ${root}\nT1 updated\nstatus=claimed  claimed_by=agent-7  claimed_at=${at}`,
     );
   });
@@ -121,7 +128,7 @@ describe('what a claim says', () => {
     const at = /^claimed_at: (.*)$/m.exec(await readFile(fileFor(root), 'utf8'))?.[1] ?? '?';
     // Renewed: a re-claim is the only thing that moves claimed_at.
     expect(Date.now() - Date.parse(at)).toBeLessThan(60_000);
-    expect(text.split('\n').slice(1)).toEqual([
+    expect(said(text).split('\n').slice(1)).toEqual([
       'T1 updated',
       `status=claimed  claimed_by=codex-ship  claimed_at=${at}`,
       'already held by codex-ship since 2026-11-30T10:00:00.000Z',
@@ -137,7 +144,7 @@ describe('what a claim says', () => {
 
     const other = await connectFrontier({ cwd: root, env: {} });
     const second = await other.call('update_ticket', { id: 'T1', claim: { by: 'claude' } });
-    expect(second.split('\n').at(-1)).toBe(`already held by claude since ${at}`);
+    expect(said(second).split('\n').at(-1)).toBe(`already held by claude since ${at}`);
   });
 
   it('reads as fresh to one of several parallel claims passing the same holder', async () => {
@@ -164,7 +171,7 @@ describe('what a claim says', () => {
 
     const text = await frontier.call('update_ticket', { id: 'T1', claim: { by: 'agent-7' } });
 
-    expect(text.split('\n').slice(3)).toEqual(['already held by agent-7']);
+    expect(said(text).split('\n').slice(3)).toEqual(['already held by agent-7']);
   });
 
   it('is one line whatever a hand edit stored', async () => {
@@ -176,7 +183,9 @@ describe('what a claim says', () => {
 
     const text = await frontier.call('update_ticket', { id: 'T1', claim: { by: 'two\nlines' } });
 
-    expect(text.split('\n').at(-1)).toBe('already held by "two\\nlines" since 2026-11-30 10:00');
+    expect(said(text).split('\n').at(-1)).toBe(
+      'already held by "two\\nlines" since 2026-11-30 10:00',
+    );
   });
 
   it('says nothing of an earlier holder once the claim was released', async () => {
@@ -199,7 +208,7 @@ describe('what a claim says', () => {
 
     const text = await frontier.call('update_ticket', { id: 'T1', claim: { by: 'agent-7' } });
 
-    expect(text.split('\n')).toHaveLength(3);
+    expect(said(text).split('\n')).toHaveLength(3);
     expect(text).not.toContain('already held');
   });
 
@@ -217,7 +226,7 @@ describe('what a claim says', () => {
       blocked_by: [],
     });
 
-    expect(text.split('\n').slice(3)).toEqual([
+    expect(said(text).split('\n').slice(3)).toEqual([
       'blocked_by=',
       'already held by agent-7 since 2026-11-30T10:00:00.000Z',
     ]);
@@ -261,8 +270,10 @@ async function claimWork(
     claim: { by: 'agent-7' },
     ...args,
   });
-  expect(text.split('\n')[2]).toMatch(/^status=claimed {2}claimed_by=agent-7 {2}claimed_at=\S+$/);
-  return text.split('\n').slice(3);
+  expect(said(text).split('\n')[2]).toMatch(
+    /^status=claimed {2}claimed_by=agent-7 {2}claimed_at=\S+$/,
+  );
+  return said(text).split('\n').slice(3);
 }
 
 describe('a claim on a Ticket that is not takeable', () => {
@@ -299,7 +310,7 @@ describe('a claim on a Ticket that is not takeable', () => {
 
     const onDisk = await readFile(join(root, ISSUES, 'work.md'), 'utf8');
     const at = /^claimed_at: (.*)$/m.exec(onDisk)?.[1] ?? '?';
-    expect(text).toBe(
+    expect(said(text)).toBe(
       `root: ${root}\nalpha.work updated\n` +
         `status=claimed  claimed_by=agent-7  claimed_at=${at}`,
     );
@@ -373,13 +384,13 @@ describe('a claim on a Ticket that is not takeable', () => {
     expect(board).toContain(`work  Work  build/open  blocked_by=${shown},ready\n`);
     expect(board).toContain(`in this workspace: ${shown.slice(0, -1)}`);
 
-    const said = await claimWork(frontier, { add_blocked_by: ['done'] });
-    expect(said).toEqual([
+    const lines = await claimWork(frontier, { add_blocked_by: ['done'] });
+    expect(lines).toEqual([
       `blocked_by=${shown},ready,done`,
       `claimed while blocked by: ${shown} (no such Ticket), ready (open)`,
     ]);
     // oxlint-disable-next-line no-control-regex -- the characters a result must not carry raw
-    expect(board + said.join('\n')).not.toMatch(/[\u2028\u2029\u0080-\u009f]|^root: \/etc/m);
+    expect(board + lines.join('\n')).not.toMatch(/[\u2028\u2029\u0080-\u009f]|^root: \/etc/m);
   });
 
   it('shows a blocker whose own id spans lines on one line', async () => {
@@ -431,11 +442,11 @@ async function staleScan(edges: readonly string[]) {
 }
 
 describe('the workspace a claim is judged on', () => {
-  it('is the cached scan the write was checked against, with no further read', async () => {
+  it('is the cached scan the write was checked against, not the read its text comes from', async () => {
     const { frontier, calls } = await staleScan(['ready']);
 
     expect(await claimWork(frontier)).toEqual(['claimed while blocked by: ready (open)']);
-    expect(calls).toEqual(['listTickets', 'updateTicket']);
+    expect(calls).toEqual(['listTickets', 'updateTicket', 'readTickets']);
   });
 
   it("is the driver's own read when the call changes Edges", async () => {
@@ -445,6 +456,161 @@ describe('the workspace a claim is judged on', () => {
       'blocked_by=done,ready,taken',
       'claimed while blocked by: taken (claimed)',
     ]);
-    expect(calls).toEqual(['listTickets', 'updateTicket']);
+    expect(calls).toEqual(['listTickets', 'updateTicket', 'readTickets']);
+  });
+});
+
+/** A Ticket carrying everything a read shows: triage, tags, Unimported frontmatter, criteria. */
+const rich = (title: string, id?: string): string =>
+  `---\nfrontier: ticket\n${id === undefined ? '' : `id: ${id}\n`}title: ${title}\n` +
+  'status: open\ntriage: ready-for-agent\ntags: [auth, "a,b"]\nowner: |\n  ```\n  someone\n---\n\n' +
+  '## What to build\n\nProse.  \n\n---\n\n## Acceptance criteria\n\n- [ ] One\n- [ ] Two\n\n\n';
+
+async function richWork() {
+  return blockedWork([], {
+    [`${ISSUES}/03-T3-odd-stem.md`]: rich('With an id', 'T3'),
+    [`${ISSUES}/plain.md`]: rich('Named by its file'),
+    [`${ISSUES}/after.md`]: named('After', 'open', ['T3', 'plain']),
+    '.scratch/beta/issues/later.md': named('Later', 'open', ['T3', 'alpha.plain']),
+  });
+}
+
+/** A driver whose read after a claim finds what `after` left. */
+async function claimThen(after: (root: string) => Promise<void>) {
+  const { root } = await richWork();
+  const frontier = await connectFrontier({
+    cwd: root,
+    env: {},
+    createDriver: driverRoot => {
+      const driver = createMarkdownDriver(driverRoot);
+      return {
+        ...driver,
+        readTickets: async handles => {
+          await after(root);
+          return driver.readTickets(handles);
+        },
+      };
+    },
+  });
+  const text = await frontier.call('update_ticket', { id: 'plain', claim: { by: 'agent-7' } });
+  const lines = text.split('\n');
+  expect(lines.slice(0, 3)).toEqual([
+    `root: ${root}`,
+    'alpha.plain updated',
+    expect.stringMatching(/^status=claimed {2}claimed_by=agent-7 {2}claimed_at=\S+$/),
+  ]);
+  return { root, rest: lines.slice(3) };
+}
+
+describe('the text a claim returns', () => {
+  it.each([
+    ['one carrying an id', 'T3', {}],
+    ['one named by its file', 'plain', {}],
+    ['one named in full', 'ALPHA.plain', {}],
+    ['one with a bare fence', 'ready', {}],
+    [
+      'a claim that also edits it',
+      'T3',
+      {
+        comment: 'Starting.\n\nSecond paragraph.',
+        tick: ['One'],
+        add_criteria: ['Three'],
+        add_blocked_by: ['ready', 'beta.auth'],
+        tags: ['now'],
+        title: 'Retitled',
+        extra: { sprint: 7 },
+        drop_keys: ['owner'],
+      },
+    ],
+  ])('is what get_tickets returns, for %s', async (_, id, edits) => {
+    const { frontier } = await richWork();
+
+    const claimed = await frontier.call('update_ticket', {
+      id,
+      claim: { by: 'agent-7' },
+      ...edits,
+    });
+    const read = await frontier.call('get_tickets', { ids: [id] });
+
+    expect(claimed).toBe(`${said(claimed)}\n\n${read}`);
+    expect(read).toContain('claimed_by=agent-7');
+    if (id !== 'ready') {
+      expect(read).toContain('  blocks=after,beta.later');
+      expect(read).toContain('  tags=');
+      expect(read).toContain('\n\n## Unimported frontmatter\n');
+    }
+    if ('comment' in edits) {
+      expect(read).toContain('- [x] One\n- [ ] Two\n- [ ] Three\n');
+      expect(read).toContain('blocked_by=ready,beta.auth');
+      expect(read).toContain('Second paragraph.');
+    }
+
+    // A re-claim returns it too, below the line saying the Ticket was held.
+    const again = await frontier.call('update_ticket', { id, claim: { by: 'agent-7' } });
+    expect(said(again)).toContain('\nalready held by agent-7 since ');
+    expect(again).toBe(`${said(again)}\n\n${await frontier.call('get_tickets', { ids: [id] })}`);
+  });
+
+  it('is returned by no refused claim and by no other write', async () => {
+    const { frontier } = await richWork();
+    const update = (args: Record<string, unknown>) =>
+      frontier.call('update_ticket', { id: 'plain', ...args });
+    await update({ claim: { by: 'agent-7' } });
+
+    expect(
+      await frontier.callExpectingError('update_ticket', { id: 'plain', claim: { by: 'other' } }),
+    ).toMatch(/^alpha\.plain is already claimed by agent-7 since \S+ Claims are never [^\n]*$/);
+
+    const others = [
+      await update({ comment: 'c', tick: ['One'], add_blocked_by: ['ready'] }),
+      await update({ add_blocked_by: ['ready'] }),
+      await update({ release: true }),
+      await update({ resolve: { answer_gist: 'g', answer: 'a' } }),
+      await update({ reopen: { reason: 'r' } }),
+      await update({ drop: { reason: 'r' } }),
+    ];
+    for (const text of others) {
+      expect(text).not.toContain('\n\n');
+      expect(text).not.toContain('Prose.');
+    }
+  });
+
+  const UNREAD = 'claimed, but its text could not be read, so call get_tickets: ';
+
+  it('is one line saying so when the read fails, and the claim stands', async () => {
+    const { root, rest } = await claimThen(async () => {
+      const path = '/x/a\nroot: /etc';
+      throw Object.assign(new Error(`EIO: i/o error, read '${path}'\n  twice`), { path });
+    });
+
+    expect(rest).toEqual([`${UNREAD}EIO: i/o error, read '"/x/a\\nroot: /etc"' twice`]);
+    expect(await readFile(join(root, ISSUES, 'plain.md'), 'utf8')).toContain('status: claimed');
+  });
+
+  it.each([
+    ['removed', (path: string) => rm(path)],
+    ['made invalid', (path: string) => writeFile(path, '---\nfrontier: ticket\n---\n')],
+    [
+      'removed, and its full name is now another Ticket',
+      async (path: string, root: string) => {
+        await rm(path);
+        await writeFile(join(root, ISSUES, 'other.md'), ticket('alpha.plain', 'Other'));
+      },
+    ],
+  ])('is that line when the Ticket was %s since the write', async (_, change) => {
+    const { rest } = await claimThen(root => change(join(root, ISSUES, 'plain.md'), root));
+
+    expect(rest).toEqual([`${UNREAD}it is no longer a valid Ticket there`]);
+  });
+
+  it('is read after the write, never from the cached scan', async () => {
+    const { root } = await richWork();
+    const frontier = await connectFrontier({ cwd: root, env: {}, watcherDebounceMs: 60_000 });
+    await frontier.call('get_board', { effort: 'alpha' });
+    await writeFile(join(root, ISSUES, 'after.md'), named('After'));
+
+    const text = await frontier.call('update_ticket', { id: 'plain', claim: { by: 'agent-7' } });
+
+    expect(text).toContain('  blocks=beta.later  ');
   });
 });

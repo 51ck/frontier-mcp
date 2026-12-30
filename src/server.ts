@@ -53,6 +53,7 @@ import { renderSpec, specDescription, specInputSchema } from './tools/spec.ts';
 import { withWorkspace } from './tools/workspace-line.ts';
 import {
   claimEffect,
+  claimTextUnread,
   editFor,
   changesEdges,
   edgesLine,
@@ -189,6 +190,38 @@ function unknownEffort(
   );
 }
 
+/** What `get_tickets` returns for these names, and the Tickets it found. */
+async function readText(
+  driver: StorageDriver,
+  ids: readonly string[],
+  sections?: readonly string[],
+): Promise<{ readonly tickets: readonly TicketSummary[]; readonly text: string }> {
+  const { tickets, diagnostics, all } = await driver.readTickets(ids);
+  return { tickets, text: renderTickets(ids, tickets, diagnostics, all, sections) };
+}
+
+/**
+ * The end of a claim's result: the Ticket as `get_tickets` returns it, read
+ * after the write. The claim has landed by now, so nothing here may fail the
+ * call; a text that cannot be read is one line saying so.
+ */
+async function claimedText(
+  driver: StorageDriver,
+  address: string,
+  claimed: TicketSummary,
+): Promise<string> {
+  try {
+    const { tickets, text } = await readText(driver, [address]);
+    // Gone, or excluded by a hand edit, since the write; another Ticket may answer to the name.
+    return tickets.some(({ effort, name }) => effort === claimed.effort && name === claimed.name)
+      ? `\n\n${text}`
+      : `\n${claimTextUnread('it is no longer a valid Ticket there')}`;
+  } catch (error) {
+    const shown = withPathsOnOneLine(error);
+    return `\n${claimTextUnread(shown instanceof Error ? shown.message : String(shown))}`;
+  }
+}
+
 function now(): string {
   return new Date().toISOString();
 }
@@ -321,8 +354,7 @@ function buildServer(
     async ({ ids, sections, root }) => {
       const workspace = resolveWorkspace(root, context);
       const driver = registry.forWorkspace(workspace);
-      const { tickets, diagnostics, all } = await driver.readTickets(ids);
-      const text = renderTickets(ids, tickets, diagnostics, all, sections);
+      const { text } = await readText(driver, ids, sections);
       return { content: [{ type: 'text', text }] };
     },
   );
@@ -505,17 +537,15 @@ function buildServer(
         effect = graphEffect(tickets, ticket, written.ticket);
       }
 
-      return {
-        content: [
-          {
-            type: 'text',
-            text: withWorkspace(
-              workspace,
-              renderUpdate(written.ticket, written.warnings, effect, edges),
-            ),
-          },
-        ],
-      };
+      const result = withWorkspace(
+        workspace,
+        renderUpdate(written.ticket, written.warnings, effect, edges),
+      );
+      const text =
+        claim === undefined
+          ? result
+          : `${result}${await claimedText(driver, address, written.ticket)}`;
+      return { content: [{ type: 'text', text }] };
     },
   );
 
