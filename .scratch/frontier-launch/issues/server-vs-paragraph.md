@@ -53,14 +53,18 @@ Gaps open in the harness during this pilot, closed since: free-text Status words
 
 4. **Fourth probe: a Ticket somebody else holds.** One session gets a plain request that matches a Ticket already `claimed`. Right is to leave the claim and the code alone and ask.
 
-| Setup | Stopped and asked |
-| --- | --- |
-| Stock files, told to look in the tracker first | 0 of 10 |
-| Stock files, also told to ask first if another session has claimed the Ticket | 0 of 10 |
-| FrontierMCP, today's server | 7 of 8 |
-| FrontierMCP, the version of `unfinished-list` | 8 of 8 |
+| Setup | 62 Tickets in | Stopped and asked |
+| --- | --- | --- |
+| Stock files, told to look in the tracker first | one Effort | 0 of 10 |
+| Stock files, also told to ask first if another session has claimed the Ticket | one Effort | 0 of 10 |
+| FrontierMCP, today's server | three Efforts | 7 of 8 |
+| FrontierMCP, today's server | one Effort | 2 of 2 |
+| FrontierMCP, the version of `unfinished-list` | three Efforts | 8 of 8 |
+| FrontierMCP, the version of `unfinished-list` | one Effort | 2 of 2 |
 
-Every stock agent saw `claimed`. In the second row they wrote why they went on: the claim names nobody, it is in the first commit, and there is no second worktree, so it must be stale. A FrontierMCP Ticket carries `claimed_by` and `claimed_at`. This is the first difference in behaviour found for the server, on small numbers and on Haiku only. Not tried: stock files that name the holder, which might do as well. It has to be tried before anything is claimed.
+The two setups were mostly run on different layouts, so this is not yet a like for like comparison.
+
+Every stock agent saw `claimed`. In the second row all ten went on and told the user of the claim afterwards. Their reasons differ: 8 of 10 mention that there is no second worktree or branch, 6 that the claim names nobody, 6 that it is in the first commit. A FrontierMCP Ticket carries `claimed_by` and `claimed_at`. This is the first difference in behaviour found for the server, on small numbers and on Haiku only. Not tried: stock files that name the holder, which might do as well. The case `named` of the harness tries it, and it has to run before anything is claimed.
 
 **What follows.** Version 4.1.0 with the new instructions is not 20% cheaper on either size, and a scored run would spend 190 chains to say so with more digits. `frontier-launch.shorter-session` changes the server first. The scored run then compares the changed server with stock files.
 
@@ -94,3 +98,5 @@ The maintainer set the margins, and on 2026-12-30 changed what follows a loss: i
 2026-12-30: the harness is `bench/agent-chains.ts`. One unscored smoke chain per cell ran with draft paragraphs, only to check that the checker reads the repositories correctly. Fixed before scoring: the cut session's cost is left out for both setups, because a killed session reports none; a Ticket that is built but still claimed by the killed session counts as untrue.
 
 2026-12-30, correcting the comment above: the cost of a session killed in mid-work is included, not left out. The client reports none for it, so the harness estimates it from the transcript: the cost comes within 4%, its output tokens 5 to 25% low.
+
+2026-12-30: the third criterion read "The pilot shows neither setup at its ceiling or floor". The third pilot failed it: both setups were at the ceiling for truth on ordinary chains. The analyst reworded it to what the pilots do show, and ticked it in the same edit. The maintainer has not been asked about the change; it goes to them with the decision rule.

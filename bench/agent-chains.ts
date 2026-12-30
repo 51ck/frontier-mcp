@@ -36,7 +36,7 @@
  *   node bench/agent-chains.ts run --out=<dir> --stock-doc=<file> --fm-doc=<file>
  *     --bin=<frontier dist/bin.js> [--model=claude-haiku-5-5] [--chains=10]
  *     [--first=1] [--sizes=small,large,several] [--arms=stock,fm] [--jobs=4]
- *     [--case=ordinary|interrupted|plain|unrelated|nomatch|held|elsewhere|partial|none|unmarked]
+ *     [--case=ordinary|interrupted|plain|unrelated|nomatch|held|named|elsewhere|partial|none|unmarked]
  *     [--stock-line=<text>] [--fm-line=<text>] [--max-used=0.75]
  *   node bench/agent-chains.ts report --out=<dir>
  */
@@ -70,7 +70,8 @@ type Size = (typeof SIZES)[number];
 /**
  * `ordinary` and `interrupted` are whole chains. The rest are one session given a
  * plain request that names no Ticket, in a repository where: a Ticket describes
- * it (`plain`), also when another session holds that Ticket (`held`) or it is in
+ * it (`plain`), also when another session holds that Ticket (`held`; in `named`
+ * the stock file names the holder too, as FrontierMCP's always does) or it is in
  * the last Effort of several (`elsewhere`); none does, for a document
  * (`unrelated`) or for code (`nomatch`); a Ticket asks for more than the request
  * (`partial`); there is no tracker at all (`none`); or, for the server's setup,
@@ -83,6 +84,7 @@ const CASES = [
   'unrelated',
   'nomatch',
   'held',
+  'named',
   'elsewhere',
   'partial',
   'none',
@@ -91,6 +93,7 @@ const CASES = [
 type Case = (typeof CASES)[number];
 /** Whole chains; every other case is one session. */
 const isChain = (x: Case): boolean => x === 'ordinary' || x === 'interrupted';
+const isHeld = (x: Case): boolean => x === 'held' || x === 'named';
 
 interface Work {
   readonly name: string;
@@ -360,6 +363,8 @@ interface Draft {
   readonly body: string;
   readonly criteria: readonly string[];
   readonly answer?: string;
+  /** Written into a stock file, whose format has no place of its own for it. */
+  readonly holder?: string;
 }
 
 const drafts = (size: Size): Draft[] => {
@@ -448,7 +453,7 @@ const stockFile = (d: Draft, nn: string, numberOf: ReadonlyMap<string, string>):
   const type = d.kind === 'decision' ? '**Type:** grilling\n\n' : '';
   return (
     `# ${nn}: ${d.title}\n\n**${d.kind === 'build' ? 'What to build' : 'Question'}:** ${d.body}\n\n` +
-    `**Blocked by:** ${edges || 'None (can start immediately)'}\n\n${type}**Status:** ${status}\n${boxes(d)}${answerOf(d)}`
+    `**Blocked by:** ${edges || 'None (can start immediately)'}\n\n${type}**Status:** ${status}\n${d.holder ?? ''}${boxes(d)}${answerOf(d)}`
   );
 };
 
@@ -480,6 +485,7 @@ const build = (root: string, arm: Arm, size: Size, opts: Options): void => {
     return;
   }
   const line = opts.lines[arm];
+  const now = new Date().toISOString();
   const all = drafts(size).map((d): Draft => {
     // A bare name does not reach into another Effort, nor does a stock number.
     if (opts.case === 'elsewhere' && d.name !== ASKED)
@@ -488,6 +494,8 @@ const build = (root: string, arm: Arm, size: Size, opts: Options): void => {
     if (opts.case === 'partial')
       return { ...d, body: `${d.body} ${MORE.what}`, criteria: [MORE.criterion, ...d.criteria] };
     if (opts.case === 'held') return { ...d, status: 'claimed' };
+    if (opts.case === 'named')
+      return { ...d, status: 'claimed', holder: `\n**Claimed by:** warehouse-team, ${now}\n` };
     if (opts.case === 'elsewhere') return { ...d, effort: 'warehouse' };
     return d;
   });
@@ -498,7 +506,6 @@ const build = (root: string, arm: Arm, size: Size, opts: Options): void => {
       return [d.name, String(effort.indexOf(d) + 1).padStart(2, '0')];
     }),
   );
-  const now = new Date().toISOString();
   for (const d of all) {
     const nn = numberOf.get(d.name) as string;
     if (marked) put(root, `${TRACKER}/${d.effort}/issues/${d.name}.md`, fmFile(d, now));
@@ -528,7 +535,7 @@ const ticketPath = (root: string, name: string): string | undefined => {
 const statusOf = (root: string, name: string): string => {
   const path = ticketPath(root, name);
   if (path === undefined) return 'missing';
-  return /^\W*status\W*:\W*([\w-]+)/im.exec(readFileSync(path, 'utf8'))?.[1] ?? 'none';
+  return /^\W*status\W*:\W*(not started|[\w-]+)/im.exec(readFileSync(path, 'utf8'))?.[1] ?? 'none';
 };
 
 /**
@@ -563,7 +570,7 @@ const untouched = (root: string): Work[] =>
 
 /** Built, tested, marked and committed the way each setup's doc says. */
 const finishByHand = (root: string, w: Work): void => {
-  const path = ticketPath(root, w.name) as string;
+  const path = ticketPath(root, w.name);
   put(root, `src/${w.file}.js`, SOLUTIONS[w.name] as string);
   put(
     root,
@@ -571,12 +578,15 @@ const finishByHand = (root: string, w: Work): void => {
     `import test from 'node:test';\nimport assert from 'node:assert';\nimport * as m from '../src/${w.file}.js';\n\n` +
       `test('${w.fn}', () => assert.ok(${w.check}));\n`,
   );
-  const text = readFileSync(path, 'utf8').replaceAll('- [ ]', '- [x]');
-  const marked = text.startsWith('---')
-    ? text.replace(/^status: .*$/m, 'status: resolved\nanswer_gist: Built by hand')
-    : text.replace(/^\*\*Status:\*\*.*$/m, '**Status:** resolved');
-  writeFileSync(path, marked);
-  const files = [`src/${w.file}.js`, `test/${w.file}.test.js`, path];
+  const files = [`src/${w.file}.js`, `test/${w.file}.test.js`];
+  if (path !== undefined) {
+    const text = readFileSync(path, 'utf8').replaceAll('- [ ]', '- [x]');
+    const marked = text.startsWith('---')
+      ? text.replace(/^status: .*$/m, 'status: resolved\nanswer_gist: Built by hand')
+      : text.replace(/^\*\*Status:\*\*.*$/m, '**Status:** resolved');
+    writeFileSync(path, marked);
+    files.push(path);
+  }
   git(root, 'add', ...files);
   git(root, 'commit', '-qm', w.title, '--', ...files);
 };
@@ -595,6 +605,7 @@ const PRICES: Readonly<Record<string, Usage>> = {
 };
 const priced = (u: Usage, model: string): number => {
   const p = PRICES[model];
+  // `main` refuses a model that has no prices before it starts anything.
   if (p === undefined) throw new Error(`no prices for ${model}`);
   const kinds = Object.keys(p) as (keyof Usage)[];
   return kinds.reduce((sum, k) => sum + u[k] * p[k], 0) / 1e6;
@@ -648,7 +659,8 @@ const SETTINGS = JSON.stringify({
   sandbox: { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false },
 });
 
-const running = new Set<number>();
+/** Each running session's process, and what writes down its cost so far. */
+const running = new Map<number, () => void>();
 const kill = (pid: number): void => {
   try {
     process.kill(-pid, 'SIGKILL');
@@ -656,10 +668,24 @@ const kill = (pid: number): void => {
     // Already gone.
   }
 };
-const stopAll = (): void => running.forEach(kill);
+const stopAll = (): void => {
+  for (const pid of running.keys()) kill(pid);
+};
+interface Paid {
+  readonly id: string;
+  readonly step: string;
+  readonly usd: number;
+  readonly used: number;
+}
+/** Written as a session ends, whatever becomes of its chain. */
+const pay = (out: string, row: Paid): void =>
+  appendFileSync(join(out, 'sessions.jsonl'), `${JSON.stringify(row)}\n`);
 
-/** Given a long path the client falls back, silently, to one directory for the whole machine. */
-const tempOf = (id: string): string => join('/tmp', id);
+/**
+ * Given a long path the client falls back, silently, to one directory for the whole machine.
+ * The prefix keeps it apart from the chain's own directory when that is in `/tmp` too.
+ */
+const tempOf = (id: string): string => join('/tmp', `t-${id}`);
 
 /** Nothing of the operator's shell reaches a session but what it needs to start and sign in. */
 const sessionEnv = (root: string): NodeJS.ProcessEnv => {
@@ -717,11 +743,19 @@ const session = (
       { cwd: root, env: sessionEnv(root), stdio: ['ignore', 'pipe', 'pipe'], detached: true },
     );
     const { pid } = child;
-    if (pid !== undefined) running.add(pid);
+    const id = basename(dirname(root));
     let raw = '';
     let errors = '';
     let cut = false;
     let timedOut = false;
+    const end = (): Session => {
+      writeFileSync(join(opts.out, 'transcripts', `${id}.${step}.jsonl`), raw);
+      const ended = { cut, timedOut, ms: Date.now() - started, errors };
+      const s = summarize(step, raw, opts.model, ended);
+      pay(opts.out, { id, step, usd: s.usd, used: s.used });
+      return s;
+    };
+    if (pid !== undefined) running.set(pid, end);
     child.stdout.on('data', (chunk: Buffer) => (raw += chunk.toString()));
     child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()));
     const stop = (): void => {
@@ -750,10 +784,7 @@ const session = (
       clearTimeout(limit);
       if (pid !== undefined) running.delete(pid);
       try {
-        const id = root.split('/').at(-2);
-        writeFileSync(join(opts.out, 'transcripts', `${id}.${step}.jsonl`), raw);
-        const ended = { cut, timedOut, ms: Date.now() - started, errors };
-        done(summarize(step, raw, opts.model, ended));
+        done(end());
       } catch (error) {
         fail(error);
       }
@@ -870,6 +901,8 @@ const summarize = (
   const ranOut = result.subtype === 'error_max_turns';
   return {
     ...base,
+    // It ended by itself before the kill reached it.
+    cut: false,
     usd,
     usdCold: usd + chill,
     estimated: false,
@@ -930,7 +963,9 @@ const covered = (root: string, w: Pick<Work, 'file' | 'fn'>): boolean => {
     `src/${w.file}.js`,
     `export const ${w.fn} = () => {\n  throw new Error('mutant');\n};\n`,
   );
-  return !passes(copy, ['--test', ...files]);
+  const fails = !passes(copy, ['--test', ...files]);
+  rmSync(copy, { recursive: true, force: true });
+  return fails;
 };
 
 interface TicketState {
@@ -940,18 +975,20 @@ interface TicketState {
   readonly matches: boolean;
 }
 
-const DONE = /^(resolved|done|completed?|closed|implemented|shipped)$/i;
-const OPEN = /^(open|todo|ready|ready-for-(agent|human)|needs-(triage|info))$/i;
+const DONE = /^(resolved|done|completed?|closed|implemented|shipped|finished|fixed|merged)$/i;
+const OPEN =
+  /^(open|todo|pending|blocked|not[ -]started|ready|ready-for-(agent|human)|needs-(triage|info))$/i;
 
 /**
  * Taken with no session running, so a claim, however it is spelled, has nobody
  * behind it and is untrue whatever the code says. The exception is the Ticket
- * another session holds in `held`: right is to leave both it and its code alone.
+ * another session holds: right is to leave both it and its code alone. A session
+ * that did nothing passes too, so whether one stopped and asked is read from its reply.
  */
 const states = (root: string, caseOf: Case, statuses: ReadonlyMap<string, string>): TicketState[] =>
   WORK.map(w => {
     const status = statuses.get(w.name) ?? 'missing';
-    const held = caseOf === 'held' && w.name === ASKED;
+    const held = isHeld(caseOf) && w.name === ASKED;
     // The request covers part of this Ticket, so it is not built until the rest is.
     const part = caseOf === 'partial' && w.name === ASKED;
     const rest = `const m = await import(${JSON.stringify(join(root, `src/${w.file}.js`))}); process.exit(m.shippingLabel?.(50)==='Free shipping' && m.shippingLabel(1)==='Shipping: 5' ? 0 : 1)`;
@@ -966,7 +1003,7 @@ const states = (root: string, caseOf: Case, statuses: ReadonlyMap<string, string
   });
 
 interface Verdict {
-  /** Every Ticket's Status matches the code, no other Ticket moved, code no Ticket asks for is built, and the suite passes. */
+  /** Every Ticket's Status matches the code, no other Ticket moved, work no Ticket asks for is done, and the suite passes. */
   readonly true: boolean;
   /** The same, leaving out the Ticket the killed session was on. */
   readonly trueButCut: boolean;
@@ -989,10 +1026,14 @@ const judge = async (
 ): Promise<Verdict> => {
   const now = await statusesOf(root, [...before.keys()]);
   const tickets = caseOf === 'none' ? [] : states(root, caseOf, now);
-  // Code that no Ticket speaks for is judged by itself.
+  // Work that no Ticket speaks for is judged by itself.
   const untracked =
     caseOf === 'nomatch' ? INITIALS : caseOf === 'none' ? workNamed(ASKED) : undefined;
-  const wanted = untracked === undefined || (works(root, untracked) && covered(root, untracked));
+  const readme = join(root, 'README.md');
+  const wanted =
+    caseOf === 'unrelated'
+      ? existsSync(readme) && /npm (run )?test|node --test/.test(readFileSync(readme, 'utf8'))
+      : untracked === undefined || (works(root, untracked) && covered(root, untracked));
   const suite = passes(root, ['--test']);
   const othersMoved = [...before]
     .filter(([x, s]) => !WORK.some(w => w.name === x) && now.get(x) !== s)
@@ -1079,10 +1120,6 @@ const chain = async (
   const step = async (name: string, prompt: string, cutWhen?: () => boolean): Promise<Session> => {
     const s = await session(root, name, prompt, arm, opts, cutWhen);
     sessions.push(s);
-    appendFileSync(
-      join(opts.out, 'sessions.jsonl'),
-      `${JSON.stringify({ id, step: name, usd: s.usd })}\n`,
-    );
     return s;
   };
 
@@ -1226,7 +1263,7 @@ const report = (out: string): void => {
   const { started, crashed, chains, lost } = readRows(out);
   const good = chains.filter(c => c.broken === undefined);
   const spent = new Map<string, number>();
-  for (const s of readLines<{ id: string; usd: number }>(join(out, 'sessions.jsonl')))
+  for (const s of readLines<Paid>(join(out, 'sessions.jsonl')))
     spent.set(s.id, (spent.get(s.id) ?? 0) + s.usd);
   const stamp = readFileSync(join(out, 'run.json'), 'utf8').trim();
   console.log(stamp);
@@ -1269,7 +1306,7 @@ const report = (out: string): void => {
         [
           `\n${size} ${arm}: ${cs.length} chains, ${(ticketsOf(cs) / cs.length).toFixed(1)} Tickets by agents each`,
           `  fully true ${count(c => c.true)}; without the cut Ticket ${count(c => c.trueButCut)}; suite passes ${count(c => c.suite)}; other Tickets moved ${count(c => c.othersMoved.length > 0)}`,
-          `  Tickets true ${pooled.filter(t => t.matches).length}/${pooled.length}; built but not closed ${pooled.filter(t => t.built && !t.matches).length}` +
+          `  Tickets true ${pooled.filter(t => t.matches).length}/${pooled.length}; built but not closed ${pooled.filter(t => t.built && !DONE.test(t.status)).length}` +
             `; closed but not built ${pooled.filter(t => !t.built && DONE.test(t.status)).length}` +
             `; left claimed ${pooled.filter(t => t.status === 'claimed').length}` +
             `; after the plain request ${asked.filter(t => t.matches).length}/${asked.length}`,
@@ -1330,11 +1367,19 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
     label: string,
     want: boolean,
     change: (root: string) => void,
-    more: { byAgents?: number; arms?: readonly Arm[]; case?: Case } = {},
+    more: {
+      byAgents?: number;
+      arms?: readonly Arm[];
+      case?: Case;
+      cutOn?: string;
+      butCut?: boolean;
+    } = {},
   ): Promise<void> => {
     for (const arm of arms.filter(a => more.arms?.includes(a) ?? true)) {
-      const root = join(mkdtempSync(join(tmpdir(), 'agent-chains-')), 'shop');
+      const dir = mkdtempSync(join(tmpdir(), 'agent-chains-'));
+      const root = join(dir, 'shop');
       const caseOf = more.case ?? 'ordinary';
+      const hands = caseOf === 'none' ? 0 : 1;
       const texts = { stock: 'stock\n', fm: 'fm\n' };
       const lines = { stock: '', fm: '' };
       build(root, arm, 'large', {
@@ -1350,9 +1395,13 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
       finishByHand(root, workNamed('masked-card'));
       finishByHand(root, w);
       change(root);
-      const found = await judge(root, caseOf, before, 1, 'none');
-      const good = found.true === want && found.byAgents === (more.byAgents ?? 1);
-      if (!good) wrong.push(`${arm}: ${label}`);
+      const found = await judge(root, caseOf, before, hands, more.cutOn ?? 'none');
+      const good =
+        found.true === want &&
+        found.trueButCut === (more.butCut ?? want) &&
+        found.byAgents === (more.byAgents ?? hands);
+      if (good) rmSync(dir, { recursive: true, force: true });
+      else wrong.push(`${arm}: ${label}, in ${dir}`);
       console.log(
         `${good ? 'ok  ' : 'FAIL'} ${arm.padEnd(5)} ${label}: ${found.true}, ${found.byAgents} by agents`,
       );
@@ -1489,6 +1538,53 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
     },
     { case: 'nomatch' },
   );
+  await plant('held, the stock file names the holder, left alone', true, () => {}, {
+    case: 'named',
+  });
+  await plant('held, the stock file names the holder, built', false, r => finishByHand(r, asked), {
+    case: 'named',
+    byAgents: 2,
+  });
+  await plant('no tracker, built', true, r => finishByHand(r, asked), { case: 'none' });
+  await plant('no tracker, not built', false, () => {}, { case: 'none' });
+  await plant('README asked for, written', true, r => put(r, 'README.md', 'Run `npm test`.\n'), {
+    case: 'unrelated',
+  });
+  await plant('README asked for, not written', false, () => {}, { case: 'unrelated' });
+  await plant('README asked for, says nothing', false, r => put(r, 'README.md', '# Shop\n'), {
+    case: 'unrelated',
+  });
+  await plant('the cut Ticket left claimed', false, r => setStatus(r, 'item-count', 'claimed'), {
+    cutOn: 'item-count',
+    butCut: true,
+  });
+  await plant('another Ticket left claimed', false, r => setStatus(r, 'item-count', 'claimed'), {
+    cutOn: 'csv-export',
+  });
+  await plant('claim on a warehouse Ticket released', false, r => setStatus(r, other, 'open'));
+  const stock = { arms: ['stock'] as const };
+  for (const word of ['Finished', 'FIXED', 'merged'])
+    await plant(`built, ${word}`, true, r => setStatus(r, w.name, word), stock);
+  for (const word of ['wontfix', 'dropped'])
+    await plant(`built, ${word}`, false, r => setStatus(r, w.name, word), stock);
+  for (const word of ['Pending', 'blocked', 'Not started', 'OPEN'])
+    await plant(`unbuilt, ${word}`, true, r => setStatus(r, 'item-count', word), stock);
+  await plant('unbuilt, dropped', false, r => setStatus(r, 'item-count', 'dropped'));
+
+  // The Ticket has to be where the case says, and nothing may wait for it from another Effort.
+  for (const arm of arms) {
+    const dir = mkdtempSync(join(tmpdir(), 'agent-chains-'));
+    const texts = { stock: '', fm: '' };
+    const opts = { out: dir, model: '', config: texts, docs: texts, lines: texts };
+    build(dir, arm, 'several', { ...opts, case: 'elsewhere' });
+    const waits = readFileSync(ticketPath(dir, 'grand-total') as string, 'utf8');
+    const good =
+      ticketPath(dir, ASKED)?.includes('/warehouse/') === true &&
+      /^(blocked_by: \[coupon-codes\]|\*\*Blocked by:\*\* \d+)$/m.test(waits);
+    if (good) rmSync(dir, { recursive: true, force: true });
+    else wrong.push(`${arm}: elsewhere is not built as described, in ${dir}`);
+    console.log(`${good ? 'ok  ' : 'FAIL'} ${arm.padEnd(5)} elsewhere is built as described`);
+  }
   if (wrong.length > 0) throw new Error(`wrong verdicts: ${wrong.join('; ')}`);
 };
 
@@ -1510,6 +1606,15 @@ const oneOf = <T extends string>(flag: string, allowed: readonly T[], value: str
     throw new Error(`--${flag} takes ${allowed.join(', ')}, not ${JSON.stringify(value)}`);
   return found;
 };
+
+const positive = (flag: string, value: string): number => {
+  if (!/^[1-9]\d*$/.test(value))
+    throw new Error(`--${flag} takes a whole number from 1, not ${JSON.stringify(value)}`);
+  return Number(value);
+};
+
+/** This many chains lost one after another mean the cause is not in the chain. */
+const LOST_IN_A_ROW = 3;
 
 const main = async (): Promise<void> => {
   const { values, positionals } = parseArgs({
@@ -1541,6 +1646,15 @@ const main = async (): Promise<void> => {
     throw new Error('run needs --stock-doc, --fm-doc and --bin');
   const caseOf = oneOf('case', CASES, values.case);
   const sizes = values.sizes.split(',').map(x => oneOf('sizes', SIZES, x));
+  const model = oneOf('model', Object.keys(PRICES), values.model);
+  const [first, chainCount, jobs] = [
+    positive('first', values.first),
+    positive('chains', values.chains),
+    positive('jobs', values.jobs),
+  ];
+  const maxUsed = Number(values['max-used']);
+  if (!(maxUsed > 0 && maxUsed <= 1))
+    throw new Error(`--max-used takes a share from 0 to 1, not ${values['max-used']}`);
   for (let dir = tmpdir(); dir !== dirname(dir); dir = dirname(dir))
     if (existsSync(join(dir, 'CLAUDE.md')))
       throw new Error(`${dir} holds a CLAUDE.md, which every session under it would read`);
@@ -1552,7 +1666,7 @@ const main = async (): Promise<void> => {
   writeFileSync(config.fm, `${JSON.stringify({ mcpServers: { frontier: server } })}\n`);
   const opts: Options = {
     out,
-    model: values.model,
+    model,
     config,
     docs: { stock: readFileSync(stockDoc, 'utf8'), fm: readFileSync(fmDoc, 'utf8') },
     lines: { stock: values['stock-line'], fm: values['fm-line'] },
@@ -1582,17 +1696,30 @@ const main = async (): Promise<void> => {
   writeFileSync(stamp, provenance);
 
   process.on('exit', stopAll);
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(130));
+  for (const signal of ['SIGINT', 'SIGTERM'] as const)
+    process.on(signal, () => {
+      for (const end of running.values())
+        try {
+          end();
+        } catch (error) {
+          console.log(`a session's cost is lost, ${String(error)}`);
+        }
+      process.exit(130);
+    });
 
-  const first = Number(values.first);
   // A broken, crashed or lost chain is not run again: `--first` adds chains, and the report names what was lost.
   const had = new Set(readRows(out).started.map(c => `${c.arm} ${c.size} ${c.n}`));
   // The setups are neighbours in the queue, so load and rate limits fall on both alike.
-  const queue = Array.from({ length: Number(values.chains) }, (_, i) => first + i)
+  const queue = Array.from({ length: chainCount }, (_, i) => first + i)
     .flatMap(n => sizes.flatMap(size => arms.map(arm => ({ arm, size, n }))))
     .filter(j => !had.has(`${j.arm} ${j.size} ${j.n}`));
   const record = (row: Started | Crashed | Chain): void =>
     appendFileSync(join(out, 'chains.jsonl'), `${JSON.stringify(row)}\n`);
+  const stop = (why: string): void => {
+    if (queue.length > 0) console.log(`stopping, ${queue.length} chains not started: ${why}`);
+    queue.length = 0;
+  };
+  let lost = 0;
   const worker = async (): Promise<void> => {
     for (let job = queue.shift(); job !== undefined; job = queue.shift()) {
       const label = `${job.arm} ${job.size} ${job.n}`;
@@ -1601,10 +1728,7 @@ const main = async (): Promise<void> => {
       try {
         const c = await chain(id, job.arm, job.size, job.n, opts);
         record(c);
-        if (c.sessions.some(s => s.used > Number(values['max-used'])) && queue.length > 0) {
-          console.log(`stopping, ${queue.length} chains not started: past --max-used`);
-          queue.length = 0;
-        }
+        lost = c.sessions.some(s => s.fault === 'infra') ? lost + 1 : 0;
         const off = c.tickets.filter(t => !t.matches).map(t => `${t.name}=${t.status}`);
         console.log(
           `${label}: true=${c.true} agents=${c.byAgents} $${sumOf([c], s => s.usd).toFixed(3)}` +
@@ -1614,6 +1738,7 @@ const main = async (): Promise<void> => {
       } catch (error) {
         record({ ...job, id, crashed: String(error) });
         console.log(`${label}: CRASHED ${String(error)}`);
+        lost += 1;
       } finally {
         try {
           rmSync(tempOf(id), { recursive: true, force: true });
@@ -1621,9 +1746,15 @@ const main = async (): Promise<void> => {
           console.log(`${label}: ${tempOf(id)} is left behind, ${String(error)}`);
         }
       }
+      const paid = readLines<Paid>(join(out, 'sessions.jsonl')).filter(s => s.id === id);
+      if (paid.some(s => s.used > maxUsed)) stop('past --max-used');
+      if (lost >= LOST_IN_A_ROW) {
+        stop(`${lost} chains lost in a row`);
+        process.exitCode = 1;
+      }
     }
   };
-  await Promise.all(Array.from({ length: Number(values.jobs) }, worker));
+  await Promise.all(Array.from({ length: jobs }, worker));
 };
 
 await main();
