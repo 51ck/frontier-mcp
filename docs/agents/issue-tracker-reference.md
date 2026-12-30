@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 27. To check a vendored copy of this text, compare this number with the one in
+Tracker doc revision 28. To check a vendored copy of this text, compare this number with the one in
 the `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale. The short `issue-tracker.md` a session opens has no revision line and is not a copy of this.
 
@@ -18,11 +18,12 @@ short `docs/agents/issue-tracker.md` and the tools' own descriptions do not cove
 
 ## When a Ticket is implemented
 
-Before you report the work done, call `update_ticket`: `tick` each acceptance criterion you verified
-and `resolve` the Ticket. If anything the Ticket asks for, as a criterion or in prose, is unfinished
-or unverified, do not `resolve`: say what is left in a `comment`. Without the server, edit the file
-the same way: `[x]`, `status: resolved` with a one-line `answer_gist`, `## Comments`. Then commit
-what changed under `.scratch/` with the work, unless git ignores it.
+Before reporting, call `update_ticket`: `tick` criteria you verified and `resolve` the Ticket. If
+anything it asks for, in prose too, is unfinished or unverified, do not `resolve`: in one call
+`release` it, `comment` what is left and where the work is (branch, worktree, uncommitted) and, if
+it waits for anyone, set `triage: needs-info` or `ready-for-human`. Without the server, edit the
+file: `[x]`, `status: open`, or `resolved` with `answer_gist`, `## Comments`. Commit `.scratch/`
+changes with the work, unless git ignores it.
 
 ## Workspace
 
@@ -268,6 +269,11 @@ Ticket from the Frontier. Below an `already held` line for a claim this session 
 as described above and release nothing. The line is computed from the server's cached view of the
 other Tickets, or from a fresh read when the same call changes Edges, which are then judged as the
 call left them.
+
+If your session started another one and saw it end for good, release the claim it left. First look at
+its half-done work, then call `update_ticket` once with `release` and a `comment` saying what is left
+and where that work is. A session that is paused or can be resumed has not ended. Anyone else asks the
+user before releasing a claim that is not their own.
 
 ## Diagnostics
 

@@ -8,21 +8,22 @@ MCP resource `frontier://tracker-doc`, or without the server
 
 ## Working on a Ticket
 
-1. `list_efforts` shows what is unfinished; `>` marks what can start now. An Effort is a directory
+1. `list_efforts` shows what is unfinished; `>` marks what can start. An Effort is a directory
    under `.scratch/`.
 2. `update_ticket { id, claim: { by } }` before any work. `by` must be a string no other session
-   uses; the server's instructions give its form. If another session holds the Ticket, take another
-   or ask.
+   uses; the server's instructions give its form. If another session holds it, take another or
+   ask.
 
 In another checkout, pass its path as `root` on every call.
 
 ## When a Ticket is implemented
 
-Before you report the work done, call `update_ticket`: `tick` each acceptance criterion you verified
-and `resolve` the Ticket. If anything the Ticket asks for, as a criterion or in prose, is unfinished
-or unverified, do not `resolve`: say what is left in a `comment`. Without the server, edit the file
-the same way: `[x]`, `status: resolved` with a one-line `answer_gist`, `## Comments`. Then commit
-what changed under `.scratch/` with the work, unless git ignores it.
+Before reporting, call `update_ticket`: `tick` criteria you verified and `resolve` the Ticket. If
+anything it asks for, in prose too, is unfinished or unverified, do not `resolve`: in one call
+`release` it, `comment` what is left and where the work is (branch, worktree, uncommitted) and, if
+it waits for anyone, set `triage: needs-info` or `ready-for-human`. Without the server, edit the
+file: `[x]`, `status: open`, or `resolved` with `answer_gist`, `## Comments`. Commit `.scratch/`
+changes with the work, unless git ignores it.
 
 ## What a skill asks for
 
@@ -31,8 +32,7 @@ what changed under `.scratch/` with the work, unless git ignores it.
 | publish to the issue tracker | `create_tickets`, a breakdown in one call; `blocked_by` takes names |
 | fetch the relevant ticket | `get_tickets` |
 | what is done, decided or blocked | `get_board` |
-| apply a triage label | `update_ticket` with `triage` |
-| comment | `update_ticket` with `comment` |
+| comment, apply a triage label | `update_ticket` with `comment` or `triage` |
 | write or read the spec | `spec` |
 
 ## Wayfinding operations
@@ -64,4 +64,4 @@ blocked_by: [token-store]
 Quote text as above. `status` is `open`, `claimed` (with `claimed_at`, and as `claimed_by` your agent
 name and the output of `openssl rand -hex 4`), `resolved` (with `answer_gist`) or `dropped` (with
 `dropped_reason`). A Ticket can start when `open` and all in its `blocked_by` are `resolved`.
-Edit by hand only while no other session writes: nothing stops an overwrite.
+Edit by hand only while no other session writes.

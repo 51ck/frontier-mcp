@@ -1144,11 +1144,15 @@ it would cost every session, and what it states of the schema changes only with 
 
 The `## When a Ticket is implemented` section is in both files word for word, pinned in
 `test/ship.test.ts`, near the top on purpose: before `## Workspace` in the reference, before
-`## What a skill asks for` in the short file. It stays at most 80 words and covers a session without the
-server: whether agents close a finished Ticket and leave an unfinishable one open with a note was counted
-with that wording, first in the reference's place. The counts, the method and the stock-file variant are
-in the answer of `frontier-v1.completion-paragraph`. A change of the wording or the place is unmeasured
-until it is counted again.
+`## What a skill asks for` in the short file. It stays at most 80 words, pinned there too, and covers a
+session without the server. An agent that stops unfinished releases its claim in the call that says what
+is left and where the work is, and sets a Triage role when the Ticket waits for anyone, because a released
+Ticket is on the Frontier again. That wording was counted with the server, in the short file:
+`frontier-v1.release-unfinished` has the counts and the method. "If a person must act" in place of "if it
+waits for anyone" left the role unset in 8 of 10 sessions waiting for a provider. Its sentence for a
+session without the server is unmeasured; `frontier-v1.completion-paragraph` counted the one before it,
+and holds the stock-file variant. A change of the wording or the place is unmeasured until it is counted
+again.
 
 The README's `With the engineering skills` section carries that section word for word, pinned in
 `test/ship.test.ts`, inside a short tracker file for other repositories. That file stays short and names
