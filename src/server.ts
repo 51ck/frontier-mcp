@@ -12,7 +12,6 @@ import {
 } from '@modelcontextprotocol/server';
 
 import type { TicketSummary } from './domain.ts';
-import { frontierOf } from './frontier.ts';
 import { indexNames } from './names.ts';
 import { onOneLine, withPathsOnOneLine } from './one-line.ts';
 import { createDriverRegistry, type DriverRegistry } from './driver-registry.ts';
@@ -105,10 +104,11 @@ function readPackageVersion(): string {
  * Every session pays for it: 200 tokens, as bytes over four, is the ceiling,
  * and a client's wrapping comes on top.
  *
- * A workspace holding an unfinished Ticket gets one passage more, up to 270 in
- * all, for a request that names no Ticket. No other workspace gets it: an agent
- * spends rounds finding out that it does not apply, up to 40% of a small
- * session's cost in pilots, and the server already knows.
+ * A workspace holding an unfinished Ticket gets more, up to 311 in all: that
+ * `list_efforts` shows those Tickets, a passage for a request that names none,
+ * and the commit. No other workspace gets it: its `list_efforts` shows no
+ * Ticket, and an agent spends rounds finding out that the passage does not
+ * apply, up to 40% of a small session's cost in pilots.
  *
  * It names arguments because a model may call a deferred tool without loading
  * its schema first. `session` is random per server process, because models told
@@ -117,16 +117,21 @@ function readPackageVersion(): string {
  * for a client that serves several conversations from one process.
  */
 function serverInstructions(session: string, unfinishedTickets: boolean): string {
+  const find = unfinishedTickets
+    ? `- What is next, or by topic: \`list_efforts\` shows the unfinished ones, \`>\` what is takeable. Claim it unread: the claim returns its text.
+- What was done or decided: \`get_board { effort }\`.`
+    : `- By topic, or what is next: \`list_efforts\`, then \`get_board { effort }\`; \`>\` marks what is takeable.`;
   const unnamed = unfinishedTickets
-    ? `Asked to add or fix program behaviour, not docs, with no Ticket named, first look on the Board for an open one that describes it, and claim that. If none does, just build. Do only what was asked: if the Ticket wants more, never \`resolve\`; \`comment\` what is left with \`release: true\`.\n`
+    ? `Before you add or fix program behaviour, not docs, call \`list_efforts\`, even if nobody named a Ticket: if an open one describes the work, claim it. If none does, just build; if another session holds it, ask first. Do only what was asked: if the Ticket wants more, never \`resolve\`; \`comment\` what is left with \`release: true\`.\n`
     : '';
+  const commit = unfinishedTickets ? ' Then commit its file with the code.' : '';
   return `These tools serve the Tickets in a repository's \`.scratch/\`. Asked about a Ticket, a Ticket id, or what to work on next, call them first. Do not list, search or read \`.scratch/\` yourself:
 - By id or name: \`get_tickets { ids: [...] }\`.
-- By topic, or what is next: \`list_efforts\`, then \`get_board { effort }\`; \`>\` marks what is takeable.
+${find}
 Only if they show no Tickets, or not the one asked for, read the files: unmarked ones are not served.
 ${unnamed}In a checkout the session did not start in, pass its path as \`root\` on every call.
 Before work, \`update_ticket { id, claim: { by } }\`, \`by\` being \`<agent name>-${session}-<4 random characters>\` all session. If another holds it, do not start: take another or ask.
-When done, before reporting, \`update_ticket\`: \`tick\` each criterion you verified, and \`resolve\`.`;
+When done, before reporting, \`update_ticket\`: \`tick\` each criterion you verified, and \`resolve\`.${commit}`;
 }
 
 export interface CreateServerOptions {
@@ -314,7 +319,7 @@ function buildServer(
         content: [
           {
             type: 'text',
-            text: renderEfforts(workspace, SERVER_VERSION, efforts, frontierOf(tickets)),
+            text: renderEfforts(workspace, SERVER_VERSION, efforts, tickets),
           },
         ],
       };

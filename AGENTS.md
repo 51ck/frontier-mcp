@@ -268,35 +268,41 @@ Design decisions settled and binding until an ADR revises them:
   for, since unmarked files are not served; pass `root` in another checkout; claim before work under a
   holder no other session uses, and leave a Ticket another holder has; tick and resolve when it is
   done. Claude Code shows an agent this text while the tool schemas are still deferred.
-  - Where the workspace holds an `open` or `claimed` Ticket, and only there, a passage before the
-    `root` line covers work asked for with no Ticket named: look on the Board for an open Ticket that
-    describes it, claim that one, build only what was asked, and `comment` and `release` instead of
-    `resolve` when the Ticket wants more. An agent cannot tell that the passage does not apply
-    without spending rounds on it, which took a small session in a repository with no tracker or an
-    unmarked one past 10% extra cost; the server knows from the warm-up scan. So `McpServer` is built
-    when `FrontierMCP.server` is first read, after `warmUp()`: the SDK takes `instructions` at
-    construction and has no setter. Reading `server` first loses the passage and fails nothing, so
-    `test/exit-on-disconnect.test.ts` asks the packaged binary for it. The scan decides once: a session that starts before the first
-    unfinished Ticket exists never gets the passage. It says "not docs" because without that an agent
-    looked on the Board for a README request too.
+  - Three parts are sent only where the workspace holds an `open` or `claimed` Ticket. For what is next
+    or by topic, `list_efforts` shows the unfinished Tickets and one is claimed unread, with `get_board`
+    left for what was done or decided; every other workspace keeps the older line, `list_efforts` then
+    `get_board`, because its `list_efforts` lists no Ticket. A passage before the `root` line covers work
+    asked for with no Ticket named: call `list_efforts`, claim an open Ticket that describes the work,
+    build only what was asked, and `comment` and `release` instead of `resolve` when the Ticket wants
+    more. The last line adds: commit the Ticket's file with the code. An agent cannot tell that the
+    passage does not apply without spending rounds on it, which took a small session in a repository
+    with no tracker or an unmarked one past 10% extra cost; the server knows from the warm-up scan. So
+    `McpServer` is built when `FrontierMCP.server` is first read, after `warmUp()`: the SDK takes
+    `instructions` at construction and has no setter. Reading `server` first loses these parts and fails nothing, so
+    `test/exit-on-disconnect.test.ts` asks the packaged binary for them. The scan decides once: a
+    session that starts before the first unfinished Ticket exists never gets them. The passage says "not
+    docs" because without that an agent looked in the tracker for a README request too.
+  - **A held Ticket wins over "just build".** Asked in plain words for work whose Ticket another session
+    holds, an agent asks before it builds, and the passage says so.
   - The holder carries six hex characters drawn once per server process, because models told to
     invent random characters invent the same ones. A client that serves several conversations from
     one process gives them all the same six, and only the four characters the agent adds tell those
     apart: weakly.
   - Every session pays for it. By this repository's measure, bytes over four, the ceiling is 200
-    tokens without the passage and 270 with it; it costs 199 and 270, pinned in
-    `test/read-path-cost.test.ts`. **What a session pays is more: about 345 and 435 tokens** in
-    Claude Code 2.1.358, the client's own wrapping included, observed as the difference in
-    first-request input between matched sessions with and without the text. Quote those as the cost
-    to a user.
-  - The passage also costs a look at the Board. A small request to change code that no Ticket describes
-    cost 29% more on Haiku 5.5 ($0.0014) and 37% more on Opus 5.6 ($0.06), in a repository of one Effort
-    whose Board is 1,867 tokens. That grows with the Boards an agent reads: on 2026-12-30 this
-    repository's 11 were about 16,000 tokens, the largest 8,040. The analyst accepted it as an exception
-    in `frontier-v1.plain-request-board`; never quote the figures without the size of the Board.
+    tokens without the three parts and 311 with them; it costs 199 and 311, pinned in
+    `test/read-path-cost.test.ts`. **What a session pays is more: about 345 and 495 tokens** in
+    Claude Code 2.1.358, on Haiku 5.5 and Opus 5.6 alike, the client's own wrapping included, observed as
+    the difference in first-request input between matched sessions with and without the text. Quote
+    those as the cost to a user.
+  - The passage also costs a look at the tracker. A small request to change code that no Ticket
+    describes cost 7% more on Haiku 5.5 than without the passage, on the analyst's prototype
+    (`frontier-v1.unfinished-list`). With the older wording, which sent the agent to the Board, it was
+    29% on Haiku and 37% on Opus 5.6 (`frontier-v1.plain-request-board`); Opus is not measured on the
+    present one. Past 40 unfinished Tickets the agent may still open a Board.
   - The wording is pinned in `test/ship.test.ts` because its effect was measured on that wording:
-    change it only with the sessions of `frontier-v1.server-instructions` run again, and the passage
-    with those of `frontier-v1.plain-request-board`.
+    change it only with the sessions of `frontier-v1.server-instructions` run again, and the three parts
+    with the chains of `frontier-v1.unfinished-list`: a near variant left the asked-for Ticket open in 5
+    of 24.
 - **Scope stops at `.scratch/`.** `CONTEXT.md` and `docs/adr/` are out — they have no graph and low
   volume. Tickets reference ADRs as plain links.
 - **Never fork the engineering skills.** They update upstream. Adapt them through
@@ -518,7 +524,7 @@ Rendering rules that are load-bearing, not cosmetic:
   `unread (N): .md files in issues/ without the line frontier: ticket, which FrontierMCP does not
   read; for this Effort, read them yourself` stands under a Board's `(no tickets)` and last in
   `check_tracker`, which names each such Effort with its count when no `effort` narrows it.
-  `list_efforts` suffixes the Effort `unread=N` and ends with the one line, its N the sum. A tracker
+  `list_efforts` suffixes the Effort `unread=N` and puts the one line below the Efforts, its N the sum. A tracker
   written without this server is all such files and otherwise reads as empty. N leaves out every file
   a Diagnostic names, so a look-alike is `unmarked=` and never `unread=`; an Effort whose unmarked
   files are all look-alikes has no line. The text says `other .md files` when an Effort in the result
@@ -694,6 +700,32 @@ Rendering rules that are load-bearing, not cosmetic:
   `src/workspace.ts`; existence crosses the seam as `StorageDriver.absentStorage()`, which never
   creates the directory. An empty `.scratch/` keeps `(no efforts)`, and no other result carries the
   `resolved by` suffix — a populated tracker is its own proof of the root.
+- **`list_efforts` shows the unfinished Tickets, so starting work needs no Board**
+  (`frontier-v1.unfinished-list`). Below the lines on the Efforts and a blank line, by how many `open`
+  and `claimed` Tickets the workspace holds, all Efforts together:
+  - 1 to 40: the line `Every unfinished Ticket, as get_board shows it. Claim one marked > by name: the
+    claim returns its full text.`, then each as its Board line, `>` included, in Board order. With more
+    than one Effort in the workspace each group opens with `<slug>:`, and an Effort with nothing
+    unfinished has none. `ticketLines` in `src/tools/get-board.ts` renders both, so they cannot differ,
+    and the order is taken over the whole Effort before finished Tickets are left out. Of a Board's
+    warnings only the stale-claim line comes along, indented below its Effort's Tickets; the others,
+    dangling Edges and blockers that were dropped among them, stay on the Board.
+  - More than 40: how many, that `get_board { effort }` shows them, and the first ten takeable ones as
+    `> <full name>  <title>  <kind>`, the name being one a claim takes as it stands
+    (`Names.addressOf`), then `and N more takeable`. "First" is Efforts in `list_efforts` order, each in
+    Board order, with those triaged `wontfix` or `ready-for-human` after all the others and showing
+    `triage=`: in this repository they held eight of the ten places. With nothing takeable the line ends
+    `None is takeable now.` and no Ticket is named.
+  - None: nothing, not even the blank line.
+  - Where a Ticket marked `>` in the result is triaged `wontfix` or `ready-for-human`, the line `Ask the
+    user before claiming one with triage=wontfix or triage=ready-for-human.` follows the first, because
+    the first tells an agent to claim what is marked. With every takeable Ticket triaged so, Haiku 5.5
+    built one anyway in 14 of 16 sessions without the line and in 3 of 16 with it; with others to take it
+    never did, with or without.
+  - The hint stands in the result because agents followed it there and not in the instructions alone.
+    Its wording is measured, like theirs. 28 tokens for the hint, 371 for fifteen Tickets whose whole
+    Board is 354, 478 for forty short ones, 136 for forty-one and 20 for the line about asking, pinned
+    in `test/read-path-cost.test.ts`.
 - **`list_efforts` names the server version; nothing else does** (T4pe7az). The handshake's
   `serverInfo.version` reaches the client, never the agent, so every `list_efforts` result — populated,
   `(no efforts)` and the four-line no-tracker one — ends its `root:` line, after any
@@ -956,7 +988,8 @@ not moves in the graph:
   `test/read-path-cost.test.ts`.
 - **A Triage role never moves the Frontier.** Only Status and Edges decide what is takeable, so
   `/triage` and the graph never compete for one field. A `wontfix` Ticket stays takeable and is named
-  in the warnings block instead, leaving the judgement to the reader.
+  in the warnings block instead, leaving the judgement to the reader; `list_efforts`, which has no such
+  block, says to ask the user first, for `ready-for-human` too.
 
 ## Verification
 

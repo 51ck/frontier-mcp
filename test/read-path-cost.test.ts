@@ -380,6 +380,48 @@ describe('the cost of the server version', () => {
   });
 });
 
+/** What `list_efforts` says below its lines on the Efforts. */
+async function belowEfforts(frontier: ConnectedFrontier): Promise<string> {
+  const text = await frontier.call('list_efforts');
+  return text.slice(text.indexOf('\n\n'));
+}
+
+async function withOpenTickets(count: number, fields = {}): Promise<ConnectedFrontier> {
+  const tickets = Array.from({ length: count }, (_, index) => [
+    `.scratch/checkout/issues/${String(index + 1)}.md`,
+    fixtureTicket(`T${String(index + 10)}`, 'Orders keep their receipt', fields),
+  ]);
+  const cwd = await makeFixtureTree({ '.scratch/.keep': '', ...Object.fromEntries(tickets) });
+  return connectFrontier({ cwd, env: {} });
+}
+
+describe('the cost of the unfinished Tickets in list_efforts', () => {
+  it('is one line and a Board line per Ticket up to 40, and near constant past that', async () => {
+    const frontier = await withOpenTickets(0);
+    await createNamedTelegram(frontier);
+
+    // The fifteen named Tickets, every one unfinished. Measured: 371 tokens, 28
+    // of them the hint, against 354 for the whole Board nobody has to open.
+    const few = await belowEfforts(frontier);
+    expect(tokens(few.split('\n').slice(0, 3).join('\n'))).toBe(28);
+    expect(tokens(few)).toBe(371);
+
+    // The longest list, of short titles without Edges, and one Ticket more.
+    expect(tokens(await belowEfforts(await withOpenTickets(40)))).toBe(478);
+    expect(tokens(await belowEfforts(await withOpenTickets(41)))).toBe(136);
+  });
+
+  it('adds a line only where one to ask about is marked', async () => {
+    const without = await belowEfforts(await withOpenTickets(2));
+    const asking = await belowEfforts(await withOpenTickets(2, { triage: 'wontfix' }));
+    const line =
+      'Ask the user before claiming one with triage=wontfix or triage=ready-for-human.\n';
+    expect(asking).toContain(line);
+    expect(without).not.toContain(line);
+    expect(tokens(asking) - tokens(asking.replace(line, ''))).toBe(20);
+  });
+});
+
 async function instructionCost(tree: FixtureTree): Promise<number> {
   const { client } = await connectFrontier({ cwd: await makeFixtureTree(tree), env: {} });
   return tokens(client.getInstructions() ?? '');
@@ -388,18 +430,18 @@ async function instructionCost(tree: FixtureTree): Promise<number> {
 describe('the cost of the server instructions', () => {
   it('is paid by every session, tools used or not, and stays under 200 tokens', async () => {
     // Bytes over four, as everywhere here. A Claude Code session was observed to
-    // pay about 345 tokens for it, wrapping included: see AGENTS.md, Local Contracts.
+    // pay about 345 tokens for it, 495 with the parts below, wrapping included: see AGENTS.md, Local Contracts.
     const bare = await instructionCost({ '.git/HEAD': 'ref: refs/heads/main\n' });
     expect(bare).toBeLessThanOrEqual(200);
     expect(bare).toBe(199);
   });
 
-  it('is 71 tokens more where a Ticket is unfinished, and stays under 270', async () => {
+  it('is 112 tokens more where a Ticket is unfinished, and stays under 311', async () => {
     const tracked = await instructionCost({
       '.scratch/checkout/issues/01-T1-a.md': fixtureTicket('T1', 'A'),
     });
-    expect(tracked).toBeLessThanOrEqual(270);
-    expect(tracked).toBe(270);
+    expect(tracked).toBeLessThanOrEqual(311);
+    expect(tracked).toBe(311);
   });
 });
 

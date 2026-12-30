@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 25. To check a vendored copy, compare this number with the one in the
+Tracker doc revision 26. To check a vendored copy, compare this number with the one in the
 `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale.
 
@@ -66,7 +66,7 @@ takes keys of your choosing.
 
 | Tool | Use when |
 | --- | --- |
-| `list_efforts` | Orient — list Efforts with Ticket counts, header doc kinds, and Frontier size; `excluded=N`, `unmarked=N` and `unread=N` when an Effort holds files that are not Tickets (see [Diagnostics](#diagnostics)). A repository with no `.scratch/` at all gets `no tracker here`, the marker that located the root, and a `start one` line to copy; an empty `.scratch/` still reads `(no efforts)`. The `root:` line ends with the server version (see [Workspace](#workspace)). |
+| `list_efforts` | Orient — list Efforts with Ticket counts, header doc kinds, and Frontier size; `excluded=N`, `unmarked=N` and `unread=N` when an Effort holds files that are not Tickets (see [Diagnostics](#diagnostics)). Below them, the unfinished Tickets of every Effort: up to 40 as their Board lines, `>` on the takeable ones; more than 40 as their number and the first ten takeable ones. A repository with no `.scratch/` at all gets `no tracker here`, the marker that located the root, and a `start one` line to copy; an empty `.scratch/` still reads `(no efforts)`. The `root:` line ends with the server version (see [Workspace](#workspace)). |
 | `get_board` | See the whole Effort cheaply — Destination, one summary line per Ticket, Frontier marked. Never returns bodies. |
 | `get_tickets` | Fetch full bodies for specific Tickets, by name or id, after the Board tells you which matter. The header's `blocks=` lists the Tickets naming it in `blocked_by`. `sections` (e.g. `["Acceptance criteria"]`) returns only the `##` sections with those headings, case ignored, under the same header; a Ticket lacking one says `no section: ## <name>`. Text above the first heading is left out, and `Unimported frontmatter` is kept only when named. Given the name of an excluded file, returns its diagnostics. |
 | `create_tickets` | Publish a breakdown in one call. You give each Ticket its `name`, and optionally `tags` and `extra` keys; Edges may name a sibling from the same call. All are written or none. |
@@ -77,8 +77,10 @@ takes keys of your choosing.
 
 ### Typical agent flow
 
-1. `list_efforts` — pick an Effort.
-2. `get_board` on that Effort — read the Frontier (`>` marker).
+1. `list_efforts` — pick a Ticket marked `>`. Ask the user before you take one with `triage=wontfix`
+   or `triage=ready-for-human`.
+2. `get_board` on an Effort — for what was done or decided, for its warnings, or when `list_efforts`
+   says that more than 40 Tickets are unfinished.
 3. `get_tickets` only to read a Ticket you are not about to claim: step 4 returns the text of the one
    you claim.
 4. `update_ticket` with `claim` before starting work, `by` naming this session alone (see
@@ -94,7 +96,7 @@ takes keys of your choosing.
 | --- | --- |
 | publish to the issue tracker | `create_tickets` |
 | fetch the relevant ticket | `get_tickets` |
-| what can I work on / frontier | `get_board` |
+| what can I work on / frontier | `list_efforts` |
 | claim before work | `update_ticket` with `claim` |
 | resolve with an answer | `update_ticket` with `resolve` |
 | rule out of scope | `update_ticket` with `drop`, then `edit_map` `rule_out` if needed |
@@ -214,7 +216,8 @@ caller's edit.
 ### Claims
 
 A claim is compare-and-set: a Ticket another holder has is refused, and of two sessions claiming at
-once one wins. The holder is the `by` string and nothing else, because the server cannot tell two
+once one wins. If another session holds the Ticket that describes what you were asked for, ask before
+you build it. The holder is the `by` string and nothing else, because the server cannot tell two
 sessions apart. **Pass a `by` no other session uses**, and keep it for the whole session. A bare
 `claude` or `codex-ship` is the same holder in every session that passes it.
 

@@ -46,6 +46,13 @@ describe('list_efforts', () => {
         'alpha  tickets=2  docs=spec  frontier=2',
         'beta  tickets=1  docs=map  frontier=1',
         'gamma  tickets=0  docs=map,spec  frontier=0',
+        '',
+        'Every unfinished Ticket, as get_board shows it. Claim one marked > by name: the claim returns its full text.',
+        'alpha:',
+        '> T1  First  build/open',
+        '> T2  Second  build/open',
+        'beta:',
+        '> T3  Third  build/open',
       ].join('\n'),
     );
   });
@@ -199,7 +206,13 @@ describe('list_efforts in a repository with no tracker', () => {
     });
 
     expect(await frontier.call('list_efforts')).toBe(
-      [`root: ${root}${SERVER}`, 'first  tickets=1  docs=none  frontier=1'].join('\n'),
+      [
+        `root: ${root}${SERVER}`,
+        'first  tickets=1  docs=none  frontier=1',
+        '',
+        'Every unfinished Ticket, as get_board shows it. Claim one marked > by name: the claim returns its full text.',
+        '> begin  Begin  build/open',
+      ].join('\n'),
     );
   });
 

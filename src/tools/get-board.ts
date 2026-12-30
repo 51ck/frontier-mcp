@@ -82,14 +82,22 @@ export function renderBoard(board: Board): string {
     '',
   );
 
-  for (const ticket of tickets) {
-    const line = renderLine(ticket, board);
-    lines.push(frontier.has(ticket) ? `> ${line}` : line);
-  }
+  lines.push(...ticketLines(tickets, board));
 
   appendWarnings(lines, collectWarnings(board));
 
   return lines.join('\n');
+}
+
+/** Tickets as a Board lists them, `>` on the takeable ones. */
+export function ticketLines(
+  tickets: readonly TicketSummary[],
+  { frontier, names }: Pick<Board, 'frontier' | 'names'>,
+): string[] {
+  return tickets.map(ticket => {
+    const line = renderLine(ticket, names);
+    return frontier.has(ticket) ? `> ${line}` : line;
+  });
 }
 
 function appendWarnings(lines: string[], warnings: readonly string[]): void {
@@ -117,6 +125,20 @@ function isStaleClaim(ticket: TicketSummary): boolean {
   return Date.now() - taken > STALE_AFTER_HOURS * 60 * 60 * 1000;
 }
 
+/** The Board's warning for one Effort's stale claims: one line, or none. */
+export function staleClaims(tickets: readonly TicketSummary[]): string[] {
+  const stale = new Set(
+    tickets
+      .filter(isStaleClaim)
+      .map(ticket => `${onOneLine(ticket.name)} (${onOneLine(ticket.claimedBy ?? '?')})`),
+  );
+  if (stale.size === 0) return [];
+  return [
+    `stale claim, held longer than ${String(STALE_AFTER_HOURS)}h (${String(stale.size)}): ` +
+      `${[...stale].toSorted().join(' ')} — flagged only, never released; ask the holder`,
+  ];
+}
+
 /** Whatever a reader may take for a line break starts an indented line, not `\n` alone. */
 const LINE_BREAK = /\r\n|[\n\v\f\r\u0085\u2028\u2029]/g;
 
@@ -129,18 +151,18 @@ export function labelled(label: string, prose: string): string {
  * whitespace collapsed too — a title containing a double space would
  * otherwise forge a field boundary that is not there.
  */
-function cell(prose: string): string {
+export function cell(prose: string): string {
   return onOneLine(flat(prose));
 }
 
-function renderLine(ticket: TicketSummary, board: Board): string {
+function renderLine(ticket: TicketSummary, names: Names): string {
   const parts = [
     onOneLine(ticket.name),
     cell(ticket.title),
     `${ticket.kind}/${ticket.status}`,
     ticket.triage === undefined ? undefined : `triage=${ticket.triage}`,
     ticket.blockedBy.length > 0
-      ? `blocked_by=${ticket.blockedBy.map(id => renderEdge(id, ticket, board.names)).join(',')}`
+      ? `blocked_by=${ticket.blockedBy.map(id => renderEdge(id, ticket, names)).join(',')}`
       : undefined,
     ticket.answerGist === undefined ? undefined : `gist=${cell(ticket.answerGist)}`,
     ticket.droppedReason === undefined ? undefined : `dropped=${cell(ticket.droppedReason)}`,
@@ -219,7 +241,6 @@ function collectWarnings(board: Board): string[] {
   const dangling = new Set<string>();
   const orphaned = new Set<string>();
   const declined = new Set<string>();
-  const stale = new Set<string>();
 
   for (const ticket of board.tickets) {
     for (const edge of ticket.blockedBy) {
@@ -234,9 +255,6 @@ function collectWarnings(board: Board): string[] {
     // before an agent picks it up.
     if (ticket.status === 'open' && ticket.triage === 'wontfix') {
       declined.add(onOneLine(ticket.name));
-    }
-    if (isStaleClaim(ticket)) {
-      stale.add(`${onOneLine(ticket.name)} (${onOneLine(ticket.claimedBy ?? '?')})`);
     }
   }
 
@@ -258,12 +276,7 @@ function collectWarnings(board: Board): string[] {
         [...declined].toSorted().join(' '),
     );
   }
-  if (stale.size > 0) {
-    warnings.push(
-      `stale claim, held longer than ${String(STALE_AFTER_HOURS)}h (${String(stale.size)}): ` +
-        `${[...stale].toSorted().join(' ')} — flagged only, never released; ask the holder`,
-    );
-  }
+  warnings.push(...staleClaims(board.tickets));
 
   const unimported = board.tickets.filter(ticket => ticket.hasUnimportedKeys);
   if (unimported.length > 0) {
