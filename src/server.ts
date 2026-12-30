@@ -53,11 +53,11 @@ import { renderSpec, specDescription, specInputSchema } from './tools/spec.ts';
 import { withWorkspace } from './tools/workspace-line.ts';
 import {
   claimEffect,
+  closeEffect,
   claimTextUnread,
   editFor,
   changesEdges,
   edgesLine,
-  graphEffect,
   renderUpdate,
   updateTicketDescription,
   updateTicketInputSchema,
@@ -549,7 +549,13 @@ function buildServer(
       let effect: string | undefined;
       if (claim !== undefined) effect = claimEffect(against, ticket, written.ticket);
       else if (resolve !== undefined || drop !== undefined) {
-        effect = graphEffect(tickets, ticket, written.ticket);
+        effect = closeEffect(
+          tickets,
+          ticket,
+          written.ticket,
+          request,
+          written.replacedAnswer === true,
+        );
       }
 
       const result = withWorkspace(

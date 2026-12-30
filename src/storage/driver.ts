@@ -250,6 +250,11 @@ export interface TicketWriteResult {
    * already hold, so nothing was written and `ticket` is the Ticket as read.
    */
   readonly unchanged?: true;
+  /**
+   * True when the edit's `answer` replaced a stored answer that differed from
+   * it, one it extends included. Left out, nothing is said.
+   */
+  readonly replacedAnswer?: true;
   /** The workspace the `settle` pass read, when one ran. */
   readonly settledAgainst?: readonly TicketSummary[];
 }

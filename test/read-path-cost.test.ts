@@ -278,6 +278,32 @@ describe('the cost of reverse Edges', () => {
   });
 });
 
+describe('the cost of closing a Ticket that is closed already', () => {
+  it('is one line, and nothing on a first resolve or a repeated one', async () => {
+    const root = await makeMarkedWorkspace({ telegram: 'sobrina-telegram' });
+    const frontier = await connectFrontier({ cwd: root, env: {} });
+    await createNamedTelegram(frontier);
+    const resolve = (answer_gist: string, answer: string) =>
+      frontier.call('update_ticket', { id: 'help-progress', resolve: { answer_gist, answer } });
+
+    const first = 'Both commands hand off to the core session.';
+    expect((await resolve(first, 'One.')).split('\n')).toHaveLength(3);
+    expect((await resolve(first, 'One.')).split('\n')).toHaveLength(3);
+
+    // Measured: 22 tokens with a gist of 43 characters, 29 when the answer was
+    // replaced too. 11 and 18 of them are the server's words; the rest is the old
+    // gist, whole, so the line grows with it.
+    const second = 'Only help hands off; progress is answered in place.';
+    const gist = `already resolved; this replaced answer_gist=${first}`;
+    expect((await resolve(second, 'One.')).split('\n').slice(3)).toEqual([gist]);
+    expect(tokens(`\n${gist}`)).toBe(22);
+
+    const both = `already resolved; this replaced the text under ## Answer and answer_gist=${second}`;
+    expect((await resolve(first, 'Two.')).split('\n').slice(3)).toEqual([both]);
+    expect(tokens(`\n${both.replace(second, first)}`)).toBe(29);
+  });
+});
+
 describe('the cost of a section read', () => {
   it('costs one argument on get_tickets and returns a criteria read for a tenth', async () => {
     const root = await makeMarkedWorkspace({ 'ship-0-5-0': 'tag-customizer-ship-0-5-0' });
