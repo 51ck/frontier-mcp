@@ -408,13 +408,19 @@ describe('the two verbatim fixture Efforts', () => {
     expect(await frontier.call('list_efforts')).toBe(
       [
         `root: ${root}  frontier-mcp ${SERVER_VERSION}`,
-        'ship-0-5-0  tickets=0  docs=map  frontier=0',
-        'telegram  tickets=0  docs=spec  frontier=0',
+        'ship-0-5-0  tickets=0  docs=map  frontier=0  unread=7',
+        'telegram  tickets=0  docs=spec  frontier=0  unread=15',
+        'unread (22): .md files in issues/ without the line frontier: ticket, which FrontierMCP ' +
+          'does not read; for an Effort showing unread=N, read them yourself',
       ].join('\n'),
     );
-    for (const effort of Object.keys(EFFORTS)) {
+    expect(await frontier.call('check_tracker')).toMatch(/^diagnostics: none, nothing to fix$/m);
+    for (const [effort, count] of [
+      ['ship-0-5-0', 7],
+      ['telegram', 15],
+    ] as const) {
       const board = await frontier.call('get_board', { effort });
-      expect(board).toContain('(no tickets)');
+      expect(board).toContain(`(no tickets)\nunread (${String(count)}): `);
       expect(board).not.toContain('warnings:');
     }
     await everyTool(frontier, 'telegram', 'T30');

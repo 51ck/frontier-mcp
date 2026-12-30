@@ -6,6 +6,7 @@ import { frontierOf } from '../frontier.ts';
 import { fullNameOf, indexNames, type Names } from '../names.ts';
 import { flat, onOneLine, onOneLineOrFlat } from '../one-line.ts';
 import { groupedDiagnostics } from './diagnostics.ts';
+import { unreadLine } from './unread.ts';
 
 export const getBoardInputSchema = z.strictObject({
   effort: z.string().describe('Effort slug, as reported by list_efforts.'),
@@ -68,7 +69,7 @@ export function renderBoard(board: Board): string {
   else if (effort.specOpening !== undefined) lines.push(labelled('spec', effort.specOpening));
 
   if (tickets.length === 0) {
-    lines.push('', '(no tickets)');
+    lines.push('', '(no tickets)', ...unreadLine([effort], 'for this Effort'));
     appendWarnings(lines, collectWarnings(board));
     return lines.join('\n');
   }

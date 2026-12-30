@@ -63,10 +63,11 @@ export interface HeaderDocOptions {
  * there is no such layer. Callers see none of it: every method answers as
  * though it had just read.
  */
-export interface DirectoryDiagnostics {
-  readonly slug: string;
+export interface DirectoryDiagnostics extends Pick<
+  Effort,
+  'slug' | 'ticketCount' | 'diagnostics' | 'unread'
+> {
   readonly effort: boolean;
-  readonly diagnostics: readonly Diagnostic[];
 }
 
 export interface StorageDriver {

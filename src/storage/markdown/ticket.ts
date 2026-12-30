@@ -24,7 +24,7 @@ export interface TicketFile {
 /**
  * What one file in a Ticket location is (ADR 0009): a Ticket, a marked file
  * excluded for its faults, an unmarked file worth a suggestion, or nothing the
- * tracker has a word for — a README, notes — which is ignored silently.
+ * tracker has a word for — a README, notes — which is counted and never named.
  */
 export type Classified =
   | { readonly kind: 'ticket'; readonly ticket: TicketSummary }

@@ -66,7 +66,7 @@ takes keys of your choosing.
 
 | Tool | Use when |
 | --- | --- |
-| `list_efforts` | Orient — list Efforts with Ticket counts, header doc kinds, and Frontier size; `excluded=N` and `unmarked=N` when an Effort holds files that are not Tickets (see [Diagnostics](#diagnostics)). A repository with no `.scratch/` at all gets `no tracker here`, the marker that located the root, and a `start one` line to copy; an empty `.scratch/` still reads `(no efforts)`. The `root:` line ends with the server version (see [Workspace](#workspace)). |
+| `list_efforts` | Orient — list Efforts with Ticket counts, header doc kinds, and Frontier size; `excluded=N`, `unmarked=N` and `unread=N` when an Effort holds files that are not Tickets (see [Diagnostics](#diagnostics)). A repository with no `.scratch/` at all gets `no tracker here`, the marker that located the root, and a `start one` line to copy; an empty `.scratch/` still reads `(no efforts)`. The `root:` line ends with the server version (see [Workspace](#workspace)). |
 | `get_board` | See the whole Effort cheaply — Destination, one summary line per Ticket, Frontier marked. Never returns bodies. |
 | `get_tickets` | Fetch full bodies for specific Tickets, by name or id, after the Board tells you which matter. The header's `blocks=` lists the Tickets naming it in `blocked_by`. `sections` (e.g. `["Acceptance criteria"]`) returns only the `##` sections with those headings, case ignored, under the same header; a Ticket lacking one says `no section: ## <name>`. Text above the first heading is left out, and `Unimported frontmatter` is kept only when named. Given the name of an excluded file, returns its diagnostics. |
 | `create_tickets` | Publish a breakdown in one call. You give each Ticket its `name`, and optionally `tags` and `extra` keys; Edges may name a sibling from the same call. All are written or none. |
@@ -212,20 +212,34 @@ caller's edit.
 
 A claim is compare-and-set: a Ticket another holder has is refused, and of two sessions claiming at
 once one wins. The holder is the `by` string and nothing else, because the server cannot tell two
-sessions apart. **Pass a `by` no other session uses**, such as `claude-7f3a`: the agent's name and a
-few random characters, chosen once and kept for the whole session. A bare `claude` or `codex-ship`
-is the same holder in every session that passes it.
+sessions apart. **Pass a `by` no other session uses**, and keep it for the whole session. A bare
+`claude` or `codex-ship` is the same holder in every session that passes it.
+
+The instructions the server sends when your session starts give the form:
+`<agent name>-<6 characters>-<4 random characters>`. The server draws the six once per process. Copy
+them as given and add the last four yourself.
+
+If you see no such instructions, because your client does not pass them on or the server is not
+loaded, use `<agent name>-<8 characters>` and take the eight from a command such as
+`openssl rand -hex 4`. Do not make them up: models asked for random characters often write the same
+ones. If you cannot run a command, ask the user for a suffix. Without the server, the same string
+goes in `claimed_by`.
 
 A claim of a Ticket already `claimed` by the same `by` succeeds and adds a line, giving the time it
 had until then:
 
 ```
-already held by claude-7f3a since 2026-11-30T10:00:00.000Z
+already held by claude-f0413a-k7q2 since 2026-11-30T10:00:00.000Z
 ```
 
-If you did not claim it earlier in this session, another session passing the same `by` may be
-working on it: check before you start. The time is left out when the stored `claimed_at` is missing
-or is not a date. A fresh claim has no such line.
+**If this session did not make that claim, stop at this line.** Another session passes the same `by`
+and may be working on the Ticket, and your call has just renewed its claim. Do not start, and do not
+`release` it: that would drop the other session's claim. Take another Ticket under a new `by`, or
+ask. Conversations that a client runs through one server process get the same six characters, so
+only the four each one adds tell them apart, and those can match.
+
+The time is left out when the stored `claimed_at` is missing or is not a date. A fresh claim has no
+such line.
 
 A re-claim sets `claimed_at` to now, and is the only thing that renews a claim: a comment or a tick
 does not. A Board flags a claim older than 24 hours as stale and never releases it, so re-claim a
@@ -241,9 +255,11 @@ claimed while blocked by: T9 (open), cache? (no such Ticket), beta.auth (dropped
 A blocker shows as on a Board, `T9@beta` or `beta.auth` from another Effort; `duplicated` marks a
 name several files have, which holds until all of them are resolved. The line names ten and counts
 the rest. A re-claim shows it too, below the `already held` line, and a claim of a takeable Ticket
-has neither. Unless the claim was deliberate, `release` it and take a Ticket from the Frontier. The
-line is computed from the server's cached view of the other Tickets, or from a fresh read when the
-same call changes Edges, which are then judged as the call left them.
+has neither. If the claim is this session's own and was not deliberate, `release` it and take a
+Ticket from the Frontier. Below an `already held` line for a claim this session did not make, stop
+as described above and release nothing. The line is computed from the server's cached view of the
+other Tickets, or from a fresh read when the same call changes Edges, which are then judged as the
+call left them.
 
 ## Diagnostics
 
@@ -268,7 +284,12 @@ rest; `check_tracker` lists every one. `get_tickets` on a name the file would ha
 `NN-` prefix, or `<effort>.<stem>` — returns the diagnostics, for a suggestion as for an exclusion,
 and `update_ticket` on it refuses with them. A linked `map.md` or `spec.md` is reported on the
 Board and by `check_tracker` only. Fix the file by hand; the server never
-repairs, marks or moves one. Any other unmarked Markdown — a README, notes — is ignored silently.
+repairs, marks or moves one. Any other unmarked Markdown — a README, notes — has no diagnostic.
+
+While an Effort holds no Ticket, `list_efforts` (`unread=N`), `get_board` and `check_tracker` count
+the other unmarked `.md` files in its `issues/` on one `unread` line. FrontierMCP does not read them,
+so its answer about that Effort may be incomplete: read those files directly.
+
 An Effort directory that is a symbolic link is not an Effort: nothing reads or writes through it,
 and every Board names it in one `symlinked-effort` warning line.
 
@@ -417,8 +438,8 @@ Used by `/wayfinder`. The **Map** is a file with one **child** file per Ticket.
   `type:` recording which wayfinder type it is.
 - **Blocking**: the `blocked_by` list. A Ticket is unblocked when every Ticket it lists is `resolved`.
 - **Frontier**: Tickets that are `open`, unblocked, and unclaimed. A Board lists blockers first.
-- **Claim**: set `status: claimed` with a `claimed_by` no other session uses and `claimed_at`, and
-  save, before any work.
+- **Claim**: set `status: claimed` with a `claimed_by` no other session uses (see
+  [Claims](#claims)) and `claimed_at`, and save, before any work.
 - **Resolve**: append the answer under `## Answer`, set `status: resolved` and a one-line
   `answer_gist`, then add the pointer line to the Map's Decisions-so-far.
 - **Rule out of scope**: set `status: dropped` with a `dropped_reason`, and add the line to the Map's

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Effort, TicketSummary } from '../domain.ts';
 import { onOneLine } from '../one-line.ts';
 import { filesWith } from './diagnostics.ts';
+import { unreadIn, unreadLine } from './unread.ts';
 import { workspaceLine } from './workspace-line.ts';
 
 /**
@@ -42,12 +43,15 @@ export function renderEfforts(
       const size = takeable.get(effort.slug) ?? 0;
       const excluded = filesWith(effort.diagnostics, 'excluded');
       const unmarked = filesWith(effort.diagnostics, 'suggestion');
+      const unread = unreadIn(effort);
       lines.push(
         `${onOneLine(effort.slug)}  tickets=${effort.ticketCount}  docs=${docs}  frontier=${String(size)}` +
           (excluded > 0 ? `  excluded=${String(excluded)}` : '') +
-          (unmarked > 0 ? `  unmarked=${String(unmarked)}` : ''),
+          (unmarked > 0 ? `  unmarked=${String(unmarked)}` : '') +
+          (unread > 0 ? `  unread=${String(unread)}` : ''),
       );
     }
+    lines.push(...unreadLine(efforts, 'for an Effort showing unread=N'));
   }
 
   return lines.join('\n');
