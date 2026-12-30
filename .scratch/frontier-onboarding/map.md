@@ -46,6 +46,7 @@ workspace model, which the onboarding tool's write path depends on.
 - [T100 — Install docs move to the 0.5.0 pin](issues/07-T100-install-docs-move-to-the-0-5-0-pin.md) — README and the installation guide pin 0.5.0 and its bootstrap tarball; the 0.5.0 preview bootstrap was measured on macOS arm64 only, and apply, Windows, Linux, the literal PowerShell command, Bun and Deno are stated as not re-measured
 - [T107 — Setup's Claude Code path and doctor miss higher-precedence scopes and some config shapes](issues/08-T107-setup-s-claude-code-path-and-doctor-miss-higher.md) — Preview and --apply name every local-scope or .mcp.json entry that outranks user scope. The doctor shares the .mcp.json walk, reads every Codex TOML form, and names an approval that starts nothing. The local key was measured on macOS; Windows is unverified and its criterion stays unticked. Commit 53ac0e5.
 - [setup-pins-current — The recommended setup installs the current release, and stale install text goes](issues/setup-pins-current.md) — The recommended setup downloads the 4.1.0 bootstrap and installs the 4.1.0 server in both documents; preview and --apply were run on macOS arm64, --apply also on Linux arm64, and the stale pre-1.0, revision 2 and T99 passages are gone
+- [unmarked-tracker-silent — Whether an Effort whose files are all unmarked says so](issues/unmarked-tracker-silent.md) — Both: the README states the limit, and an Effort with no Ticket but unmarked .md files says so in one line; built as frontier-v1.unmarked-files-line
 <!-- /GENERATED -->
 
 ## Not yet specified

@@ -3,9 +3,10 @@ frontier: ticket
 title: Whether an Effort whose files are all unmarked says so
 kind: decision
 type: grilling
-status: open
+status: resolved
 triage: ready-for-human
 blocked_by: []
+answer_gist: "Both: the README states the limit, and an Effort with no Ticket but unmarked .md files says so in one line; built as frontier-v1.unmarked-files-line"
 ---
 
 Found by the backlog audit of 2026-12-29, against 4.1.0; the leftover of T79.
@@ -24,6 +25,14 @@ Recommended: both. The second costs nothing on an Effort that has Tickets.
 ## Acceptance criteria
 
 - [ ] The maintainer's choice is recorded, and ADR 0009 is amended if it changes
+
+## Answer
+
+Both parts of the recommendation. The README half is in `frontier-v1.readme-first-screen`, the product half is `frontier-v1.unmarked-files-line`, which amends ADR 0009.
+
+Taken on 2026-12-30 by the analyst thread, not by the maintainer directly. The maintainer had delegated bringing the README and the server to a usable state the same day and can overturn it. What settled it: with the text from `frontier-v1.server-instructions`, an agent on a stock tracker trusted the empty answer and never opened the files, so silence now misleads more than before.
+
+The criterion stays unticked: the choice is the analyst's, and ADR 0009 is amended by the build Ticket, not here.
 
 ## Comments
 
