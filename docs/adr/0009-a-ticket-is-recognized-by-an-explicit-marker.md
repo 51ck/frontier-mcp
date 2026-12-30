@@ -3,7 +3,7 @@
 Supersedes [ADR 0007](./0007-conversion-is-lazy-and-foreign-is-a-conformance-predicate.md) and
 amends [ADR 0008](./0008-a-ticket-is-named-by-its-path.md) for 3.0. Decided by the owner on Ticket
 T79, built as `ticket-contract.explicit-ticket-marker`. Amended on 2026-12-30 by
-`frontier-v1.unmarked-files-line`: see "An Effort with no Ticket says what it did not read".
+`frontier-v1.unmarked-files-line`: see "An Effort with no Ticket counts the files it does not show".
 
 A file is a Ticket when it is a `.md` file directly in `<storage>/<effort>/issues/` and its
 frontmatter fence carries the top-level key `frontier: ticket`. The marker has no version. Every
@@ -65,17 +65,24 @@ would have — its id, or its stem bare or as `<effort>.<stem>` — return or re
 diagnostics. A linked Header doc is diagnosed on the Board and by `check_tracker`, not by
 `list_efforts`, `get_tickets` or `update_ticket`.
 
-**An Effort with no Ticket says what it did not read.** Other unmarked Markdown was first ignored
-silently everywhere. A tracker the engineering skills wrote without this server is made of such files
-alone, so it read as empty, and an agent told to trust the tools reported that nothing was ready. Now,
-while an Effort holds no Ticket, `list_efforts`, `get_board` and `check_tracker` say in one line how
-many unmarked `.md` files its `issues/` holds, that FrontierMCP does not read them, and that the agent
-should read them itself. The count leaves out the files a diagnostic already reports; where one of
-those lacks the marker line too, the line says "other `.md` files". It also leaves out a `.md` in
-`issues/` that is a symbolic link, which is neither followed nor diagnosed. No such file is named or
-quoted, it still has no diagnostic, and it is still never a Ticket. Beside a Ticket the same files
-stay unmentioned, taken for a README or notes. One that is not is still reachable: the server's
-instructions send an agent to the files when the tools do not show the Ticket it was asked for.
+**An Effort with no Ticket counts the files it does not show.** Other unmarked Markdown was first
+ignored silently everywhere. A tracker the engineering skills wrote without this server is made of
+such files alone, so it read as empty, and an agent told to trust the tools reported that nothing
+was ready. Now, while an Effort holds no Ticket, `list_efforts`, `get_board` and `check_tracker` say
+in one line how many unmarked `.md` files its `issues/` holds, and that the agent should read them
+itself. The scan does open each one, to tell that it is not a Ticket, but the tools show only the
+number; the line's "does not read" means no more than that. Over several Efforts it is still one
+line, with their total: `list_efforts` also shows each Effort's own count as `unread=N`, and
+`check_tracker` over the whole workspace names each Effort with its count in the line. Only a
+regular file the server could open is counted, and not one a diagnostic already reports. The line
+says "other `.md` files" only when a diagnostic names the key `frontier`, as for a look-alike or a
+wrong marker value: that file lacks the marker line too. An `unreadable` file is diagnosed and not
+counted, and does not change the line. A `.md` in `issues/` that is a symbolic link is neither
+followed, counted nor diagnosed. No such file is named or quoted, it still has no diagnostic, and it
+is still never a Ticket. Beside a Ticket the same files stay unmentioned, taken for a README or
+notes. One that is not is still reachable: the server's instructions send an agent to the files when
+the tools do not show the Ticket it was asked for. The count is optional at the storage seam: with a
+driver that leaves it out, nothing is said.
 
 **Nothing is auto-modified.** No file is normalized, migrated, marked or moved by the server.
 `create_tickets` writes the marker as the first frontmatter line. `migrate_effort`, which wrote

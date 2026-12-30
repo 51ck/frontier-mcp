@@ -215,7 +215,7 @@ export function firstNamed(entries: readonly string[], separator: string): strin
   return shown.slice(0, NAMED).join(separator) + (rest > 0 ? ` and ${String(rest)} more` : '');
 }
 
-/** The field each lifecycle Status requires, as the tracker doc states it. */
+/** The field each lifecycle Status requires, as the tracker reference states it. */
 const LIFECYCLE_FIELDS: readonly (readonly [
   Status,
   string,

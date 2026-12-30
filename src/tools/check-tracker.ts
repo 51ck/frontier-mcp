@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Effort, FieldDefinition, TrackerContract } from '../domain.ts';
 import { onOneLine } from '../one-line.ts';
 import { renderDiagnostic } from './diagnostics.ts';
-import { unreadIn, unreadLine } from './unread.ts';
+import { unreadIn, unreadLine, type Counted } from './unread.ts';
 
 export const checkTrackerInputSchema = z.strictObject({
   effort: z
@@ -34,7 +34,7 @@ function fieldLine(field: FieldDefinition): string {
 
 /**
  * The contract alone, the part every call returns whatever the workspace
- * holds. The tracker doc carries this text verbatim, pinned by a test.
+ * holds. The tracker reference carries this text verbatim, pinned by a test.
  */
 export function renderContract(contract: TrackerContract): string {
   const fence = '`'.repeat(
@@ -60,7 +60,7 @@ export function renderContract(contract: TrackerContract): string {
 
 export function renderCheck(
   contract: TrackerContract,
-  found: readonly Pick<Effort, 'slug' | 'ticketCount' | 'diagnostics' | 'unread'>[],
+  found: readonly (Pick<Effort, 'slug'> & Counted)[],
   effort: string | undefined,
 ): string {
   const diagnostics = found.flatMap(entry => entry.diagnostics);
@@ -77,7 +77,7 @@ export function renderCheck(
     effort === undefined
       ? `for ${found
           .filter(entry => unreadIn(entry) > 0)
-          .map(entry => `${onOneLine(entry.slug)} (${String(entry.unread)})`)
+          .map(entry => `${onOneLine(entry.slug)} (${String(unreadIn(entry))})`)
           .join(', ')}`
       : 'for this Effort';
   return [renderContract(contract), ...findings, ...unreadLine(found, whom)].join('\n');

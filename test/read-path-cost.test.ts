@@ -544,7 +544,7 @@ describe('the cost of what a claim says', () => {
     const fresh = own(await claim());
     expect(fresh.split('\n')).toHaveLength(3);
 
-    // Measured: 15 tokens for the holder the tracker doc gives as its example.
+    // Measured: 15 tokens for the holder the tracker reference gives as its example.
     const again = own(await claim());
     const line = again.split('\n').at(-1) ?? '';
     expect(line).toMatch(/^already held by claude-7f3a since \S+Z$/);
