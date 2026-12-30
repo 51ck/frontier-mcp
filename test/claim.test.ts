@@ -212,6 +212,41 @@ describe('what a claim says', () => {
     expect(text).not.toContain('already held');
   });
 
+  it('takes an open Ticket from a holder a hand edit left on it', async () => {
+    const { root, frontier } = await heldTicket({
+      status: 'open',
+      claimed_by: 'agent-gone',
+      claimed_at: '2026-11-30T10:00:00.000Z',
+    });
+
+    const text = await frontier.call('update_ticket', { id: 'T1', claim: { by: 'agent-7' } });
+
+    expect(text).not.toContain('already held');
+    const onDisk = await readFile(fileFor(root), 'utf8');
+    expect(onDisk).not.toContain('agent-gone');
+    expect(onDisk).not.toContain('2026-11-30');
+    expect(onDisk).toContain('status: claimed');
+    expect(onDisk.match(/^claimed_by: .*$/gm)).toEqual(['claimed_by: agent-7']);
+    expect(onDisk.match(/^claimed_at: \d{4}-\d{2}-\d{2}T.*$/gm)).toHaveLength(1);
+  });
+
+  it.each(['resolved', 'dropped'])(
+    'refuses a %s Ticket for its Status, not for a holder left on it',
+    async status => {
+      const { root, frontier } = await heldTicket({ status, claimed_by: 'agent-gone' });
+      const before = await readFile(fileFor(root), 'utf8');
+
+      const error = await frontier.callExpectingError('update_ticket', {
+        id: 'T1',
+        claim: { by: 'agent-7' },
+      });
+
+      expect(error).toContain(`T1 is already ${status}, so there is nothing to claim.`);
+      expect(error).not.toContain('agent-gone');
+      expect(await readFile(fileFor(root), 'utf8')).toBe(before);
+    },
+  );
+
   it('follows the Edges line of a re-claim that also changes them', async () => {
     const { frontier } = await heldTicket({
       status: 'claimed',

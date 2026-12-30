@@ -416,6 +416,7 @@ describe('packaging', () => {
     )?.[0];
 
     expect(section).toMatch(/unless git ignores it\.$/);
+    expect(section?.replace(/^## .*\n/, '').match(/\S+/g)?.length).toBeLessThanOrEqual(80);
     expect(shipped(SHORT)).toContain(`\n\n${section}\n\n## What a skill asks for\n`);
     expect(shipped('README.md')).toContain(`${section}\n\`\`\``);
   });

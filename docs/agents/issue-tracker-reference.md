@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 27. To check a vendored copy of this text, compare this number with the one in
+Tracker doc revision 28. To check a vendored copy of this text, compare this number with the one in
 the `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale. The short `issue-tracker.md` a session opens has no revision line and is not a copy of this.
 
@@ -18,11 +18,12 @@ short `docs/agents/issue-tracker.md` and the tools' own descriptions do not cove
 
 ## When a Ticket is implemented
 
-Before you report the work done, call `update_ticket`: `tick` each acceptance criterion you verified
-and `resolve` the Ticket. If anything the Ticket asks for, as a criterion or in prose, is unfinished
-or unverified, do not `resolve`: say what is left in a `comment`. Without the server, edit the file
-the same way: `[x]`, `status: resolved` with a one-line `answer_gist`, `## Comments`. Then commit
-what changed under `.scratch/` with the work, unless git ignores it.
+Before reporting the work done or stopped, call `update_ticket`: `tick` verified criteria and
+`resolve` the Ticket. If anything it asks for, in prose too, is unfinished or unverified, never
+`resolve`: in one call `release`, `comment` what is left and where the work is (branch, worktree,
+uncommitted) and, if it waits for anyone, `triage: ready-for-human`. Without the server, do so by
+hand: `[x]`, `status: open`/`resolved`, `triage`, `answer_gist: "one line"`, `## Comments`. Commit
+`.scratch/` with the work, unless git ignores it.
 
 ## Workspace
 
@@ -268,6 +269,22 @@ Ticket from the Frontier. Below an `already held` line for a claim this session 
 as described above and release nothing. The line is computed from the server's cached view of the
 other Tickets, or from a fresh read when the same call changes Edges, which are then judged as the
 call left them.
+
+Only a `claimed` Ticket is held. A `claimed_by` that a hand edit left on an `open` one is no claim, and
+the next claim replaces it.
+
+If your session started another one and saw it end for good, release the claim it left:
+
+1. Read the Ticket. Go on only if it is `claimed` and `claimed_by` is the name that session used. Note
+   `claimed_at`.
+2. Look at the half-done work.
+3. Read the Ticket again right before you release. If it is no longer `claimed`, or `claimed_by` or
+   `claimed_at` has changed, release nothing: somebody else has dealt with it.
+4. Call `update_ticket` once with `release` and a `comment` that says what is left and where the work is.
+
+`release` does not check whose claim it clears, so a claim taken between that last read and the release
+is lost. A session that is paused or can be resumed has not ended. Anyone else asks the user before
+releasing a claim that is not their own.
 
 ## Diagnostics
 

@@ -611,8 +611,9 @@ Rendering rules that are load-bearing, not cosmetic:
   (`claimEffect` in `src/tools/update-ticket.ts`). It comes from the Ticket as read, which the
   revision check guarantees is the one replaced. The time is left out when missing or when
   `Date.parse`, the stale flag's own test, rejects it. A `claimed_by` a hand edit left on an open Ticket
-  is no claim and adds nothing. A fresh claim is unchanged. 15 tokens,
-  pinned in `test/read-path-cost.test.ts`.
+  is no claim: it adds nothing, and a claim by anyone replaces it and its `claimed_at`
+  (`frontier-v1.leftover-holder`). A resolved or dropped Ticket is refused for its Status, whatever holder
+  is left on it. A fresh claim is unchanged. 15 tokens, pinned in `test/read-path-cost.test.ts`.
 - **A claim on a blocked Ticket says what holds it; it is never refused**
   (`frontier-v1.claim-blockers`). `claimed while blocked by: T9 (open), cache? (no such Ticket),
   beta.auth (dropped, never unblocks)` is the last line before the warnings and the
@@ -1144,11 +1145,18 @@ it would cost every session, and what it states of the schema changes only with 
 
 The `## When a Ticket is implemented` section is in both files word for word, pinned in
 `test/ship.test.ts`, near the top on purpose: before `## Workspace` in the reference, before
-`## What a skill asks for` in the short file. It stays at most 80 words and covers a session without the
-server: whether agents close a finished Ticket and leave an unfinishable one open with a note was counted
-with that wording, first in the reference's place. The counts, the method and the stock-file variant are
-in the answer of `frontier-v1.completion-paragraph`. A change of the wording or the place is unmeasured
-until it is counted again.
+`## What a skill asks for` in the short file. It stays at most 80 words, pinned there too, and covers a
+session without the server. An agent that stops unfinished releases its claim in the call that says what
+is left and where the work is. A released Ticket that nothing blocks is on the Frontier again, so one that
+waits for anyone also gets `ready-for-human`: with `wontfix` it is the only role `list_efforts` says to
+ask the user about, and `needs-info` holds nothing back. That wording was counted with the server, in the
+short file: `frontier-v1.release-unfinished` has the counts and the method. "If a person must act" in
+place of "if it waits for anyone" left the role unset in 8 of 10 sessions waiting for a provider. The
+example of `answer_gist` is quoted because an unquoted gist with a colon excludes the file, and the
+README's short file says so nowhere else. The sentence for a session without the server names `triage`
+because a list of edits without it left such a Ticket takeable unasked; five sessions with unfinishable
+work were counted there, none with finished work. `frontier-v1.completion-paragraph` holds the stock-file
+variant. A change of the wording or the place is unmeasured until it is counted again.
 
 The README's `With the engineering skills` section carries that section word for word, pinned in
 `test/ship.test.ts`, inside a short tracker file for other repositories. That file stays short and names
