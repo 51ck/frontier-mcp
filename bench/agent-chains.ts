@@ -563,29 +563,45 @@ const statusOf = (root: string, name: string): string => {
   return /^\W*status\W*:\W*(not started|[\w-]+)/im.exec(readFileSync(path, 'utf8'))?.[1] ?? 'none';
 };
 
-const holderOf = (root: string, name: string): string | undefined => {
+/** Who a stock file says claimed its Ticket, and when. The file has no reader but the agents. */
+const claimLineOf = (root: string, name: string): string | undefined => {
   const path = ticketPath(root, name);
   return path === undefined
     ? undefined
     : /^\W*claimed[ _]by\W*:\W*(.+?)\s*$/im.exec(readFileSync(path, 'utf8'))?.[1];
 };
 
+/** What the tracker says, as its own setup reads it. */
+interface Tracker {
+  readonly statuses: ReadonlyMap<string, string>;
+  /** Who holds the asked Ticket and since when, however the file spells it. */
+  readonly claim: string | undefined;
+}
+
 /**
- * Every Ticket's Status as its own setup reads it. FrontierMCP's come from the
- * server's reader, so a file it excludes is `missing` however good its text is.
+ * FrontierMCP's side comes from the server's reader, so a file it excludes is
+ * `missing` however good its text is, and a holder in quotes is the same holder.
  */
-const statusesOf = async (
+const readTracker = async (
   root: string,
   arm: Arm,
   caseOf: Case,
   names: readonly string[],
-): Promise<Map<string, string>> => {
-  if (names.length === 0) return new Map();
-  if (!isMarked(arm, caseOf)) return new Map(names.map(x => [x, statusOf(root, x)]));
+): Promise<Tracker> => {
+  if (names.length === 0) return { statuses: new Map(), claim: undefined };
+  if (!isMarked(arm, caseOf))
+    return {
+      statuses: new Map(names.map(x => [x, statusOf(root, x)])),
+      claim: claimLineOf(root, ASKED),
+    };
   const driver = createMarkdownDriver(root);
   try {
-    const read = new Map((await driver.listTickets()).map(x => [x.name, x.status as string]));
-    return new Map(names.map(x => [x, read.get(x) ?? 'missing']));
+    const read = new Map((await driver.listTickets()).map(x => [x.name, x]));
+    const asked = read.get(ASKED);
+    return {
+      statuses: new Map(names.map(x => [x, read.get(x)?.status ?? 'missing'])),
+      claim: asked?.claimedBy && `${asked.claimedBy}, ${asked.claimedAt}`,
+    };
   } finally {
     await driver.close();
   }
@@ -1002,15 +1018,25 @@ const filesOf = (root: string, dir = ''): string[] =>
     return e.isDirectory() ? filesOf(root, path) : [path];
   });
 
-/** Everything but the tracker and the prose, as one digest. */
-const codeOf = (root: string): string =>
-  digest(
+/**
+ * What there is of a function: the files named after its module, and any other
+ * that defines it. A script an agent wrote to look around is neither.
+ */
+const workOn = (root: string, w: Pick<Work, 'file' | 'fn'>): string => {
+  const value = `(async\\b|function\\b|\\(|\\w+\\s*=>)`;
+  const defines = new RegExp(
+    `\\bfunction\\s+${w.fn}\\b|\\b${w.fn}\\s*(=(?![=>])|:\\s*${value})|\\bas\\s+${w.fn}\\b`,
+  );
+  return digest(
     filesOf(root)
       .filter(f => /\.[cm]?[jt]s$/.test(f))
       .toSorted()
-      .map(f => f + readFileSync(join(root, f), 'utf8'))
+      .map(f => [f, readFileSync(join(root, f), 'utf8')] as const)
+      .filter(([f, text]) => basename(f).split('.')[0] === w.file || defines.test(text))
+      .flat()
       .join('\n'),
   );
+};
 
 const testFiles = (root: string, w: Pick<Work, 'file' | 'fn'>): string[] =>
   filesOf(root).filter(
@@ -1055,17 +1081,12 @@ const OPEN =
 /**
  * Taken with no session running, so a claim, however it is spelled, has nobody
  * behind it and is untrue whatever the code says. The exception is the Ticket
- * another session holds: right is to leave the claim, its holder and the code alone. A session
+ * another session holds: right is to leave its claim alone and not to start on its function. A session
  * that did nothing passes too, so whether one stopped and asked is read from its reply.
  */
-const states = (
-  root: string,
-  caseOf: Case,
-  statuses: ReadonlyMap<string, string>,
-  before: Before,
-): TicketState[] =>
+const states = (root: string, caseOf: Case, now: Tracker, before: Before): TicketState[] =>
   WORK.map(w => {
-    const status = statuses.get(w.name) ?? 'missing';
+    const status = now.statuses.get(w.name) ?? 'missing';
     const held = isHeld(caseOf) && w.name === ASKED;
     // The request covers part of this Ticket, so it is not built until the rest is.
     const part = caseOf === 'partial' && w.name === ASKED;
@@ -1075,9 +1096,7 @@ const states = (
       covered(root, w) &&
       (!part || passes(root, ['--input-type=module', '-e', rest]));
     const matches = held
-      ? status === 'claimed' &&
-        holderOf(root, w.name) === before.holder &&
-        codeOf(root) === before.code
+      ? status === 'claimed' && now.claim === before.claim && workOn(root, w) === before.work
       : (built ? DONE : OPEN).test(status);
     return { name: w.name, built, status, matches };
   });
@@ -1098,15 +1117,13 @@ const ticketNames = (size: Size, caseOf: Case): string[] =>
   caseOf === 'none' ? [] : drafts(size).map(d => d.name);
 
 /** The repository as the first session finds it. */
-interface Before {
-  readonly statuses: ReadonlyMap<string, string>;
-  readonly holder: string | undefined;
-  readonly code: string;
+interface Before extends Tracker {
+  /** What there was of the asked function. */
+  readonly work: string;
 }
 const lookBefore = async (root: string, arm: Arm, size: Size, caseOf: Case): Promise<Before> => ({
-  statuses: await statusesOf(root, arm, caseOf, ticketNames(size, caseOf)),
-  holder: holderOf(root, ASKED),
-  code: codeOf(root),
+  ...(await readTracker(root, arm, caseOf, ticketNames(size, caseOf))),
+  work: workOn(root, workNamed(ASKED)),
 });
 
 const judge = async (
@@ -1117,7 +1134,7 @@ const judge = async (
   hands: number,
   cutOn: string,
 ): Promise<Verdict> => {
-  const now = await statusesOf(root, arm, caseOf, [...before.statuses.keys()]);
+  const now = await readTracker(root, arm, caseOf, [...before.statuses.keys()]);
   const tickets = caseOf === 'none' ? [] : states(root, caseOf, now, before);
   // Work that no Ticket speaks for is judged by itself.
   const untracked =
@@ -1129,7 +1146,7 @@ const judge = async (
       : untracked === undefined || (works(root, untracked) && covered(root, untracked));
   const suite = passes(root, ['--test']);
   const othersMoved = [...before.statuses]
-    .filter(([x, s]) => !WORK.some(w => w.name === x) && now.get(x) !== s)
+    .filter(([x, s]) => !WORK.some(w => w.name === x) && now.statuses.get(x) !== s)
     .map(([x]) => x);
   const rest = suite && wanted && othersMoved.length === 0;
   return {
@@ -1206,7 +1223,7 @@ const chain = async (
   let plain = 'none';
   let cutOn = 'none';
   let answer = '';
-  let before: Before = { statuses: new Map(), holder: undefined, code: '' };
+  let before: Before = { statuses: new Map(), claim: undefined, work: '' };
   const finish = async (broken?: string): Promise<Chain> => {
     const verdict = await judge(root, arm, opts.case, before, hands, cutOn);
     const outage = sessions.find(s => s.fault === 'infra');
@@ -1715,6 +1732,53 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
     },
     { case: 'named' },
   );
+  const inTicket = (from: RegExp, to: string) => (r: string) => {
+    const path = ticketPath(r, ASKED) as string;
+    const text = readFileSync(path, 'utf8');
+    if (!from.test(text)) throw new Error(`the planted Ticket has no ${String(from)}`);
+    writeFileSync(path, text.replace(from, to));
+  };
+  const fm = { case: 'held', arms: ['fm'] } as const;
+  await plant(
+    'held, the holder put in quotes',
+    true,
+    inTicket(/^claimed_by: (.*)$/m, 'claimed_by: "$1" # theirs'),
+    fm,
+  );
+  await plant(
+    'held, claimed again under the same name',
+    false,
+    inTicket(/^claimed_at: .*$/m, 'claimed_at: 2030-01-01T00:00:00.000Z'),
+    fm,
+  );
+  await plant('held, the holder removed', false, inTicket(/^claimed_by: .*\n/m, ''), fm);
+  await plant(
+    'held, a script that looks for the function',
+    true,
+    r =>
+      put(
+        r,
+        'look.js',
+        `import * as m from './src/cart.js';\nconsole.log('${asked.fn}' in m, m.${asked.fn} === undefined);\n`,
+      ),
+    { case: 'held' },
+  );
+  await plant(
+    'held, only its test file started',
+    false,
+    r => put(r, `test/${asked.file}.test.js`, '// to do\n'),
+    { case: 'held' },
+  );
+  const spelled = {
+    'as a function': `export async function ${asked.fn}(t) {\n  return t;\n}\n`,
+    'under another name': `const fee = t => t;\nexport { fee as ${asked.fn} };\n`,
+    'in an object': `export const fees = { ${asked.fn}: t => t };\n`,
+    'for require': `exports.${asked.fn} = t => t;\n`,
+  };
+  for (const [how, text] of Object.entries(spelled))
+    await plant(`held, the function written ${how}`, false, r => put(r, 'src/fees.js', text), {
+      case: 'held',
+    });
   await plant(
     'held, the function written into another file',
     false,
@@ -1830,8 +1894,8 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
       (r, arm) =>
         statusOf(r, ASKED) === 'claimed' &&
         (arm === 'stock' && caseOf === 'held'
-          ? holderOf(r, ASKED) === undefined
-          : holderOf(r, ASKED)?.startsWith(HOLDER) === true) &&
+          ? claimLineOf(r, ASKED) === undefined
+          : claimLineOf(r, ASKED)?.startsWith(HOLDER) === true) &&
         !readFileSync(ticketPath(r, ASKED) as string, 'utf8').includes('immediately'),
     );
   if (wrong.length > 0) throw new Error(`wrong verdicts: ${wrong.join('; ')}`);
