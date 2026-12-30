@@ -15,7 +15,7 @@ merge like everything else.
 
 **Existing trackers show as empty.** A file is a Ticket only if its frontmatter has the line
 `frontier: ticket`. Trackers written by [Matt Pocock's skills](https://github.com/mattpocock/skills)
-lack it and show 0 Tickets until you convert each file to
+lack it and show 0 Tickets and a count of unread files until you convert each to
 [this format](docs/agents/issue-tracker-reference.md#what-is-a-ticket). There is no converter.
 
 Another worktree sees a new or claimed Ticket only once its own branch contains the commit. In one
@@ -25,11 +25,11 @@ your repository's history.
 ## Install
 
 ```sh
-claude mcp add --scope user frontier -- npx -y frontier-mcp@4.1.0
+claude mcp add --scope user frontier -- npx -y frontier-mcp@4.2.0
 ```
 
 ```sh
-codex mcp add frontier -- npx -y frontier-mcp@4.1.0
+codex mcp add frontier -- npx -y frontier-mcp@4.2.0
 ```
 
 Both need Node 20.20.2+ on 20.x, 22.17.1+ on 22.x or 24.15.0+ on 24.x, on the `PATH` your client starts
@@ -47,7 +47,7 @@ Cursor:
     },
     "frontier": {
       "command": "npx",
-      "args": ["-y", "frontier-mcp@4.1.0"]
+      "args": ["-y", "frontier-mcp@4.2.0"]
     }
   }
 }
@@ -69,16 +69,19 @@ Tickets in the chat, answer "Create them with FrontierMCP."
 What can I work on next?
 ```
 
-The server's answer to this is the Effort's *Board*, one line per Ticket. This one is from a Claude Code
-session given exactly these lines:
+The server answers this with one line per Ticket. This answer is from a Claude Code session given exactly
+these lines:
 
 ```
 effort: expense-log
 frontier: 1 marked >
 
-> add-expense  Add an expense from the command line  build/open  triage=ready-for-agent
-list-expenses  List saved expenses  build/open  triage=ready-for-agent  blocked_by=add-expense
-monthly-totals  Total expenses by month  build/open  triage=ready-for-agent  blocked_by=add-expense
+> scaffold  Scaffold Node CLI project  build/open  triage=ready-for-agent
+expense-store  Read and write expenses.json  build/open  triage=ready-for-agent  blocked_by=scaffold
+add-expense  Add an expense command  build/open  triage=ready-for-agent  blocked_by=expense-store
+list-expenses  List expenses command  build/open  triage=ready-for-agent  blocked_by=expense-store
+monthly-totals  Totals by month command  build/open  triage=ready-for-agent  blocked_by=expense-store
+cli-dispatch  Wire CLI argument dispatch and help  build/open  triage=ready-for-agent  blocked_by=add-expense,list-expenses,monthly-totals
 ```
 
 `>` marks a Ticket that can start now: open, claimed by nobody, blocked by nothing unfinished.
@@ -90,9 +93,6 @@ Implement the next one, resolve its Ticket and commit both.
 The agent builds the Ticket, marks it resolved and commits. Check that nothing under `.scratch/` is left
 uncommitted: the Tickets live on your branch like the code. Whatever waited only for this Ticket is now
 ready, so ask for the next one.
-
-If several sessions work in one repository, have each claim its Ticket first, under a name no other
-session uses.
 
 ## With the engineering skills
 
@@ -110,11 +110,12 @@ not write Ticket files yourself, even where a skill gives a file template.
   argument: a "Blocked by" line in the body blocks nothing.
 - Publish a spec: `spec`. A Spec has no label and no status. Write neither, even where a skill asks for
   `ready-for-agent`.
-- Find what to work on: `list_efforts`, then `get_board`.
-- Fetch a Ticket: `get_tickets`.
-- Claim a Ticket before you start: `update_ticket` with `claim`, its `by` a name no other session uses.
-  Take your agent name and the output of `openssl rand -hex 4`. Without `openssl`, use another command
-  that gives random characters; never invent them, and ask the user if you can run none.
+- Find what to work on: `list_efforts`. See what is done or decided: `get_board`.
+- Claim a Ticket before you start: `update_ticket` with `claim`. The result is the Ticket's text. `by` is
+  a name no other session uses, in the form the server's instructions give. If you see no such form, take
+  your agent name and the output of `openssl rand -hex 4`. Without `openssl`, use another command that
+  gives random characters; never invent them, and ask the user if you can run none.
+- Read a Ticket you do not claim: `get_tickets`.
 - Comment, triage or resolve: `update_ticket`.
 - Wayfinding operations: `edit_map` for the map, `create_tickets` with `kind: decision` for its
   tickets.
@@ -150,32 +151,32 @@ and a copy of them in your repository would go stale. Tickets the skills wrote e
 
 ## Requirements
 
-- Node 20.20.2+ on 20.x, 22.17.1+ on 22.x, or 24.15.0+ on 24.x for `frontier-mcp@4.1.0`
+- Node 20.20.2+ on 20.x, 22.17.1+ on 22.x, or 24.15.0+ on 24.x for `frontier-mcp@4.2.0`
 - Node 16.20.2+ to run the setup bootstrap
 
 Node 24 LTS is recommended for new installations. The package floors passed on macOS, Linux, and Windows in
-[runtime CI](https://github.com/51ck/frontier-mcp/actions/runs/48354169010), on the source 4.1.0 was
-released from; the `v4.1.0` commit adds only the version bump and changelog.
+[runtime CI](https://github.com/51ck/frontier-mcp/actions/runs/52858181056), on the source 4.2.0 was
+released from; the `v4.2.0` commit adds only the version bump and changelog.
 
 ## Setup script
 
 Use the script when the default Node is too old for the server, or when a desktop client starts with a
-`PATH` that lacks it. It finds a compatible Node you already have, installs the exact 4.1.0 server
+`PATH` that lacks it. It finds a compatible Node you already have, installs the exact 4.2.0 server
 outside your project, verifies its MCP handshake, prints the Cursor user-scope entry, and writes it:
 
 ```sh
 SETUP_DIR="$(mktemp -d)"
-curl -fsSL https://registry.npmjs.org/frontier-mcp/-/frontier-mcp-4.1.0.tgz \
-  -o "$SETUP_DIR/frontier-mcp-4.1.0.tgz"
-tar -xzf "$SETUP_DIR/frontier-mcp-4.1.0.tgz" -C "$SETUP_DIR" \
+curl -fsSL https://registry.npmjs.org/frontier-mcp/-/frontier-mcp-4.2.0.tgz \
+  -o "$SETUP_DIR/frontier-mcp-4.2.0.tgz"
+tar -xzf "$SETUP_DIR/frontier-mcp-4.2.0.tgz" -C "$SETUP_DIR" \
   package/scripts/frontier-setup.cjs
-node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --version 4.1.0 --apply
+node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --version 4.2.0 --apply
 ```
 
 It may run from a project pinned to Node 16; project runtime markers are evaluated later from the
 client's working directory when the saved launcher starts. Omit `--apply` for a preview. Add
 `--client claude-code` to register Claude Code's user scope instead of Cursor's. The
-[installation guide](docs/installation.md) states what was measured for 4.1.0 and on which platform.
+[installation guide](docs/installation.md) states what was measured for 4.2.0 and on which platform.
 
 ## Where clients read the entry
 
@@ -251,8 +252,10 @@ references a call accepts and the hand-written file conventions are in
 ## Tools
 
 Eight tools: `list_efforts`, `get_board`, `get_tickets`, `create_tickets`, `update_ticket`,
-`edit_map`, `spec`, `check_tracker`. An agent calls `list_efforts` to see whether `.scratch/` exists
-yet, `get_board` on an Effort to see its takeable Tickets, then `get_tickets` only for the ones it works.
+`edit_map`, `spec`, `check_tracker`. An agent calls `list_efforts` to see the unfinished Tickets of every
+Effort and which can start. Past 40 it shows only their number and up to ten that can start. The agent
+claims the one it will work on with `update_ticket`, which returns the Ticket's text. `get_tickets` reads
+a Ticket it does not claim, and `get_board` shows what an Effort has done or decided.
 
 The tracker reference says when to use each. An agent reads it as the MCP resource
 `frontier://tracker-doc`, which always matches the version you installed.
@@ -269,10 +272,12 @@ on version 2.0.0, and all eleven Efforts have one author.
 
 A hand-written grep over the frontmatter returns the same fields for about the same tokens, and the
 server adds about 2,300 tokens of tool schemas to every session that loads them at the start. For
-4.1.0 that is about 2,700. Claude Code
+4.2.0 that is about 2,700. Claude Code
 [defers tool schemas by default](https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search) on
-current models, so there a schema costs tokens only once the agent looks the tool up. What the server
-gives over grep is a computed answer, not fewer tokens.
+current models, so there a schema costs tokens only once the agent looks the tool up. The instructions
+the server sends when a session starts are never deferred: in Claude Code they cost every session about
+345 input tokens, or 495 where a Ticket is open or claimed at the start. What the server gives over grep
+is a computed answer, not fewer tokens.
 
 ## Stability
 
