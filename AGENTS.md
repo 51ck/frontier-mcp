@@ -1122,11 +1122,16 @@ The tracker document is two files, both in the package:
   without it; the sessions that showed so are in `frontier-v1.short-tracker-doc`, and changed wording is
   unmeasured. Without the server, four wordings failed there: an unquoted `title` in the example (a
   title with a colon then excludes its file), no form for `claimed_by`, no word that missing tools mean
-  working by hand, and no word that the format beats a skill's own template.
+  working by hand, and no word that the format beats a skill's own template. Two rules stay in it because
+  without them it was false or unsafe: read a file when no tool shows it, since a file without the marker
+  is not served, and edit by hand only while no other session writes, since a hand edit has no revision
+  check.
 - `docs/agents/issue-tracker-reference.md` is the full text, and what `frontier://tracker-doc` serves.
   The short file points to it by that resource and by its raw GitHub address on `master`, never by a
   relative path: a consumer copies the short file alone, and a session without the server cannot open a
   resource. So moving the reference breaks every copy; the test pins the address to the shipped path.
+  The resource matches the installed version and the file on `master` may be newer, so the README, which
+  pins a published version, never presents the linked file as what the resource serves.
 
 `Tracker doc revision <n>` stands at the top of the reference alone, pinned in form only by
 `test/ship.test.ts`; raise it by hand whenever the reference's contract changes. The short file has none:

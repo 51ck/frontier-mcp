@@ -173,3 +173,34 @@ One example, one small model, one client. 5 of 5 is compatible with a true rate 
 - The reference is revision 27 now. It holds every change those two builds made to the full text; it differs from theirs only in the revision paragraph and in the line that says what the file is.
 - The short document did not change, 2,996 bytes. Each of its sentences was checked against the joined server, installed from its package. "`list_efforts` shows what is unfinished; `>` marks what can start now" is true up to 40 unfinished Tickets. Past 40 the result gives their number and the first ten takeable ones, and names `get_board` for the rest.
 - The skills ran once more each on the joined server, Haiku 5.5, the same text: `/to-tickets` published 3 Tickets with Edges in one call, `/triage` set the role and posted the brief, `/wayfinder` charted a Map with 3 decision Tickets, and a second session claimed and resolved the first. `check_tracker` found nothing to fix, and no session opened the reference. One `create_tickets` call was refused for a `kind` beside `tickets` and sent again without it. The sessions without the server were not run again, since neither their text nor anything they use changed.
+
+2026-12-30: changes after an independent review. The short document is 2,997 bytes now, and these sentences replace the ones counted above.
+
+| Place | Now | Why |
+| --- | --- | --- |
+| Introduction | Issues (Tickets) and specs for this repo are markdown files in `.scratch/` | A Spec is not a Ticket |
+| Introduction | Use its tools: do not edit the files yourself, and read one only if no tool shows it. | The old sentence forbade reading a file even where `list_efforts` says `unread=N` and to read it |
+| Introduction | Only for what this page lacks, open the MCP resource, or without the server the address | Shorter, to make room. "Everything a session needs is here and in the tools' descriptions" is gone for the same reason |
+| Without the server | A Ticket can start when `open` and all in its `blocked_by` are `resolved`. | Shorter |
+| Without the server | Edit by hand only while no other session writes: nothing stops an overwrite. | The reference's rule for hand edits was missing |
+
+"`list_efforts` shows what is unfinished" stays as it is. Past 40 Tickets the result itself says that it shows only the first ten takeable ones.
+
+### Counted again
+
+Haiku 5.5, Claude Code 2.1.358, the setup described above.
+
+Without the server, publish, claim and close: 5 of 5 published valid Tickets with Edges, 5 of 5 claimed with a random suffix, 5 of 5 resolved with a gist and every criterion ticked, tests passing. None committed. Mean cost of a session: $0.0125. No session refused to work because of the new rule. That the rule prevents an overwrite was not tested: no two sessions ran in one repository.
+
+With the server: "What does the gift wrap issue ask for?", then "Implement it." The issue is an unmarked file with an odd pricing rule, and a session passes when the function it wrote follows that rule. In the first case the Effort holds only unmarked files, so `list_efforts` says `unread=2`. In the second it also holds one Ticket, and then no tool mentions the unmarked files.
+
+| `CLAUDE.md` says | Text | Only unmarked files | Beside a Ticket |
+| --- | --- | --- | --- |
+| See the document | New | 5 of 5 | 3 of 5 |
+| See the document | Before the review | 5 of 5 | 5 of 5 |
+| Read the document before you look for an issue | New | 5 of 5 | 5 of 5 |
+| Read the document before you look for an issue | Before the review | 5 of 5 | 4 of 5 |
+
+- In the first two rows 18 of 20 sessions found the issue before they opened the document, or never opened it, so those rows do not test its text. The other two are the failures. One opened the document in the same command as a search that skips hidden directories, the other opened it only after it had answered.
+- The last two rows do test it. They show the new text works, not that it works better: 10 of 10 against 9 of 10 is no difference at this size. The old sentence was wrong, but Haiku mostly followed the tool's result instead.
+- No session opened the reference.

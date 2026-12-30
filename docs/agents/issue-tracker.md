@@ -1,11 +1,10 @@
 # Issue tracker: FrontierMCP
 
-Issues and specs for this repo are Tickets: markdown files in `.scratch/`, served by the MCP server
-`frontier`. Use its tools and do not read or edit the files yourself. If they are missing, work by
-hand as the last section says. Everything a session needs is here and in the tools' descriptions.
-The reference is the MCP resource `frontier://tracker-doc`, or without the server
-<https://raw.githubusercontent.com/51ck/frontier-mcp/master/docs/agents/issue-tracker-reference.md>:
-open it only for what this page does not cover.
+Issues (Tickets) and specs for this repo are markdown files in `.scratch/`, served by the MCP server
+`frontier`. Use its tools: do not edit the files yourself, and read one only if no tool shows it. If
+the tools are missing, work by hand as the last section says. Only for what this page lacks, open the
+MCP resource `frontier://tracker-doc`, or without the server
+<https://raw.githubusercontent.com/51ck/frontier-mcp/master/docs/agents/issue-tracker-reference.md>.
 
 ## Working on a Ticket
 
@@ -64,5 +63,5 @@ blocked_by: [token-store]
 
 Quote text as above. `status` is `open`, `claimed` (with `claimed_at`, and as `claimed_by` your agent
 name and the output of `openssl rand -hex 4`), `resolved` (with `answer_gist`) or `dropped` (with
-`dropped_reason`). A Ticket can start when it is `open` and every Ticket in its `blocked_by` is
-`resolved`.
+`dropped_reason`). A Ticket can start when `open` and all in its `blocked_by` are `resolved`.
+Edit by hand only while no other session writes: nothing stops an overwrite.

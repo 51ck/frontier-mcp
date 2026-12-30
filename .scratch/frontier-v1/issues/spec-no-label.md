@@ -9,7 +9,7 @@ blocked_by: []
 
 ## The problem
 
-`/to-spec` ends with "publish it to the project issue tracker. Apply the `ready-for-agent` triage label". A Spec here is one opaque document: `spec` takes no triage or status argument, and nothing reads a label written into the text. `docs/agents/issue-tracker.md`, which the server serves as `frontier://tracker-doc`, does not say so. Its only instruction for the skill is the row "write or read the Spec | `spec`".
+`/to-spec` ends with "publish it to the project issue tracker. Apply the `ready-for-agent` triage label". A Spec here is one opaque document: `spec` takes no triage or status argument, and nothing reads a label written into the text. `docs/agents/issue-tracker-reference.md`, which the server serves as `frontier://tracker-doc`, does not say so. Its only instruction for the skill is the row "write or read the Spec | `spec`".
 
 ## Evidence
 

@@ -253,9 +253,11 @@ Eight tools: `list_efforts`, `get_board`, `get_tickets`, `create_tickets`, `upda
 `edit_map`, `spec`, `check_tracker`. An agent calls `list_efforts` to see whether `.scratch/` exists
 yet, `get_board` on an Effort to see its takeable Tickets, then `get_tickets` only for the ones it works.
 
-The [tracker reference](docs/agents/issue-tracker-reference.md) says when to use each. An agent reads it
-as the MCP resource `frontier://tracker-doc`, so no repository needs a copy of it. Nothing updates one
-that was made; compare its revision number with the resource's.
+The tracker reference says when to use each. An agent reads it as the MCP resource
+`frontier://tracker-doc`, which always matches the version you installed.
+[The copy on `master`](docs/agents/issue-tracker-reference.md) can describe changes that are not
+released yet. No repository needs a copy of its own. Nothing updates one that was made; compare its
+revision number with the resource's.
 
 ## Token cost
 
