@@ -372,3 +372,7 @@ or `.git` file or directory. A Git worktree's `.git` file makes that worktree it
 Pass `root` on a tool call to serve another directory, or set `FRONTIER_ROOT` in the server
 environment for a fixed non-standard layout. The launch working directory is fixed for the process;
 opening a different worktree requires `root`, `FRONTIER_ROOT`, or a server restart.
+
+What to type to the agent is under [First use](../README.md#first-use) in the README, and
+[With the engineering skills](../README.md#with-the-engineering-skills) has the tracker file those
+skills need.
