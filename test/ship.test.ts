@@ -370,6 +370,18 @@ describe('packaging', () => {
     expect(readme).toContain('The pin is the version you get');
   });
 
+  it('gives the engineering skills the completion section the tracker document has', () => {
+    // The README's copy is pasted into other repositories, and its wording was
+    // measured as the tracker document's.
+    const [readme, doc] = ['README.md', 'docs/agents/issue-tracker.md'].map(path =>
+      readFileSync(join(import.meta.dirname, '..', path), 'utf8'),
+    );
+    const section = doc?.match(/^## When a Ticket is implemented\n[\s\S]*?(?=\n\n## )/m)?.[0];
+
+    expect(section).toMatch(/unless git ignores it\.$/);
+    expect(readme).toContain(`${section}\n\`\`\``);
+  });
+
   it('ships a LICENSE file, not just an SPDX string in the manifest', async () => {
     // package.json's `"license": "MIT"` and the README's one-word License
     // section are declarations; neither is the grant. Without this file
