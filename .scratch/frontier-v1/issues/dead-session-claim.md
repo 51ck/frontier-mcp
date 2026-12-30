@@ -3,7 +3,7 @@ frontier: ticket
 title: A claim whose session has ended says so, instead of blocking the Ticket for a day
 kind: build
 status: open
-triage: ready-for-agent
+triage: ready-for-human
 blocked_by: []
 ---
 
@@ -47,3 +47,5 @@ Constraints:
 Strongest argument against: in an unattended run nobody answers the question, and a killed session then blocks its Ticket until a person looks.
 
 Question for the maintainer: is a run with nobody to ask, such as an overnight loop, a use this has to serve now? If not (recommended), this Ticket is rewritten to the release sentence. If so, the detection is worth another look for that case only, together with a refusal when a holder resolves a Ticket somebody else has claimed.
+
+2026-12-30, orchestrator: held for the maintainer. The question: does a run with nobody to ask, such as an overnight loop, have to recover a killed session's Ticket by itself? Recommended: no. AGENTS.md, User Preferences, already has overnight runs leave existing claims pending. On "no", the Ticket is rewritten with the text and criteria of `docs/research/2026-12-30-dead-session-claims.md` (one release sentence in the tracker doc).
