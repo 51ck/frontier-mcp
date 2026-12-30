@@ -17,10 +17,11 @@ Read this document once at setup. In Cursor it is also available as MCP resource
 
 ## When a Ticket is implemented
 
-Before you report the work done, call `update_ticket`: `tick` each acceptance criterion you verified,
-`resolve` the Ticket, and commit its file under `.scratch/` with the work. If a criterion is not met
-or you could not verify it, leave it unticked, do not `resolve`, say what is left in a `comment`, and
-commit that.
+Before you report the work done, call `update_ticket`: `tick` each acceptance criterion you verified
+and `resolve` the Ticket. If anything the Ticket asks for, as a criterion or in prose, is unfinished
+or unverified, do not `resolve`: say what is left in a `comment`. Without the server, edit the file
+the same way: `[x]`, `status: resolved` with a one-line `answer_gist`, `## Comments`. Then commit
+what changed under `.scratch/` with the work, unless git ignores it.
 
 ## Workspace
 

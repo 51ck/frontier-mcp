@@ -1012,10 +1012,11 @@ hand; regenerate it from `legacy/` by the recipe in its `README.md` if that is r
 `docs/agents/issue-tracker.md` opens with `Tracker doc revision <n>`, pinned in form only by
 `test/ship.test.ts`; raise it by hand whenever the doc's contract changes.
 
-Its `## When a Ticket is implemented` section stands before `## Workspace` on purpose and stays at most
-80 words: whether agents close a finished Ticket and leave an unfinishable one open was counted with
-that wording in that place, and the counts, the method and the stock-file variant are in the answer of
-`frontier-v1.completion-paragraph`. A change of either is unmeasured until it is counted again.
+Its `## When a Ticket is implemented` section stands before `## Workspace` on purpose, stays at most
+80 words, and covers a session without the server: whether agents close a finished Ticket and leave an
+unfinishable one open with a note was counted with that wording in that place. The counts, the method
+and the stock-file variant are in the answer of `frontier-v1.completion-paragraph`. A change of the
+wording or the place is unmeasured until it is counted again.
 
 `test/read-path-cost.test.ts` asserts the spec's token measurements on `legacy/`, what a Board costs
 on `marked/`, and what a Board of named Tickets costs against the same Board rendered in ids. They are the argument for the project
