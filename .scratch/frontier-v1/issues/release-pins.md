@@ -35,7 +35,7 @@ Run as written on macOS arm64 with the published tarball: `docs/research/2026-12
 
 ### Sessions
 
-2026-12-31, Claude Code 2.1.358, Haiku 5.5, `npx -y frontier-mcp@4.2.0` from npm. The rule is in the first comment, written before the first run and not changed. 17 sessions, every one counted, no API error, $0.26 together.
+2026-12-31, Claude Code 2.1.358, Haiku 5.5, `npx -y frontier-mcp@4.2.0` from npm. The rule is in the first comment, written before the first run and not changed. 19 sessions ran: the 17 the rule names and two more for the last row. Every one is counted, and the 19 cost $0.26 together. The client reported no error in the 15 sessions of the first-use, `/to-tickets` and `/implement` series. For the other four that flag was not printed before the transcripts were deleted; each ran to its end and passed its check.
 
 | Series | Result |
 | --- | --- |
@@ -74,7 +74,7 @@ Trade-offs now says that a tracker without the marker also shows a count of unre
 ### What still names 4.1.0
 
 - `docs/installation.md`, one sentence: the setup commands were last run on Linux with 4.1.0. No Docker engine was running for this Ticket.
-- `AGENTS.md`: a driver written against 4.1.0, and the two wordings that failed on it.
+- `AGENTS.md`, three places: a driver written against 4.1.0, the pointer to the counts on 4.1.0 in `frontier-v1.readme-quick-start`, and the two wordings that failed on it.
 - Dated research, `CHANGELOG.md` and older Tickets, which are records. `pnpm-lock.yaml` names another package's version.
 
 ### Not run
