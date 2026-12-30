@@ -15,7 +15,7 @@ import type { TicketSummary } from './domain.ts';
 import { frontierOf } from './frontier.ts';
 import { indexNames } from './names.ts';
 import { onOneLine, withPathsOnOneLine } from './one-line.ts';
-import { createDriverRegistry } from './driver-registry.ts';
+import { createDriverRegistry, type DriverRegistry } from './driver-registry.ts';
 import { createMarkdownDriver } from './storage/markdown/driver.ts';
 import type { StorageDriver, TicketWriteResult } from './storage/driver.ts';
 import { NoSuchMap, NoSuchTicket, RevisionMismatch } from './storage/driver.ts';
@@ -103,18 +103,26 @@ function readPackageVersion(): string {
  * Every session pays for it: 200 tokens, as bytes over four, is the ceiling,
  * and a client's wrapping comes on top.
  *
+ * A workspace holding an unfinished Ticket gets one passage more, up to 270 in
+ * all, for a request that names no Ticket. No other workspace gets it: an agent
+ * spends rounds finding out that it does not apply, up to 40% of a small
+ * session's cost in pilots, and the server already knows.
+ *
  * It names arguments because a model may call a deferred tool without loading
  * its schema first. `session` is random per server process, because models told
  * to invent random characters were measured inventing the same ones, and two
  * sessions sharing a `by` are one holder. The agent adds characters of its own
  * for a client that serves several conversations from one process.
  */
-function serverInstructions(session: string): string {
+function serverInstructions(session: string, unfinishedTickets: boolean): string {
+  const unnamed = unfinishedTickets
+    ? `Asked to add or fix program behaviour, not docs, with no Ticket named, first look on the Board for an open one that describes it, and claim that. If none does, just build. Do only what was asked: if the Ticket wants more, never \`resolve\`; \`comment\` what is left with \`release: true\`.\n`
+    : '';
   return `These tools serve the Tickets in a repository's \`.scratch/\`. Asked about a Ticket, a Ticket id, or what to work on next, call them first. Do not list, search or read \`.scratch/\` yourself:
 - By id or name: \`get_tickets { ids: [...] }\`.
 - By topic, or what is next: \`list_efforts\`, then \`get_board { effort }\`; \`>\` marks what is takeable.
 Only if they show no Tickets, or not the one asked for, read the files: unmarked ones are not served.
-In a checkout the session did not start in, pass its path as \`root\` on every call.
+${unnamed}In a checkout the session did not start in, pass its path as \`root\` on every call.
 Before work, \`update_ticket { id, claim: { by } }\`, \`by\` being \`<agent name>-${session}-<4 random characters>\` all session. If another holds it, do not start: take another or ask.
 When done, before reporting, \`update_ticket\`: \`tick\` each criterion you verified, and \`resolve\`.`;
 }
@@ -146,11 +154,18 @@ export interface CreateServerOptions {
 }
 
 export interface FrontierMCP {
+  /**
+   * Built on first access, which fixes the instructions its handshake sends, so
+   * `await warmUp()` comes first. Destructuring `server` from the result of
+   * `createFrontierMCP()` is such an access: it loses the part for a workspace
+   * with an unfinished Ticket, and nothing reports it.
+   */
   readonly server: McpServer;
   /**
-   * Warm the driver for the session's own workspace. Calls resolve their own
-   * workspace anyway, so a failure here is not fatal — it only forfeits the
-   * warm start.
+   * Scan the session's own workspace, before `server` is first read. Calls
+   * resolve their own workspace anyway, so a failure here is not fatal — it
+   * forfeits the warm start and the part of the instructions that only a
+   * workspace holding an unfinished Ticket gets.
    */
   warmUp(): Promise<void>;
   /** Close every open driver and the transport. */
@@ -178,25 +193,11 @@ function now(): string {
   return new Date().toISOString();
 }
 
-export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMCP {
-  const context: WorkspaceContext = {
-    cwd: options.cwd ?? process.cwd(),
-    env: options.env ?? process.env,
-  };
-  const registry = createDriverRegistry(
-    options.createDriver ??
-      (root =>
-        createMarkdownDriver(root, {
-          ...(options.watcherDebounceMs === undefined
-            ? {}
-            : { watcherDebounceMs: options.watcherDebounceMs }),
-          ...(options.watcherPerDirectory === undefined
-            ? {}
-            : { watcherPerDirectory: options.watcherPerDirectory }),
-        })),
-    workspaceDirectory,
-  );
-
+function buildServer(
+  context: WorkspaceContext,
+  registry: DriverRegistry,
+  unfinishedTickets: boolean,
+): McpServer {
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     // `listChanged` is stated on both rather than defaulted: v2 advertises a
@@ -207,7 +208,7 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
     // update that never comes.
     {
       capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
-      instructions: serverInstructions(randomBytes(3).toString('hex')),
+      instructions: serverInstructions(randomBytes(3).toString('hex'), unfinishedTickets),
     },
   );
 
@@ -632,15 +633,48 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
     },
   );
 
+  return server;
+}
+
+export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMCP {
+  const context: WorkspaceContext = {
+    cwd: options.cwd ?? process.cwd(),
+    env: options.env ?? process.env,
+  };
+  const registry = createDriverRegistry(
+    options.createDriver ??
+      (root =>
+        createMarkdownDriver(root, {
+          ...(options.watcherDebounceMs === undefined
+            ? {}
+            : { watcherDebounceMs: options.watcherDebounceMs }),
+          ...(options.watcherPerDirectory === undefined
+            ? {}
+            : { watcherPerDirectory: options.watcherPerDirectory }),
+        })),
+    workspaceDirectory,
+  );
+
+  // The SDK takes the instructions at construction and has no setter, so the
+  // server is built on first use, after the warm-up scan that decides them.
+  let unfinishedTickets = false;
+  let server: McpServer | undefined;
+
   return {
-    server,
+    get server() {
+      server ??= buildServer(context, registry, unfinishedTickets);
+      return server;
+    },
     async warmUp() {
-      const workspace = resolveWorkspace(undefined, context);
-      await registry.forWorkspace(workspace).listEfforts();
+      const driver = registry.forWorkspace(resolveWorkspace(undefined, context));
+      const [, tickets] = await Promise.all([driver.listEfforts(), driver.listTickets()]);
+      unfinishedTickets = tickets.some(
+        ticket => ticket.status === 'open' || ticket.status === 'claimed',
+      );
     },
     async close() {
       registry.closeAll();
-      await server.close();
+      await server?.close();
     },
   };
 }

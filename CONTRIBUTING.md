@@ -47,9 +47,10 @@ to avoid.
 5. With the first release after 4.1.0, make these edits to `README.md` together with the pins, then
    delete this step. 4.1.0 lacks the instructions a later server sends when a session starts, and the
    line counting files it did not read.
-   - Token cost: add what those instructions cost a session, about 345 input tokens in Claude Code
-     (measured in `frontier-v1.server-instructions`). They are paid even where schemas are deferred,
-     which the section's last sentences do not say.
+   - Token cost: add what those instructions cost a session, about 345 input tokens in Claude Code,
+     or 435 where a Ticket is `open` or `claimed` when the session starts (measured in
+     `frontier-v1.server-instructions` and `frontier-v1.plain-request-board`). They are paid even where
+     schemas are deferred, which the section's last sentences do not say.
    - First use: the advice to claim under a name no other session uses. The instructions now tell the
      agent to do that, so it can go. Keep the first typed line as it is unless a new wording is run:
      without FrontierMCP named in it, an agent on 4.1.0 sometimes only listed the Tickets.
