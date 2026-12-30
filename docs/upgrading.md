@@ -36,8 +36,7 @@ Once marked, a file must also validate. One that does not — an unknown `status
 YAML that does not parse — is counted `excluded=N` and named on the Board with its fault, and
 `get_tickets` on its name gives the detail. A hand edit carries no revision check, so mark files
 while no session is writing to the tracker. Replace a vendored copy of the tracker document with the
-short `docs/agents/issue-tracker.md` the installed package ships; the `frontier://tracker-doc` resource
-returns the full reference it points to.
+`docs/agents/issue-tracker.md` the installed package ships.
 
 ## Upgrading from 1.x
 

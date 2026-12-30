@@ -4,14 +4,14 @@ title: The tracker document a session opens is short, and the reference is a fil
 kind: build
 status: claimed
 triage: ready-for-agent
-blocked_by: []
+blocked_by: [unfinished-list]
 claimed_by: builder-9e396061
 claimed_at: 2026-12-30T18:17:18.208Z
 ---
 
 Evidence: `frontier-launch.shorter-session`.
 
-The setup puts a link to `docs/agents/issue-tracker.md` into `CLAUDE.md`. Opus 5.6 follows it in 15 of 18 sessions. The document is 34 KB, about 12,000 tokens when it is read whole. Sessions of one kind compared, two at work side by side cost $0.38 each with it and $0.26 with the short one; where the client cut the output short the saving is smaller. The stock document is 2 KB. This alone makes FrontierMCP dearer than stock files on Opus.
+The setup puts a link to `docs/agents/issue-tracker.md` into `CLAUDE.md`. Opus 5.6 follows it in 15 of 18 sessions. The document is 34 KB, about 12,000 tokens when it is read whole. Sessions of one kind compared, two at work side by side cost $0.38 each with it and $0.26 with the short one; where the client cut the output short the saving is smaller. The stock document is 2 KB. In the few chains below it is the difference between dearer than stock files and slightly cheaper; that is an indication, not a proven figure.
 
 | Opus 5.6, 62 Tickets, against stock files | Cost, warm | Cost, cold | Time |
 | --- | --- | --- | --- |
@@ -167,3 +167,9 @@ The charting run also resolved five of its six Tickets at once, although the ski
 ### Limits
 
 One example, one small model, one client. 5 of 5 is compatible with a true rate as low as 48% (95% interval). `/triage` was not run to `wontfix`, nor `/wayfinder` to ruling a Ticket out. The document says `list_efforts` shows what is unfinished with `>` marks: that becomes true with `unfinished-list`, and these sessions ran on a server without it.
+
+2026-12-30: joined with `unfinished-list` and `claim-returns-body`. This replaces three statements in the record above.
+
+- The reference is revision 27 now. It holds every change those two builds made to the full text; it differs from theirs only in the revision paragraph and in the line that says what the file is.
+- The short document did not change, 2,996 bytes. Each of its sentences was checked against the joined server, installed from its package. "`list_efforts` shows what is unfinished; `>` marks what can start now" is true up to 40 unfinished Tickets. Past 40 the result gives their number and the first ten takeable ones, and names `get_board` for the rest.
+- The skills ran once more each on the joined server, Haiku 5.5, the same text: `/to-tickets` published 3 Tickets with Edges in one call, `/triage` set the role and posted the brief, `/wayfinder` charted a Map with 3 decision Tickets, and a second session claimed and resolved the first. `check_tracker` found nothing to fix, and no session opened the reference. One `create_tickets` call was refused for a `kind` beside `tickets` and sent again without it. The sessions without the server were not run again, since neither their text nor anything they use changed.

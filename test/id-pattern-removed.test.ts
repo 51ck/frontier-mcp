@@ -163,7 +163,7 @@ describe('what the tools write', () => {
     const { root, frontier } = await start(guards);
 
     expect(await frontier.call('list_efforts')).toMatch(
-      /^root: .*\nalpha {2}tickets=1 .*\nbeta {2}tickets=2 .*$/,
+      /^root: .*\nalpha {2}tickets=1 .*\nbeta {2}tickets=2 .*\n\n/,
     );
     expect(await frontier.call('get_board', { effort: 'alpha' })).not.toContain('warnings:');
 
@@ -179,7 +179,7 @@ describe('what the tools write', () => {
       ].toSorted(),
     );
     expect(await frontier.call('list_efforts')).toMatch(
-      /^root: .*\nalpha {2}tickets=2 .*\nbeta {2}tickets=2 .*\ngamma {2}tickets=1 .*$/,
+      /^root: .*\nalpha {2}tickets=2 .*\nbeta {2}tickets=2 .*\ngamma {2}tickets=1 .*\n\n/,
     );
   });
 });

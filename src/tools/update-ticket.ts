@@ -137,8 +137,8 @@ export const updateTicketInputSchema = updateTicketFields.superRefine((input, co
 });
 
 export const updateTicketDescription =
-  'Change one Ticket. Lifecycle: claim, resolve with a one-line gist, drop with a reason, reopen ' +
-  'with a reason, or release a claim — at most one of those per call. Graph: replace the Edges, ' +
+  'Change one Ticket. Lifecycle: claim (returns the full text; no get_tickets first), resolve ' +
+  'with a one-line gist, drop with a reason, reopen with a reason, or release a claim — at most one of those per call. Graph: replace the Edges, ' +
   'or add and remove some, refused if they close a cycle. Identity: title, kind, and type. Annotations: triage role, tags, a ' +
   'comment, adding or ticking acceptance criteria, setting extra keys or dropping them; these touch no part of the graph. Any of the four groups ' +
   'may accompany the others or stand alone.';
@@ -548,6 +548,11 @@ export function claimEffect(
     holds.length === 0 ? undefined : `claimed while blocked by: ${firstNamed(holds, ', ')}`,
   ].filter(line => line !== undefined);
   return lines.length === 0 ? undefined : lines.join('\n');
+}
+
+/** In place of the text a claim returns, when the read after the write did not give it. */
+export function claimTextUnread(reason: string): string {
+  return `claimed, but its text could not be read, so call get_tickets: ${proseOnOneLine(reason)}`;
 }
 
 /**

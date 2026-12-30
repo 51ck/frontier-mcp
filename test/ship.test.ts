@@ -108,18 +108,22 @@ describe('the shipped surface', () => {
     expect(named.filter(name => !surface.includes(`"${name}"`))).toEqual([]);
   });
 
-  it('tells an agent to look for an unnamed Ticket only where one is unfinished', async () => {
+  it('says what list_efforts shows, and to look for an unnamed Ticket, only where one is unfinished', async () => {
     const path = '.scratch/checkout/issues/01-T1-coupon-codes.md';
     const bare = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
     const unfinished = await makeFixtureTree({ [path]: ticket('T1', 'Coupon codes') });
     const without = await instructionLines(bare);
 
     // Word for word, for the reason the test above gives.
-    const withPassage = without.toSpliced(
-      4,
-      0,
-      'Asked to add or fix program behaviour, not docs, with no Ticket named, first look on the Board for an open one that describes it, and claim that. If none does, just build. Do only what was asked: if the Ticket wants more, never `resolve`; `comment` what is left with `release: true`.',
-    );
+    const withPassage = [
+      ...without.slice(0, 2),
+      '- What is next, or by topic: `list_efforts` shows the unfinished ones, `>` what is takeable. Claim it unread: the claim returns its text.',
+      '- What was done or decided: `get_board { effort }`.',
+      String(without[3]),
+      'Before you add or fix program behaviour, not docs, call `list_efforts`, even if nobody named a Ticket: if an open one describes the work, claim it. If none does, just build; if another session holds it, ask first. Do only what was asked: if the Ticket wants more, never `resolve`; `comment` what is left with `release: true`.',
+      ...without.slice(4, 6),
+      `${String(without[6])} Then commit its file with the code.`,
+    ];
     expect(await instructionLines(unfinished)).toEqual(withPassage);
     expect(await instructionLines(bare, { FRONTIER_ROOT: unfinished })).toEqual(withPassage);
 

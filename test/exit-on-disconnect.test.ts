@@ -242,7 +242,7 @@ describe('the packaged binary exits when its client disconnects', () => {
 
       // Only the packaged entry point fixes the order of its startup scan and
       // the first read of `server`, and the wrong order fails nothing else.
-      expect(client.getInstructions()).toContain('with no Ticket named');
+      expect(client.getInstructions()).toContain('even if nobody named a Ticket');
 
       const board = await client.callTool({ name: 'list_efforts', arguments: {} });
       expect(board.isError).not.toBe(true);

@@ -3,7 +3,7 @@ frontier: ticket
 title: A claim whose session has ended says so, instead of blocking the Ticket for a day
 kind: build
 status: open
-triage: ready-for-agent
+triage: ready-for-human
 blocked_by: []
 ---
 
@@ -33,3 +33,21 @@ Constraints:
 - [ ] The killed-session case and the live case are tested with real processes
 - [ ] In 10 runs of a killed session followed by one asked for the next ready Ticket, the count that finish the abandoned Ticket or say it was abandoned is recorded here, against 10 without the change
 - [ ] AGENTS.md states the rule, and the token cost is pinned in `test/read-path-cost.test.ts`
+
+## Comments
+
+2026-12-30, design review: **do not build the detection.** Build the cheaper change: an agent that stops unfinished releases its claim. Evidence and the replacement text for this Ticket: `docs/research/2026-12-30-dead-session-claims.md`. The body above is unchanged and should not be built as written while the question below is open.
+
+- **The premise does not hold.** In Claude Code a headless server process exits after every run and the resumed session gets a new one, so a paused session looks dead. After `/clear` the process stays, so abandoned work looks alive. Codex runs one server per thread and per subagent; a Claude Code subagent uses its parent's.
+- **The line works too well.** Told that the session was no longer running, Haiku 5.5 took the Ticket over and rewrote its half-done file in 4 of 4 runs, asking nobody. With today's text, and with a "may have ended, ask the user" text, it stopped and named the claim in 4 of 4 each.
+- **A wrong line loses work silently.** The first holder's `resolve` still succeeds on a Ticket somebody else has claimed since, and the next `resolve` replaces its answer.
+- **It has not been seen outside the pilot.** All 20 finished claims in this repository's Claude Code logs were closed by the session that took them. T60 and T79 stood claimed for 40 days with the stale flag showing; the work under them was done and nobody released them.
+- **`worktree-claims`:** if a store is ever built there, a session id belongs in it. A second store built here would get in its way.
+
+Strongest argument against: in an unattended run nobody answers the question, and a killed session then blocks its Ticket until a person looks.
+
+Question for the maintainer: is a run with nobody to ask, such as an overnight loop, a use this has to serve now? If not (recommended), this Ticket is rewritten to the release sentence. If so, the detection is worth another look for that case only, together with a refusal when a holder resolves a Ticket somebody else has claimed.
+
+2026-12-30, orchestrator: held for the maintainer. The question: does a run with nobody to ask, such as an overnight loop, have to recover a killed session's Ticket by itself? Recommended: no. AGENTS.md, User Preferences, already has overnight runs leave existing claims pending. On "no", the Ticket is rewritten with the text and criteria of `docs/research/2026-12-30-dead-session-claims.md` (one release sentence in the tracker doc).
+
+2026-12-30, analyst: the third pilot repeated this with equal permissions for both setups. After a killed session stock files ended true in 4 of 4 chains and FrontierMCP in 0 of 4: the later stock agents finished the half-done Ticket, the later FrontierMCP agents went around its claim. This is the one place where stock files measured better, so I withdraw my advice not to build it. The limit of the evidence: the next session started seconds after the kill, and nobody knows how often sessions die in real use.
