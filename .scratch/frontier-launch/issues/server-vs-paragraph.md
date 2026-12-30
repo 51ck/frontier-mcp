@@ -44,7 +44,7 @@ Haiku 5.5, on drafts of the instructions.
 | 12 Tickets | 1.01 [0.98, 1.05] | 1.00 [0.95, 1.04] | 0.90 [0.86, 0.94] |
 | 62 Tickets | 0.94 [0.89, 1.04] | 0.97 [0.91, 1.07] | 0.83 [0.75, 0.94] |
 
-- Ordinary chains fully true: stock 10 of 10, FrontierMCP 9 of 10. The one miss was a wrong field name in the code, not the tracker; the Ticket now names the field. Both setups are at the ceiling, so ordinary work cannot show a truer tracker.
+- Ordinary chains fully true: stock 10 of 10, FrontierMCP 9 of 10. The one miss was a wrong field name in the code, not the tracker; the Ticket now names the field. Both pass rates are high. Ten chains a setup are too few to say that the two do not differ, only that a large gap is unlikely.
 - Interrupted chains fully true: stock 4 of 4, FrontierMCP 0 of 4. The killed session's claim stayed, and every later agent went around it (`frontier-v1.dead-session-claim`).
 - Where FrontierMCP's money goes: a session makes five or six tracker requests one after another, Efforts, Board, Ticket, claim, resolve and a commit of its own, and each sends the whole context again.
 - The floor: the same small task with no tracker at all costs $0.0039 a session, against $0.0092 to $0.0097 per finished Ticket with one. Only the part above the floor can shrink, and in larger tasks it is a smaller share of the whole.
@@ -62,7 +62,7 @@ Gaps open in the harness during this pilot, closed since: free-text Status words
 | FrontierMCP, the version of `unfinished-list` | three Efforts | 8 of 8 |
 | FrontierMCP, the version of `unfinished-list` | one Effort | 2 of 2 |
 
-The two setups were mostly run on different layouts, so this is not yet a like for like comparison.
+This is not yet a like for like comparison, and the figures are not to be quoted. The setups were mostly run on different layouts. And the stock Ticket said `Blocked by: None (can start immediately)` beside `Status: claimed`: those are the words of the `/to-tickets` template, but they invite an agent to go on, and a FrontierMCP Ticket has no such line. No agent gave them as a reason, two mentioned that the Ticket had no blockers. The harness leaves them out of these cases now, and both setups are to be run again.
 
 Every stock agent saw `claimed`. In the second row all ten went on and told the user of the claim afterwards. Their reasons differ: 8 of 10 mention that there is no second worktree or branch, 6 that the claim names nobody, 6 that it is in the first commit. A FrontierMCP Ticket carries `claimed_by` and `claimed_at`. This is the first difference in behaviour found for the server, on small numbers and on Haiku only. Not tried: stock files that name the holder, which might do as well. The case `named` of the harness tries it, and it has to run before anything is claimed.
 
@@ -84,7 +84,7 @@ The maintainer set the margins, and on 2026-12-30 changed what follows a loss: i
 
 - [ ] The maintainer has accepted the rule as now worded, before the full run
 - [x] The scenarios and the checker are written before any scored run
-- [x] The pilots show which measures can tell the setups apart: cost and time on ordinary chains, not truth, which is at its ceiling in both
+- [x] The pilots show where a gap is worth looking for: in cost and time on ordinary chains, since truth is high in both setups there
 - [ ] The full run is recorded in a dated document in `docs/research/`, with raw counts and limits
 - [ ] The decision is taken by the rule fixed above
 - [ ] Cost and agent time are reported per finished Ticket and tracker size, with the interval the rule names
