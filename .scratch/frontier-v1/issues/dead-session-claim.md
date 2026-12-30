@@ -2,9 +2,10 @@
 frontier: ticket
 title: A claim whose session has ended says so, instead of blocking the Ticket for a day
 kind: build
-status: open
+status: dropped
 triage: ready-for-human
 blocked_by: []
+dropped_reason: The server cannot tell an ended session from a paused one, and a wrong line loses work; split into release-unfinished, recover-worker-claim and resolve-lost-claim
 ---
 
 ## What was measured
@@ -53,3 +54,5 @@ Question for the maintainer: is a run with nobody to ask, such as an overnight l
 2026-12-30, analyst: the third pilot repeated this with equal permissions for both setups. After a killed session stock files ended true in 4 of 4 chains and FrontierMCP in 0 of 4: the later stock agents finished the half-done Ticket, the later FrontierMCP agents went around its claim. This is the one place where stock files measured better, so I withdraw my advice not to build it. The limit of the evidence: the next session started seconds after the kill, and nobody knows how often sessions die in real use.
 
 2026-12-30, the maintainer answered: yes, agents are sometimes left to work unattended, very autonomously. So a killed session's Ticket has to be recoverable with nobody there to ask, and the rewrite to a release sentence alone no longer covers it. No mechanism was chosen. The body above is still not to be built as written: a wrong "ended" loses the first holder's work silently. A design for the unattended case, and for refusing a holder who resolves a Ticket somebody else has claimed since, is under way. It replaces this Ticket's text or splits it. The role stays `ready-for-human` until then, as a hold.
+
+2026-12-30: the design for unattended runs is `docs/research/2026-12-30-unattended-claims.md`. It keeps detection out of the server and leaves the decision with whoever launched the worker. The work goes on in `release-unfinished`, `recover-worker-claim` and the open question `resolve-lost-claim`.
