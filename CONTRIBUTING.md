@@ -45,8 +45,8 @@ to avoid.
    with. The npm page shows the README as it was when the version was published, so it keeps the
    previous pin until the next release.
 5. With the first release after 4.1.0, make these edits to `README.md` together with the pins, then
-   delete this step. 4.1.0 lacks the instructions a later server sends when a session starts, and the
-   line counting files it did not read.
+   delete this step. 4.1.0 lacks the instructions a later server sends when a session starts and the
+   line counting files it did not read, and its claim does not return the Ticket's text.
    - Token cost: add what those instructions cost a session, about 345 input tokens in Claude Code,
      or 435 where a Ticket is `open` or `claimed` when the session starts (measured in
      `frontier-v1.server-instructions` and `frontier-v1.plain-request-board`). They are paid even where
@@ -54,6 +54,9 @@ to avoid.
    - First use: the advice to claim under a name no other session uses. The instructions now tell the
      agent to do that, so it can go. Keep the first typed line as it is unless a new wording is run:
      without FrontierMCP named in it, an agent on 4.1.0 sometimes only listed the Tickets.
+   - Tools: `get_tickets` "only for the ones it works" is no longer needed before a claim, which returns
+     the Ticket's text. Say that an agent claims the Ticket it will work on, and calls `get_tickets` to
+     read one it does not claim.
    - With the engineering skills: the claim line of the tracker file. It makes a name with `openssl`,
      while the instructions give the form `<agent name>-<6 characters>-<4 random characters>`. Point to
      that form first and keep the command for a client that does not pass the instructions on. This

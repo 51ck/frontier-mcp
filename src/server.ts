@@ -24,6 +24,7 @@ import {
   checkTrackerInputSchema,
   renderCheck,
 } from './tools/check-tracker.ts';
+import { renderDiagnostic } from './tools/diagnostics.ts';
 import {
   createTicketsDescription,
   createTicketsInputSchema,
@@ -190,14 +191,14 @@ function unknownEffort(
   );
 }
 
-/** What `get_tickets` returns for these names, and the Tickets it found. */
+/** What `get_tickets` returns for these names, and the read it was rendered from. */
 async function readText(
   driver: StorageDriver,
   ids: readonly string[],
   sections?: readonly string[],
-): Promise<{ readonly tickets: readonly TicketSummary[]; readonly text: string }> {
-  const { tickets, diagnostics, all } = await driver.readTickets(ids);
-  return { tickets, text: renderTickets(ids, tickets, diagnostics, all, sections) };
+): Promise<Awaited<ReturnType<StorageDriver['readTickets']>> & { readonly text: string }> {
+  const read = await driver.readTickets(ids);
+  return { ...read, text: renderTickets(ids, read.tickets, read.diagnostics, read.all, sections) };
 }
 
 /**
@@ -211,11 +212,17 @@ async function claimedText(
   claimed: TicketSummary,
 ): Promise<string> {
   try {
-    const { tickets, text } = await readText(driver, [address]);
-    // Gone, or excluded by a hand edit, since the write; another Ticket may answer to the name.
-    return tickets.some(({ effort, name }) => effort === claimed.effort && name === claimed.name)
-      ? `\n\n${text}`
-      : `\n${claimTextUnread('it is no longer a valid Ticket there')}`;
+    const { tickets, diagnostics, text } = await readText(driver, [address]);
+    if (tickets.some(({ effort, name }) => effort === claimed.effort && name === claimed.name)) {
+      return `\n\n${text}`;
+    }
+    // Another Ticket may answer to the name. A file that cannot be opened is
+    // diagnosed under its filename, so one named by its id has no Diagnostic here.
+    const why = (diagnostics.get(address) ?? []).map(renderDiagnostic).join('; ');
+    const notFound =
+      'the read after the write did not find this Ticket; ' +
+      'check_tracker lists files the server cannot use';
+    return `\n${claimTextUnread(why || notFound)}`;
   } catch (error) {
     const shown = withPathsOnOneLine(error);
     return `\n${claimTextUnread(shown instanceof Error ? shown.message : String(shown))}`;

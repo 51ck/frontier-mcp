@@ -33,9 +33,11 @@ A session that starts a Ticket reads it with `get_tickets` and then claims it: t
 
 The bytes are compared with a `get_tickets` call in `test/claim.test.ts` for a Ticket with an id, one named by its file, one with Unimported frontmatter, `blocks=` and tags, and a claim that also comments, ticks, adds a criterion, changes Edges, tags, title and extra keys.
 
-When the read throws, or the Ticket is gone or no longer valid by then, the result is today's plus the last line `claimed, but its text could not be read, so call get_tickets: <reason>`. If the name leads to another Ticket by then, that Ticket's text is not shown.
+When the read throws, or no longer finds the Ticket, the result is today's plus the last line `claimed, but its text could not be read, so call get_tickets: <reason>`. The reason is the error, or the file's Diagnostics when it can no longer be opened or is no longer valid, or that the read did not find the Ticket. A file that cannot be opened is diagnosed under its filename, so for a Ticket named by its `id` only the last of these is said.
 
-The tool description gained ` (returns the full text; no get_tickets first)`.
+When the claimed Ticket no longer answers to the name and another does, that other text is not shown. When both answer, because a duplicate appeared after the write, both texts are returned under the `carried by 2 Tickets` line, as `get_tickets` does.
+
+The tool description gained ` (returns the full text; no get_tickets first)`. The prototypes behind `frontier-launch.shorter-session` left that description as it was, so their sessions did not measure this wording.
 
 ### Measured cost, bytes over four
 

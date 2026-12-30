@@ -1,4 +1,4 @@
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -476,7 +476,7 @@ async function richWork() {
 }
 
 /** A driver whose read after a claim finds what `after` left. */
-async function claimThen(after: (root: string) => Promise<void>) {
+async function claimThen(after: (root: string) => Promise<void>, id = 'plain') {
   const { root } = await richWork();
   const frontier = await connectFrontier({
     cwd: root,
@@ -492,14 +492,14 @@ async function claimThen(after: (root: string) => Promise<void>) {
       };
     },
   });
-  const text = await frontier.call('update_ticket', { id: 'plain', claim: { by: 'agent-7' } });
+  const text = await frontier.call('update_ticket', { id, claim: { by: 'agent-7' } });
   const lines = text.split('\n');
   expect(lines.slice(0, 3)).toEqual([
     `root: ${root}`,
-    'alpha.plain updated',
+    `${id === 'plain' ? 'alpha.plain' : id} updated`,
     expect.stringMatching(/^status=claimed {2}claimed_by=agent-7 {2}claimed_at=\S+$/),
   ]);
-  return { root, rest: lines.slice(3) };
+  return { root, frontier, rest: lines.slice(3) };
 }
 
 describe('the text a claim returns', () => {
@@ -587,9 +587,36 @@ describe('the text a claim returns', () => {
     expect(await readFile(join(root, ISSUES, 'plain.md'), 'utf8')).toContain('status: claimed');
   });
 
+  const NOT_FOUND =
+    'the read after the write did not find this Ticket; check_tracker lists files the server cannot use';
+
+  it('gives the diagnosis of a file no longer readable or valid', async () => {
+    const path = `${ISSUES}/plain.md`;
+    const sealed = await claimThen(root => chmod(join(root, path), 0o000));
+    expect(sealed.rest).toEqual([
+      `${UNREAD}unreadable (excluded)  ${path}  expected=a file the server can read — ` +
+        'fix its permissions by hand so the server can read it',
+    ]);
+
+    const invalid = await claimThen(root =>
+      writeFile(join(root, path), '---\nfrontier: ticket\n---\n'),
+    );
+    expect(invalid.rest).toHaveLength(1);
+    expect(invalid.rest[0]).toMatch(
+      /: missing-key \(excluded\) .* key=title .*; missing-key \(excluded\) .* key=status /,
+    );
+  });
+
+  it('calls no Ticket invalid when its id does not lead to the unreadable file', async () => {
+    const sealed = await claimThen(
+      root => chmod(join(root, ISSUES, '03-T3-odd-stem.md'), 0o000),
+      'T3',
+    );
+    expect(sealed.rest).toEqual([`${UNREAD}${NOT_FOUND}`]);
+  });
+
   it.each([
     ['removed', (path: string) => rm(path)],
-    ['made invalid', (path: string) => writeFile(path, '---\nfrontier: ticket\n---\n')],
     [
       'removed, and its full name is now another Ticket',
       async (path: string, root: string) => {
@@ -600,7 +627,18 @@ describe('the text a claim returns', () => {
   ])('is that line when the Ticket was %s since the write', async (_, change) => {
     const { rest } = await claimThen(root => change(join(root, ISSUES, 'plain.md'), root));
 
-    expect(rest).toEqual([`${UNREAD}it is no longer a valid Ticket there`]);
+    expect(rest).toEqual([`${UNREAD}${NOT_FOUND}`]);
+  });
+
+  it('is every claimant when another file took the name since the write, as get_tickets', async () => {
+    const { rest, frontier } = await claimThen(root =>
+      writeFile(join(root, ISSUES, '07-plain.md'), named('Second')),
+    );
+
+    expect(rest[1]).toMatch(/^alpha\.plain is carried by 2 Tickets/);
+    expect(rest.slice(1).join('\n')).toBe(
+      await frontier.call('get_tickets', { ids: ['alpha.plain'] }),
+    );
   });
 
   it('is read after the write, never from the cached scan', async () => {

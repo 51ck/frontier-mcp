@@ -622,7 +622,8 @@ Rendering rules that are load-bearing, not cosmetic:
   alike. `readText` in `src/server.ts` is the one read and rendering both use, run after the write and
   never on the cached scan. By then the claim has landed, so nothing there may fail the call: a read
   that throws, or that no longer finds the Ticket, gives the last line `claimed, but its text could not
-  be read, so call get_tickets: <reason>` instead, the reason by `proseOnOneLine`. A refused claim and
+  be read, so call get_tickets: <reason>` instead. The reason is the error, the file's Diagnostics by
+  `renderDiagnostic`, or that the read did not find it, by `proseOnOneLine`. A refused claim and
   every other write return no body. An agent that read first pays for the text twice: a median of 663
   tokens, p90 1518, over this repository's 44 unfinished Tickets on 2026-12-30. The description says so
   in 11 tokens. That and a claim whose text is 368 tokens are pinned in `test/read-path-cost.test.ts`.
