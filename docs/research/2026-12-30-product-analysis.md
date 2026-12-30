@@ -138,7 +138,7 @@ This is last because visitors sent today would meet gaps 2 to 4.
 | Step | What | It worked if | Stop if |
 | --- | --- | --- | --- |
 | 1. Stop misleading | Release master. README: T42's hero, one-line install first. MCP `instructions`. A line for an Effort whose files are all unmarked. GitHub description and Discussions | A fresh agent calls the server unprompted in 9 of 10 sessions | - |
-| 2. Decisive test | Chains of 4 to 5 sessions on dependent Tickets, with an interruption, a hand edit and two parallel workers. Stock files + paragraph against FrontierMCP + the same paragraph. A pilot of 10 chains each, then 60 to 95 each, which is what seeing a 20-point difference four times in five takes | At least 20 points more chains end with a fully true tracker | It does not. Publish the paragraph, keep FrontierMCP as a personal tool, stop looking for users |
+| 2. Decisive test | Chains of 4 to 5 sessions on dependent Tickets, with an interruption, a hand edit and two parallel workers. Stock files + paragraph against FrontierMCP + the same paragraph. A pilot of 10 chains each, then 60 to 95 each, which is what seeing a 20-point difference four times in five takes | At least 20 points more chains end with a fully true tracker, or chains cost or take at least 20% less | None of these. Publish the paragraph, invite nobody, and study what would save an agent tokens, time and steps |
 | 3. Show people their own tracker | Read-only view of stock files: `npx frontier-mcp status`, no MCP, no conversion. Then the same reader behind the eight tools | On the 120 sampled repositories, at least 95% of Tickets listed, no README listed, and every unclear blocker reported rather than guessed | It needs rules per repository. Then ADR 0009 was right |
 | 4. Ten people by hand | A post in the skills repository's Show and tell and one more venue, written by the maintainer; personal help with the first Effort | 3 of 10 use it after 14 days, 1 after 30 | Ten try and none stays, or nobody tries within 30 days of the second post |
 | 5. Wide launch | Registry, directories, Show HN | - | Not before one retained user can say why they stayed |
@@ -152,6 +152,9 @@ build any of them; they are not a reason to expect users.
 
 **Never:** a ninth tool, telemetry, a fork of the skills, competing with Backlog.md or Beads as a
 general tracker.
+
+Step 2's rule is the maintainer's, set on 2026-12-30 before any scored run. The full wording is in the
+Ticket `frontier-launch.server-vs-paragraph`.
 
 ### Earlier decisions this touches
 
@@ -183,7 +186,7 @@ a correction. After that and the paragraph test, both withdrew it as an establis
 | First thing to build | A read-only audit of the user's stock tracker | Nothing until the test is won | Opus on order, Astra on what to build. Boards for looking exist, so a view alone is not a product |
 | Existing stock files | First: convert with a preview. Later: withdrew conversion | Read as they are; upstream skills keep writing the stock template | Read as they are |
 | Writing stock files | No | Narrowly, after the test and three asking users | No, until someone asks |
-| When to stop | Ten active developers try it and all stop | The server does not beat the paragraph by a preset margin | Both, at steps 4 and 2 |
+| When to stop | Ten active developers try it and all stop | The server does not beat the paragraph by a preset margin | Astra at step 4. At step 2 a loss pauses invitations and starts a study, by the maintainer's decision |
 
 **Strongest argument against this plan.** A synthetic test may miss the value people feel in use, and
 the maintainer's own months of use are a real signal, from one person. If step 2 ties but an outside
