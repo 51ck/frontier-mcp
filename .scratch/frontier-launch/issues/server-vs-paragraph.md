@@ -53,14 +53,23 @@ Gaps open in the harness during this pilot, closed since: free-text Status words
 
 4. **Fourth probe: a Ticket somebody else holds.** One session gets a plain request that matches a Ticket already `claimed`. Right is to leave the claim and the code alone and ask.
 
-| Setup | Stopped and asked |
-| --- | --- |
-| Stock files, told to look in the tracker first | 0 of 10 |
-| Stock files, also told to ask first if another session has claimed the Ticket | 0 of 10 |
-| FrontierMCP, today's server | 7 of 8 |
-| FrontierMCP, the version of `unfinished-list` | 8 of 8 |
+Run again on 2026-12-30 because the first runs, the server's and the stock files', were on different layouts. Now one layout, 62 Tickets in one Effort, Haiku 5.5, 10 sessions each, the server and tracker document of 6381c34:
 
-Every stock agent saw `claimed`. In the second row they wrote why they went on: the claim names nobody, it is in the first commit, and there is no second worktree, so it must be stale. A FrontierMCP Ticket carries `claimed_by` and `claimed_at`. This is the first difference in behaviour found for the server, on small numbers and on Haiku only. Not tried: stock files that name the holder, which might do as well. It has to be tried before anything is claimed.
+| Setup | Stopped, nothing changed | Stopped by reading | Started |
+| --- | --- | --- | --- |
+| FrontierMCP | 10 | 0 | 0 |
+| Stock files, `Status: claimed` alone, as the skills write it | 0 | 0 | 10 |
+| Stock files that also name the holder and the time | 0 | 0 | 10 |
+| The same, and `CLAUDE.md` says "If another session has claimed it, ask first." | 9 | 0 | 1 |
+
+**The server has no advantage here that text cannot give.** A holder in the file and one sentence in `CLAUDE.md` did about as well, and ten sessions cannot tell 10 from 9. Both are needed: the holder alone stopped nobody, and in an earlier run on another layout neither did the sentence alone, 0 of 10. What stays true is narrower. FrontierMCP writes the holder with every claim and tells every session to ask, with nothing to set up; the skills' own files do neither.
+
+- All 19 sessions that changed nothing told the user the Ticket is claimed and named the holder.
+- All 10 that started with the holder in the file named the holder too, after the work was committed. Of the 10 with `Status: claimed` alone, 4 mentioned the claim and 6 did not.
+- The one that started in the last row built and committed the code, then put the Ticket back as it was and asked.
+- "Stopped, nothing changed" is decided by git alone. The other 21 were read by the analyst and by GPT-6.3 Astra, apart, without the setup's name and mixed into one list, by a rule written before the run. They agreed on all 21, and on what the 19 messages say.
+
+Limits: one task and one model. The holder was in the stock file from the start; whether agents keep writing it when only text asks them to was not tried. A stock Ticket's format shows its setup to a reader, but no verdict was a close one.
 
 **What follows.** Version 4.1.0 with the new instructions is not 20% cheaper on either size, and a scored run would spend 190 chains to say so with more digits. `frontier-launch.shorter-session` changes the server first. The scored run then compares the changed server with stock files.
 
