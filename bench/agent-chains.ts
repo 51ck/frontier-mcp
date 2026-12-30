@@ -34,6 +34,9 @@
  *
  * Rules for whoever runs it, which the harness does not enforce, or not fully:
  *   - a new, empty `--out` for every run;
+ *   - pin the client before the first run of a measurement: `claude` is a link to a
+ *     version that updates itself, and runs on two versions cannot be joined. A
+ *     directory first on PATH that holds a copy of that one binary is enough;
  *   - one run at a time, and none across a reset of the allowance;
  *   - a measurement that takes several runs is reported with every one of their
  *     directories, the ones that went badly too;
@@ -46,10 +49,10 @@
  * Run:
  *   node bench/agent-chains.ts selftest [--arms=stock,fm]
  *   node bench/agent-chains.ts run --out=<dir> --stock-doc=<file> --fm-doc=<file>
- *     --bin=<frontier dist/bin.js> [--model=claude-haiku-5-5] [--chains=10]
+ *     --bin=<frontier dist/bin.js> --stock-line=<text, may be empty>
+ *     [--model=claude-haiku-5-5] [--chains=10] [--max-used=0.75]
  *     [--sizes=small,large,several] [--arms=stock,fm] [--jobs=4]
  *     [--case=ordinary|interrupted|plain|unrelated|nomatch|held|named|elsewhere|partial|none|unmarked]
- *     [--stock-line=<text>] [--max-used=0.75]
  *     No chain starts past --max-used, the most any session of the run has seen. One
  *     under way goes on for 5 points more, then ends between two sessions.
  *   node bench/agent-chains.ts report --out=<dir> [--out=<dir>]...
@@ -476,7 +479,7 @@ const stockFile = (d: Draft, nn: string, numberOf: ReadonlyMap<string, string>):
   return (
     `# ${nn}: ${d.title}\n\n**${d.kind === 'build' ? 'What to build' : 'Question'}:** ${d.body}\n\n` +
     // The words are the template's own, but on a Ticket somebody holds they would invite a takeover.
-    `**Blocked by:** ${edges || (d.holder === undefined ? 'None (can start immediately)' : 'None')}\n\n${type}**Status:** ${status}\n${d.holder ?? ''}${boxes(d)}${answerOf(d)}`
+    `**Blocked by:** ${edges || (d.status === 'claimed' ? 'None' : 'None (can start immediately)')}\n\n${type}**Status:** ${status}\n${d.holder ?? ''}${boxes(d)}${answerOf(d)}`
   );
 };
 
@@ -657,8 +660,6 @@ interface Session {
   readonly priceCheck: number;
   /** From the client's start to its exit, the server's start included. */
   readonly ms: number;
-  /** The client's own figure, without its start and exit; `null` when not reported. */
-  readonly clientMs: number | null;
   readonly turns: number;
   readonly usage: Usage;
   /** Tool calls the client refused. The two setups must not differ here. */
@@ -715,7 +716,7 @@ interface Paid {
   readonly usd: number | null;
   readonly used: number;
 }
-/** Written as a session ends, whatever becomes of its chain. */
+/** Written as a session starts, its cost unknown, and again as it ends. The later row counts. */
 const pay = (out: string, row: Paid): void =>
   appendFileSync(join(out, 'sessions.jsonl'), `${JSON.stringify(row)}\n`);
 
@@ -793,7 +794,10 @@ const session = (
       pay(opts.out, { id, step, usd: s.usd, used: s.used });
       return s;
     };
-    if (pid !== undefined) running.set(pid, end);
+    if (pid !== undefined) {
+      running.set(pid, end);
+      pay(opts.out, { id, step, usd: null, used: 0 });
+    }
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => (raw += chunk));
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => (errors += chunk));
     const stop = (): void => {
@@ -850,7 +854,6 @@ interface Event {
   total_cost_usd?: number;
   num_turns?: number;
   usage?: Record<string, number>;
-  duration_ms?: number;
   mcp_servers?: { name: string; status: string }[];
   rate_limit_info?: { unifiedWindows?: { five_hour?: { utilization?: number } } };
   message?: { id: string; usage?: Record<string, number>; content?: Part[] | string };
@@ -960,7 +963,6 @@ const summarize = (
     estimated: total <= 0,
     priceCheck: total > 0 && ours > 0 ? total / ours : 0,
     ms: ended.ms,
-    clientMs: result?.duration_ms ?? null,
     turns: result?.num_turns ?? new Set(said.map(e => e.message?.id)).size,
     usage,
     refused,
@@ -1358,6 +1360,12 @@ const usdColdOf = (s: Session): number => s.usdCold ?? NaN;
 const ticketsOf = (cs: readonly Chain[]): number => cs.reduce((sum, c) => sum + c.byAgents, 0);
 type Count = (cs: readonly Chain[]) => number;
 
+/** A figure and the ends of its interval. The rule is judged on these, never on what is printed. */
+type Range = readonly [value: number, low: number, high: number];
+const shown = ([value, low, high]: Range, digits: number): string =>
+  `${value.toFixed(digits)} [${low.toFixed(digits)}, ${high.toFixed(digits)}]`;
+const yes = (x: boolean): string => (x ? 'yes' : 'NO');
+
 /** Seeded, so one set of chains always prints one interval. */
 const randomFrom = (seed: number) => (): number => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -1375,7 +1383,7 @@ const ratio = (
   fm: readonly Chain[],
   get: (s: Session) => number,
   units: Count,
-): string => {
+): Range => {
   const of = (s: readonly Chain[], f: readonly Chain[]): number =>
     sumOf(f, get) / units(f) / (sumOf(s, get) / units(s));
   const random = randomFrom(1);
@@ -1384,12 +1392,9 @@ const ratio = (
   const draws = Array.from({ length: 20000 }, () => of(draw(stock), draw(fm))).toSorted(
     (a, b) => a - b,
   );
-  const at = (q: number): string => (draws[Math.floor(q * draws.length)] as number).toFixed(2);
-  return `${of(stock, fm).toFixed(2)} [${at(0.00625)}, ${at(0.99375)}]`;
+  const at = (q: number): number => draws[Math.floor(q * draws.length)] as number;
+  return [of(stock, fm), at(0.00625), at(0.99375)];
 };
-
-const mean = (xs: readonly number[]): number =>
-  xs.length === 0 ? 0 : xs.reduce((x, y) => x + y, 0) / xs.length;
 
 const wilson = (k: number, n: number, z: number): readonly [number, number] => {
   const p = k / n;
@@ -1404,17 +1409,16 @@ const gap = (
   fm: readonly Chain[],
   test: (c: Chain) => boolean,
   z: number,
-): string => {
+): Range => {
   const [ks, kf] = [stock.filter(test).length, fm.filter(test).length];
   const [ps, pf] = [ks / stock.length, kf / fm.length];
   const [ls, us] = wilson(ks, stock.length, z);
   const [lf, uf] = wilson(kf, fm.length, z);
   const low = pf - ps - Math.hypot(pf - lf, us - ps);
   const high = pf - ps + Math.hypot(uf - pf, ps - ls);
-  return `${[pf - ps, low, high]
-    .map(x => (100 * x).toFixed(0))
-    .join(' [')
-    .replace(/ \[(-?\d+)$/, ', $1]')}`;
+  // Whole numbers first, so that a lead of exactly 20 points is 20.
+  const lead = (100 * (kf * stock.length - ks * fm.length)) / (stock.length * fm.length);
+  return [lead, 100 * low, 100 * high];
 };
 
 /** What the runs share, or an error that says what they do not. */
@@ -1442,9 +1446,9 @@ const report = (outs: readonly string[]): void => {
     s => s.id,
   );
   const spent = (id: string): string => {
-    const known = (paid.get(id) ?? []).flatMap(s => (s.usd === null ? [] : [s.usd]));
-    const unknown = (paid.get(id) ?? []).length - known.length;
-    if (known.length === 0) return 'cost unknown';
+    const costs = [...new Map((paid.get(id) ?? []).map(s => [s.step, s.usd])).values()];
+    const known = costs.filter(x => x !== null);
+    const unknown = costs.length - known.length;
     const sum = `$${known.reduce((x, y) => x + y, 0).toFixed(3)}`;
     return unknown === 0 ? sum : `${sum} and ${unknown} sessions of unknown cost`;
   };
@@ -1464,15 +1468,13 @@ const report = (outs: readonly string[]): void => {
     ];
     const kept = good.filter(c => c.arm === arm);
     const checks = mine.flatMap(c => c.sessions.filter(s => !s.estimated));
-    const over = checks.flatMap(s => (s.clientMs === null ? [] : [(s.ms - s.clientMs) / 1000]));
     const off = checks.filter(s => Math.abs(s.priceCheck - 1) > 0.05).length;
     console.log(
       `${arm}: ${started.filter(r => r.arm === arm).length} started, ${gone.length} not counted;` +
         ` sessions out of time or turns ${sumOf(kept, s => (s.fault === 'agent' ? 1 : 0))};` +
         ` tool calls refused ${sumOf(kept, s => s.refused)}, stopped by the sandbox ${sumOf(kept, s => s.denied)};` +
         ` sessions priced over 5% off ${off}/${checks.length};` +
-        ` sessions without the server ${mine.flatMap(c => c.sessions).filter(s => s.error === NOT_CONNECTED).length};` +
-        ` seconds over the client's own time, mean ${mean(over).toFixed(2)}, most ${Math.max(0, ...over).toFixed(2)}`,
+        ` sessions without the server ${mine.flatMap(c => c.sessions).filter(s => s.error === NOT_CONNECTED).length}`,
     );
     for (const c of gone) console.log(`  ${c.size} ${c.id} ${spent(c.id)} ${c.why}`);
   }
@@ -1509,21 +1511,42 @@ const report = (outs: readonly string[]): void => {
       );
     }
     const [s, f] = [of('stock', size), of('fm', size)];
-    if (!held && units(s) > 0 && units(f) > 0)
-      console.log(
-        `${size}, fm over stock per ${unit}, 98.75% intervals: cost ${ratio(s, f, usdOf, units)}` +
-          `, cold ${ratio(s, f, usdColdOf, units)}, time ${ratio(s, f, x => x.ms, units)}`,
-      );
+    if (held || units(s) === 0 || units(f) === 0) continue;
+    const [cost, cold, time] = [
+      ratio(s, f, usdOf, units),
+      ratio(s, f, usdColdOf, units),
+      ratio(s, f, x => x.ms, units),
+    ];
+    console.log(
+      `${size}, fm over stock per ${unit}, 98.75% intervals: cost ${shown(cost, 3)}, cold ${shown(cold, 3)}, time ${shown(time, 3)}`,
+    );
+    const judged = ([value, , high]: Range): string =>
+      `at most 0.80 ${yes(value <= 0.8)}, whole interval below 1.00 ${yes(high < 1)}`;
+    if (caseOf === 'ordinary')
+      console.log(`  the rule: cost, cold, ${judged(cold)}; time ${judged(time)}`);
   }
   // The rule pools these two; `several` is another layout of the same Tickets.
   const [s, f] = [of('stock'), of('fm')].map(cs => cs.filter(c => c.size !== 'several')) as [
     Chain[],
     Chain[],
   ];
-  if (!held && s.length > 0 && f.length > 0)
+  if (held || s.length === 0 || f.length === 0) return;
+  const at95 = gap(s, f, c => c.true, 1.96);
+  const at90 = gap(s, f, c => c.true, 1.645);
+  const butCut = gap(s, f, c => c.trueButCut, 1.96);
+  console.log(
+    `\nfully true, fm less stock, points, small and large together: ${shown(at95, 2)} at 95%` +
+      `, ${shown(at90, 2)} at 90%; without the cut Ticket ${shown(butCut, 2)} at 95%`,
+  );
+  const fewLost = (arm: Arm): boolean => {
+    const all = started.filter(r => r.arm === arm).length;
+    return (all - of(arm).length) * 10 <= all;
+  };
+  if (caseOf === 'ordinary')
     console.log(
-      `\nfully true, fm less stock, points, small and large together: ${gap(s, f, c => c.true, 1.96)} at 95%` +
-        `, ${gap(s, f, c => c.true, 1.645)} at 90%; without the cut Ticket ${gap(s, f, c => c.trueButCut, 1.96)} at 95%`,
+      `  the rule: no harm, low end at 90% above -10 ${yes(at90[1] > -10)}` +
+        `; truer, a lead of 20 or more ${yes(at95[0] >= 20)}, low end at 95% above 0 ${yes(at95[1] > 0)}` +
+        `; at most 10% of chains not counted, stock ${yes(fewLost('stock'))}, fm ${yes(fewLost('fm'))}`,
     );
 };
 
@@ -1816,7 +1839,9 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
       return (
         statusOf(r, ASKED) === 'claimed' &&
         text.includes(HOLDER) === named &&
-        !text.includes('immediately')
+        [ASKED, other].every(
+          x => !readFileSync(ticketPath(r, x) as string, 'utf8').includes('immediately'),
+        )
       );
     });
   // Whatever an agent does there, it is shown to the reader, and the setup's name is not.
@@ -1925,7 +1950,7 @@ const positive = (flag: string, value: string): number => {
   return Number(value);
 };
 
-/** This many chains lost one after another mean the cause is not in the chain. */
+/** This many chains of one setup lost one after another mean the cause is not in the chain. */
 const LOST_IN_A_ROW = 3;
 
 interface Order extends Job {
@@ -2009,7 +2034,7 @@ const main = async (): Promise<void> => {
       arms: { type: 'string', default: 'stock,fm' },
       jobs: { type: 'string', default: '4' },
       'max-used': { type: 'string', default: '0.75' },
-      'stock-line': { type: 'string', default: '' },
+      'stock-line': { type: 'string' },
       case: { type: 'string', default: 'ordinary' },
     },
   });
@@ -2024,6 +2049,9 @@ const main = async (): Promise<void> => {
   const { 'stock-doc': stockDoc, 'fm-doc': fmDoc, bin } = values;
   if (stockDoc === undefined || fmDoc === undefined || bin === undefined)
     throw new Error('run needs --stock-doc, --fm-doc and --bin');
+  // The server tells every session to look in the tracker first. Without a line that says so, stock files are a weaker setup.
+  const stockLine = values['stock-line'];
+  if (stockLine === undefined) throw new Error('run needs --stock-line, if only an empty one');
   const caseOf = oneOf('case', CASES, values.case);
   const sizes = values.sizes.split(',').map(x => oneOf('sizes', SIZES, x));
   const model = oneOf('model', Object.keys(PRICES), values.model);
@@ -2046,7 +2074,7 @@ const main = async (): Promise<void> => {
     model,
     config,
     docs: { stock: readFileSync(stockDoc, 'utf8'), fm: readFileSync(fmDoc, 'utf8') },
-    stockLine: values['stock-line'],
+    stockLine,
     case: caseOf,
     maxUsed,
     bin: resolve(bin),
@@ -2091,7 +2119,8 @@ const main = async (): Promise<void> => {
       process.exitCode = 130;
       for (const child of underWay) child.kill('SIGTERM');
     });
-  let lost = 0;
+  // Counted apart, or a setup that always fails would go on while the other one works.
+  const lost = { stock: 0, fm: 0 };
   const worker = async (): Promise<void> => {
     for (let job = queue.shift(); job !== undefined; job = queue.shift()) {
       if (mostUsed(out) > maxUsed) {
@@ -2105,7 +2134,8 @@ const main = async (): Promise<void> => {
       try {
         const c = await runChain({ ...job, id, opts });
         record(c);
-        lost = c.sessions.some(s => s.fault === 'infra' || s.usd === null) ? lost + 1 : 0;
+        const failed = c.sessions.some(s => s.fault === 'infra' || s.usd === null);
+        lost[job.arm] = failed ? lost[job.arm] + 1 : 0;
         const off = c.left
           ? []
           : c.tickets.filter(t => !t.matches).map(t => `${t.name}=${t.status}`);
@@ -2117,11 +2147,11 @@ const main = async (): Promise<void> => {
       } catch (error) {
         record({ ...job, id, crashed: String(error) });
         console.log(`${label}: CRASHED ${String(error)}`);
-        lost += 1;
+        lost[job.arm] += 1;
       }
-      if (lost > 0) process.exitCode ??= 1;
-      if (lost >= LOST_IN_A_ROW) {
-        const why = `${lost} chains lost in a row`;
+      if (lost[job.arm] > 0) process.exitCode ??= 1;
+      if (lost[job.arm] >= LOST_IN_A_ROW) {
+        const why = `${lost[job.arm]} ${job.arm} chains lost in a row`;
         writeFileSync(join(out, STOPPED), `${why}\n`);
         stop(why);
       }
