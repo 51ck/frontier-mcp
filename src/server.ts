@@ -95,6 +95,19 @@ function readPackageVersion(): string {
   return version;
 }
 
+/**
+ * What a client puts in front of its agent at session start. Claude Code shows
+ * it while the tool schemas are still deferred, so it is the one place that can
+ * tie a question about Tickets to these tools before the agent opens the files.
+ * Every session pays for it: 200 tokens is the ceiling.
+ */
+const SERVER_INSTRUCTIONS = `Tickets in a repository's \`.scratch/\` directory are served by these tools. Asked about a Ticket, a Ticket id, or what to work on next, call them instead of reading or searching \`.scratch/\`:
+- A Ticket by id or name (T12, token-cache): \`get_tickets\`.
+- A Ticket known only by topic: \`list_efforts\`, then \`get_board\`.
+- What to work on next: \`list_efforts\`, then \`get_board\`; a line starting \`>\` can be taken now.
+Before starting work on a Ticket, \`update_ticket\` with \`claim\`.
+When the work is done, before reporting it, \`update_ticket\` with \`tick\` for each acceptance criterion you verified and \`resolve\`. Finished code alone leaves the Ticket open.`;
+
 export interface CreateServerOptions {
   /** The server process's working directory. */
   readonly cwd?: string;
@@ -181,7 +194,10 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
     // resource is static packaged configuration and the tool set is fixed at
     // build time, so advertising either would invite a client to wait for an
     // update that never comes.
-    { capabilities: { tools: { listChanged: false }, resources: { listChanged: false } } },
+    {
+      capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
+      instructions: SERVER_INSTRUCTIONS,
+    },
   );
 
   // Every tool registers here, so a filesystem error none of them expects

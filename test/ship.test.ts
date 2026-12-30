@@ -69,6 +69,33 @@ describe('the shipped surface', () => {
     ]);
   });
 
+  it('tells a connecting agent when to use the tools, and names only tools it has', async () => {
+    const root = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
+    const { client } = await connectFrontier({ cwd: root, env: {} });
+
+    // Word for word, because the measured effect belongs to this wording: a
+    // change here needs the sessions run again. See AGENTS.md, Local Contracts.
+    const instructions = client.getInstructions() ?? '';
+    expect(instructions.split('\n')).toEqual([
+      "Tickets in a repository's `.scratch/` directory are served by these tools. Asked about a Ticket, a Ticket id, or what to work on next, call them instead of reading or searching `.scratch/`:",
+      '- A Ticket by id or name (T12, token-cache): `get_tickets`.',
+      '- A Ticket known only by topic: `list_efforts`, then `get_board`.',
+      '- What to work on next: `list_efforts`, then `get_board`; a line starting `>` can be taken now.',
+      'Before starting work on a Ticket, `update_ticket` with `claim`.',
+      'When the work is done, before reporting it, `update_ticket` with `tick` for each acceptance criterion you verified and `resolve`. Finished code alone leaves the Ticket open.',
+    ]);
+
+    const { tools } = await client.listTools();
+    const known = new Set([
+      ...tools.map(tool => tool.name),
+      ...Object.keys(
+        tools.find(tool => tool.name === 'update_ticket')?.inputSchema.properties ?? {},
+      ),
+    ]);
+    const named = [...instructions.matchAll(/`([a-z_]+)`/g)].map(match => match[1]);
+    expect(named.filter(name => !known.has(name ?? ''))).toEqual([]);
+  });
+
   it('negotiates protocol version 2025-11-25', async () => {
     // The fact that made the SDK v1 -> v2 scoped-family migration revertable:
     // the wire did not move. See AGENTS.md, Work Guidance, on the SDK split.

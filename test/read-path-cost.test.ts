@@ -352,6 +352,17 @@ describe('the cost of the server version', () => {
   });
 });
 
+describe('the cost of the server instructions', () => {
+  it('is paid by every session, tools used or not, and stays under 200 tokens', async () => {
+    const root = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
+    const { client } = await connectFrontier({ cwd: root, env: {} });
+
+    const cost = tokens(client.getInstructions() ?? '');
+    expect(cost).toBeLessThanOrEqual(200);
+    expect(cost).toBe(162);
+  });
+});
+
 describe('reads', () => {
   it('never modify a file, so querying the tracker is not a source of git noise', async () => {
     const root = await makeMarkedWorkspace({
