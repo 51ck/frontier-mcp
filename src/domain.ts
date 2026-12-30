@@ -146,8 +146,9 @@ export interface Effort {
   /**
    * How many documents where Tickets live are neither a Ticket nor named by a
    * Diagnostic. A count and nothing else: which files they are is not shown.
+   * Left out by a driver that does not count them, and then nothing is said.
    */
-  readonly unread: number;
+  readonly unread?: number | undefined;
 }
 
 /**

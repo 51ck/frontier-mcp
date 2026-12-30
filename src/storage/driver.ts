@@ -63,11 +63,10 @@ export interface HeaderDocOptions {
  * there is no such layer. Callers see none of it: every method answers as
  * though it had just read.
  */
-export interface DirectoryDiagnostics extends Pick<
-  Effort,
-  'slug' | 'ticketCount' | 'diagnostics' | 'unread'
-> {
+export interface DirectoryDiagnostics extends Pick<Effort, 'slug' | 'diagnostics' | 'unread'> {
   readonly effort: boolean;
+  /** Needed beside `unread` only: without it nothing is said of unread files. */
+  readonly ticketCount?: number;
 }
 
 export interface StorageDriver {
