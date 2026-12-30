@@ -2,11 +2,10 @@
 frontier: ticket
 title: The tracker document a session opens is short, and the reference is a file of its own
 kind: build
-status: claimed
+status: resolved
 triage: ready-for-agent
 blocked_by: [unfinished-list]
-claimed_by: builder-9e396061
-claimed_at: 2026-12-30T18:17:18.208Z
+answer_gist: The document a session opens is 3 KB and the full text is a reference of its own; five Opus chains on the build are all true at 0.87 of the stock files' cost warm, 0.91 cold, unscored
 ---
 
 Evidence: `frontier-launch.shorter-session`.
@@ -101,7 +100,7 @@ Ticket in its `blocked_by` is `resolved`. Tick criteria with `[x]`; comments go 
 - [x] `frontier://tracker-doc` returns the full reference, and the packed package holds both files
 - [x] A session without the server can publish, claim and close a Ticket from the short document alone: 5 sessions, counted here
 - [x] `/to-tickets`, `/triage` and `/wayfinder` each run once with the short document and the server, and what they had to look up elsewhere is recorded here
-- [ ] Five Opus chains of `bench/agent-chains.ts` on the larger tracker with the built version end fully true, and their cost against stock files is recorded here
+- [x] Five Opus chains of `bench/agent-chains.ts` on the larger tracker with the built version end fully true, and their cost against stock files is recorded here
 
 ## Comments
 
@@ -204,3 +203,41 @@ With the server: "What does the gift wrap issue ask for?", then "Implement it." 
 - In the first two rows 18 of 20 sessions found the issue before they opened the document, or never opened it, so those rows do not test its text. The other two are the failures. One opened the document in the same command as a search that skips hidden directories, the other opened it only after it had answered.
 - The last two rows do test it. They show the new text works, not that it works better: 10 of 10 against 9 of 10 is no difference at this size. The old sentence was wrong, but Haiku mostly followed the tool's result instead.
 - No session opened the reference.
+
+2026-12-30, 23:14 to 23:22 CET: the five Opus chains on the built version. All five are fully true.
+
+Setup: Opus 5.6, Claude Code 2.1.358, `ordinary` chains on the larger tracker, which is 62 Tickets in one Effort with fewer than 40 unfinished. Five chains per setup, two at a time, the two setups side by side. The server is built from 6381c34, the same tree as master 6033782. The harness is `bench/agent-chains.ts` at 54a6963, not on master yet; its stamp in `run.json` is `ef26fb3bf08f`. The stock setup is the skills' local markdown document with the completion paragraph, and a line in `CLAUDE.md` that tells the agent to look in `.scratch/` first.
+
+| | Stock files | FrontierMCP | Ratio, 98.75% interval |
+| --- | --- | --- | --- |
+| Chains fully true | 5 of 5 | 5 of 5 | |
+| Tickets whose Status matches the code | 60 of 60 | 60 of 60 | |
+| Cost of a finished Ticket, warm cache | $0.2511 | $0.2191 | 0.87 (0.85 to 0.90) |
+| Cost of a finished Ticket, cold cache | $0.3697 | $0.3377 | 0.91 (0.89 to 0.94) |
+| Time of a finished Ticket | 20 s | 19 s | 0.93 (0.88 to 0.98) |
+| Requests to the model | 6.6 | 8.8 | |
+| Chains lost | 0 | 0 | |
+| Sessions that opened `docs/agents/issue-tracker.md` | 27 of 30 | 24 of 30 | |
+| Sessions that opened the reference | does not apply | 0 of 30 | |
+| Tickets read before they were claimed | not counted | 0 of 35 | |
+
+The ratios are the ones the prototype gave in the table at the top. These are 60 new sessions, and no chain is in both sets.
+
+Mean cost of a session, warm, by what it was asked:
+
+| Session | Stock files | FrontierMCP |
+| --- | --- | --- |
+| First Tickets of the chain | $0.300 | $0.273 |
+| Two at work side by side | $0.267 and $0.266 | $0.239 and $0.237 |
+| A plain request that names no Ticket | $0.186 | $0.220 |
+| The next Ticket | $0.281 | $0.229 |
+| "What is left, what is ready" | $0.206 | $0.117 |
+
+A plain request costs 18% more with FrontierMCP. The status question costs 43% less, and it is the largest single saving.
+
+Limits:
+
+- This is a pilot and is not scored. The decision rule for a published claim is not accepted yet, so these figures do not go into the README.
+- Five of five is compatible with a true rate as low as 48% (95% interval), for either setup.
+- One made-up shop repository, one client, one tracker size. The smaller tracker, an interrupted session and a Ticket held by another session were not run here.
+- The intervals cover the spread between chains of this one scenario, not between repositories.
