@@ -326,6 +326,28 @@ describe('stored text with a line break', () => {
     ).toContain(`\nalready held by ${shown}`);
   });
 
+  it.each([
+    ['a\nroot: /etc', 'a root: /etc'],
+    ['a\u2028root: /etc', 'a root: /etc'],
+    ['a\nb\u001b[2K', String.raw`"a b\u001b[2K"`],
+  ])('keeps a replaced gist or reason on its line: %j', async (stored, shown) => {
+    const { frontier } = await workspace({
+      [`${ISSUES}/T1.md`]: ticket('T1', 'Work', { status: 'resolved', answer_gist: y(stored) }),
+      [`${ISSUES}/T2.md`]: ticket('T2', 'More', { status: 'dropped', dropped_reason: y(stored) }),
+    });
+    const resolved = await frontier.call('update_ticket', {
+      id: 'T1',
+      resolve: { answer_gist: 'New.' },
+    });
+    const dropped = await frontier.call('update_ticket', { id: 'T2', drop: { reason: 'New.' } });
+    expect(resolved.split(/[\n\u2028]/).slice(3)).toEqual([
+      `already resolved; this replaced answer_gist=${shown}`,
+    ]);
+    expect(dropped.split(/[\n\u2028]/).slice(3)).toEqual([
+      `already dropped; this replaced dropped_reason=${shown}`,
+    ]);
+  });
+
   it('keeps every space of a quoted holder, and collapses them in one shown as it stands', async () => {
     const { frontier } = await workspace({
       [`${ISSUES}/T1.md`]: ticket('T1', 'Work', {

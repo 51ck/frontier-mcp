@@ -51,7 +51,7 @@ import {
   SPEC_FILE,
   trackerContract,
 } from './schema.ts';
-import { applyEdit, type Defaults } from './serialize.ts';
+import { answerText, applyEdit, type Defaults } from './serialize.ts';
 import {
   AtomicWriteConflict,
   currentRevision,
@@ -524,7 +524,15 @@ async function write(
     }
   }
 
-  return { ticket: written, warnings, ...settledAgainst };
+  const answerBefore = edit.answer === undefined ? '' : answerText(contents);
+  const replacedAnswer = answerBefore !== '' && answerBefore !== answerText(updated);
+
+  return {
+    ticket: written,
+    warnings,
+    ...(replacedAnswer ? { replacedAnswer } : {}),
+    ...settledAgainst,
+  };
 }
 
 /** The edit less an Edge list equal, entry for entry, to the one the file holds. */

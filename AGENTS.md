@@ -614,6 +614,22 @@ Rendering rules that are load-bearing, not cosmetic:
   is no claim: it adds nothing, and a claim by anyone replaces it and its `claimed_at`
   (`frontier-v1.leftover-holder`). A resolved or dropped Ticket is refused for its Status, whatever holder
   is left on it. A fresh claim is unchanged. 15 tokens, pinned in `test/read-path-cost.test.ts`.
+- **A resolve or a drop of a closed Ticket says what it replaced; it is never refused**
+  (`frontier-v1.resolve-says-replaced`). A session that lost its claim can still resolve, and would
+  otherwise replace the other session's answer unseen. `already resolved; this replaced the text under
+  ## Answer and answer_gist=<old gist>` comes after the status fields and any `blocked_by=` line, before
+  what `graphEffect` says and the warnings. It gives the Status the write replaced, then the stored
+  text it replaced, one the new text extends included: the old `answer_gist` on a resolve or
+  `dropped_reason` on a drop, by `proseOnOneLine` and last, and the answer. With no such text it ends at
+  the Status: a drop of a resolved Ticket leaves the gist in the file and in the status line. Nobody is
+  named, because closing clears `claimed_by`. A call that leaves the Status, its gist or reason, and the stored answer as they were adds
+  nothing, since agents repeat calls. Neither does closing an `open` or `claimed` Ticket, one reopened with
+  its old answer still in the body included. `alreadyClosed` in `src/tools/update-ticket.ts` takes the
+  Ticket as read, which the revision check guarantees is the one replaced, and compares it with what the
+  call set, never with the Ticket read back, which another process may have moved on. Whether answer text
+  was replaced is `TicketWriteResult.replacedAnswer`, from the bytes the driver edited, optional as a driver written
+  before it says nothing. 11 tokens and the old gist, 18 with the answer, pinned in
+  `test/read-path-cost.test.ts`: about 70 at this repository's median gist of 234 bytes on 2026-12-30.
 - **A claim on a blocked Ticket says what holds it; it is never refused**
   (`frontier-v1.claim-blockers`). `claimed while blocked by: T9 (open), cache? (no such Ticket),
   beta.auth (dropped, never unblocks)` is the last line before the warnings and the
