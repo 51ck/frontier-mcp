@@ -472,7 +472,7 @@ Source layout:
 | `src/driver-registry.ts` | One driver per workspace directory, keyed on and built with `workspaceDirectory`'s answer, which it is handed rather than importing `node:fs`, and the `closeAll()` that shuts them. Built with the directory rather than the first spelling, so a link repointed later cannot carry a driver away from its key. A lookup, not a layer: it hands back the driver itself, so no read or write passes through it. |
 | `src/tools/` | One module per tool: its input schema, its description, and how its result renders. `workspace-line.ts`, `diagnostics.ts`, `unread.ts`, `tags.ts` and `extra.ts` are the exceptions — the single renderings of which repository a call served, shared by `list_efforts` and every write, of Diagnostics, shared by the Board, `list_efforts`, `get_tickets` and `update_ticket`, of the unread line, shared by the Board, `list_efforts` and `check_tracker`, of tags, whose input rule `create_tickets` and `update_ticket` share, and of the `extra` input with its reserved-key refusals, likewise shared. |
 | `src/server.ts` | Wires the above into an `McpServer`, and holds the `instructions` its handshake sends, chosen by the warm-up scan. |
-| `src/tracker-doc.ts` | Loads the shipped tracker configuration document for the `tracker-doc` MCP resource, from beside `dist/` in the installed package rather than from the working directory. |
+| `src/tracker-doc.ts` | Loads the shipped tracker reference, `docs/agents/issue-tracker-reference.md`, for the `tracker-doc` MCP resource, from beside `dist/` in the installed package rather than from the working directory. |
 | `src/index.ts` | The package's library surface. Deliberately narrow — below-seam modules are not exported. |
 | `src/bin.ts` | The stdio entry point. Owns process lifecycle: it exits on client disconnect — the transport closing, stdin EOF, `SIGTERM`, `SIGINT` — so every driver's watcher gets released rather than orphaning the process (T95). |
 
@@ -702,7 +702,7 @@ Rendering rules that are load-bearing, not cosmetic:
   entry in `src/domain.ts`, and the typecheck then demands its placement. Diagnostics come from
   `StorageDriver.trackerDiagnostics()`, one fresh walk, directories scanned only for a stray marked
   file included; one per line, by `renderDiagnostic`. `effort` narrows to one Effort and refuses an
-  unknown one as `get_board` does. The tracker doc's Ticket frontmatter section carries the contract
+  unknown one as `get_board` does. The tracker reference's Ticket frontmatter section carries the contract
   verbatim between `check_tracker contract` markers, pinned by `test/check-tracker.test.ts`; its
   Diagnostics table is pinned to the contract's codes. A clean result is ~1350 tokens and the tool
   entry 177, against `migrate_effort`'s 181, pinned in `test/read-path-cost.test.ts`.
@@ -1063,20 +1063,39 @@ given `frontier: ticket` as each Ticket's first fence line: valid input of the s
 Board measurements in `test/read-path-cost.test.ts` run on. Generated, committed, never edited by
 hand; regenerate it from `legacy/` by the recipe in its `README.md` if that is refreshed.
 
-`docs/agents/issue-tracker.md` opens with `Tracker doc revision <n>`, pinned in form only by
-`test/ship.test.ts`; raise it by hand whenever the doc's contract changes.
+The tracker document is two files, both in the package:
 
-Its `## When a Ticket is implemented` section stands before `## Workspace` on purpose, stays at most
-80 words, and covers a session without the server: whether agents close a finished Ticket and leave an
-unfinishable one open with a note was counted with that wording in that place. The counts, the method
-and the stock-file variant are in the answer of `frontier-v1.completion-paragraph`. A change of the
-wording or the place is unmeasured until it is counted again.
+- `docs/agents/issue-tracker.md` is what a session opens, through the link the setup puts in
+  `CLAUDE.md` or `AGENTS.md`. It stays at most 3,000 bytes, pinned in `test/ship.test.ts`, because Opus
+  reads it in most sessions and pays for all of it (`frontier-launch.shorter-session`). A new rule goes
+  into the reference or a tool description, not here. It must be enough alone, with the server and
+  without it; the sessions that showed so are in `frontier-v1.short-tracker-doc`, and changed wording is
+  unmeasured. Without the server, four wordings failed there: an unquoted `title` in the example (a
+  title with a colon then excludes its file), no form for `claimed_by`, no word that missing tools mean
+  working by hand, and no word that the format beats a skill's own template.
+- `docs/agents/issue-tracker-reference.md` is the full text, and what `frontier://tracker-doc` serves.
+  The short file points to it by that resource and by its raw GitHub address on `master`, never by a
+  relative path: a consumer copies the short file alone, and a session without the server cannot open a
+  resource. So moving the reference breaks every copy; the test pins the address to the shipped path.
+
+`Tracker doc revision <n>` stands at the top of the reference alone, pinned in form only by
+`test/ship.test.ts`; raise it by hand whenever the reference's contract changes. The short file has none:
+it would cost every session, and what it states of the schema changes only with a major, where
+`docs/upgrading.md` says to replace a copy.
+
+The `## When a Ticket is implemented` section is in both files word for word, pinned in
+`test/ship.test.ts`, near the top on purpose: before `## Workspace` in the reference, before
+`## What a skill asks for` in the short file. It stays at most 80 words and covers a session without the
+server: whether agents close a finished Ticket and leave an unfinishable one open with a note was counted
+with that wording, first in the reference's place. The counts, the method and the stock-file variant are
+in the answer of `frontier-v1.completion-paragraph`. A change of the wording or the place is unmeasured
+until it is counted again.
 
 The README's `With the engineering skills` section carries that section word for word, pinned in
 `test/ship.test.ts`, inside a short tracker file for other repositories. That file stays short and names
 tools, never the schema: a copy has no update path (T39). So it tells an agent without the server to
-create no Tickets, where the served doc describes publishing by hand: that agent can reach neither the
-schema nor the served doc, and would write the skills' own format, which the server does not show. The three
+create no Tickets, where the reference describes publishing by hand: that agent has neither the
+schema nor the reference, and would write the skills' own format, which the server does not show. The three
 typed lines under `First use` were run as written on this build and on published 4.1.0, the version the
 README installs; that file and the lines pointing to it, on 4.1.0. The counts are in
 `frontier-v1.readme-quick-start`, and changed wording is unmeasured. Two wordings failed there: a first
@@ -1096,7 +1115,8 @@ The repository-specific configuration stays in `docs/agents/` below.
 ### Issue tracker
 
 Use **FrontierMCP** (server `frontier`) as this repository's issue tracker. Before tracker work, read
-[docs/agents/issue-tracker.md](./docs/agents/issue-tracker.md) for tool usage and the file fallback.
+[docs/agents/issue-tracker.md](./docs/agents/issue-tracker.md) for tool usage and the file fallback;
+[docs/agents/issue-tracker-reference.md](./docs/agents/issue-tracker-reference.md) holds the rest.
 
 ### Triage labels
 

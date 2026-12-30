@@ -16,7 +16,7 @@ merge like everything else.
 **Existing trackers show as empty.** A file is a Ticket only if its frontmatter has the line
 `frontier: ticket`. Trackers written by [Matt Pocock's skills](https://github.com/mattpocock/skills)
 lack it and show 0 Tickets until you convert each file to
-[this format](docs/agents/issue-tracker.md#what-is-a-ticket). There is no converter.
+[this format](docs/agents/issue-tracker-reference.md#what-is-a-ticket). There is no converter.
 
 Another worktree sees a new or claimed Ticket only once its own branch contains the commit. In one
 checkout, an uncommitted Ticket follows you between branches. Every committed Ticket also stays in
@@ -244,7 +244,7 @@ Efforts. A `create_tickets` call; `create` starts the Effort when it does not ex
 
 A Ticket whose frontmatter carries an `id` is named by that id instead. The naming rules, the
 references a call accepts and the hand-written file conventions are in
-[`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md); the reasoning is in
+[the tracker reference](docs/agents/issue-tracker-reference.md); the reasoning is in
 [ADR 0008](docs/adr/0008-a-ticket-is-named-by-its-path.md).
 
 ## Tools
@@ -253,10 +253,9 @@ Eight tools: `list_efforts`, `get_board`, `get_tickets`, `create_tickets`, `upda
 `edit_map`, `spec`, `check_tracker`. An agent calls `list_efforts` to see whether `.scratch/` exists
 yet, `get_board` on an Effort to see its takeable Tickets, then `get_tickets` only for the ones it works.
 
-The tracker configuration document says when to use each. An agent can read it as the MCP resource
-`frontier://tracker-doc` or, in a repository that vendors it, as
-[`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md). Nothing updates a vendored copy; compare
-its revision number with the resource's.
+The [tracker reference](docs/agents/issue-tracker-reference.md) says when to use each. An agent reads it
+as the MCP resource `frontier://tracker-doc`, so no repository needs a copy of it. Nothing updates one
+that was made; compare its revision number with the resource's.
 
 ## Token cost
 

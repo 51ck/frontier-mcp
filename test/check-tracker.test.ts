@@ -436,12 +436,12 @@ describe('the contract against the validator', () => {
   });
 });
 
-describe('the tracker doc', () => {
+describe('the tracker reference', () => {
   it('carries the contract check_tracker returns, verbatim between its markers', async () => {
     const { frontier } = await workspace();
     const contract = contractOf(await frontier.call('check_tracker'));
     const doc = readFileSync(
-      join(import.meta.dirname, '..', 'docs', 'agents', 'issue-tracker.md'),
+      join(import.meta.dirname, '..', 'docs', 'agents', 'issue-tracker-reference.md'),
       'utf8',
     );
 

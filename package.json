@@ -12,6 +12,7 @@
   },
   "files": [
     "dist",
+    "docs/agents/issue-tracker-reference.md",
     "docs/agents/issue-tracker.md",
     "docs/upgrading.md",
     "scripts/frontier-setup.cjs"

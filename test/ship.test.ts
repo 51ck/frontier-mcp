@@ -19,13 +19,15 @@ afterEach(cleanupFixtures);
  */
 const TRACKER_DOC_URI = 'frontier://tracker-doc';
 
-/** The shipped document, read as a consumer would — not through src. */
-function shippedTrackerDoc(): string {
-  return readFileSync(
-    join(import.meta.dirname, '..', 'docs', 'agents', 'issue-tracker.md'),
-    'utf8',
-  );
-}
+const REFERENCE = 'docs/agents/issue-tracker-reference.md';
+const SHORT = 'docs/agents/issue-tracker.md';
+
+/** A shipped file, read as a consumer would — not through src. */
+const shipped = (path: string): string =>
+  readFileSync(join(import.meta.dirname, '..', path), 'utf8');
+
+/** The full text the resource serves. */
+const shippedTrackerDoc = (): string => shipped(REFERENCE);
 
 /** What a server started in `cwd` tells its client, with the random part of the holder fixed. */
 async function instructionLines(cwd: string, env: Record<string, string> = {}): Promise<string[]> {
@@ -223,7 +225,7 @@ describe('the shipped surface', () => {
     expect(await call('list_efforts')).toContain('root:');
   });
 
-  it('serves the tracker configuration document at a stable URI', async () => {
+  it('serves the full tracker reference at a stable URI, not the short document', async () => {
     const root = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
     const { client } = await connectFrontier({ cwd: root, env: {} });
 
@@ -231,6 +233,7 @@ describe('the shipped surface', () => {
     const text = contents.map(part => ('text' in part ? part.text : '')).join('\n');
 
     expect(text).toBe(shippedTrackerDoc());
+    expect(text).not.toBe(shipped(SHORT));
     expect(text).toContain('list_efforts');
     expect(text).toContain('get_board');
     expect(text).toContain('update_ticket');
@@ -269,6 +272,39 @@ describe('the shipped surface', () => {
   // suite runs, so a doc cannot name the release it ships in. Raised by hand.
   it('carries a doc revision line a vendored copy can be compared by', () => {
     expect(shippedTrackerDoc()).toMatch(/^Tracker doc revision [1-9]\d*\. /m);
+  });
+});
+
+describe('the short tracker document a session opens', () => {
+  it('stays at most 3 KB', () => {
+    // Opus reads it whole in most sessions, so every byte is paid for each time.
+    expect(Buffer.byteLength(shipped(SHORT))).toBeLessThanOrEqual(3000);
+  });
+
+  it('points to the reference by the resource and by an address that works in a lone copy', () => {
+    const doc = shipped(SHORT);
+    const links = [...doc.matchAll(/\]\(([^)]+)\)|<(https?:[^>]+)>/g)].map(m => m[1] ?? m[2]);
+
+    expect(doc).toContain(TRACKER_DOC_URI);
+    // A relative path leads nowhere once a consumer copies this file alone.
+    expect(links).toEqual([
+      `https://raw.githubusercontent.com/51ck/frontier-mcp/master/${REFERENCE}`,
+    ]);
+  });
+
+  it('shows a Ticket by hand that the server accepts', async () => {
+    const example = /^```markdown\n([\s\S]*?)^```$/m.exec(shipped(SHORT))?.[1] ?? '';
+    const root = await makeFixtureTree({
+      '.git/HEAD': 'ref: refs/heads/main\n',
+      '.scratch/hand/issues/token-cache.md': example,
+      '.scratch/hand/issues/token-store.md':
+        '---\nfrontier: ticket\ntitle: Store the token\nstatus: open\n---\n',
+    });
+    const { call } = await connectFrontier({ cwd: root, env: {} });
+
+    const board = await call('get_board', { effort: 'hand' });
+    expect(board).toMatch(/token-cache  Cache the auth token.*token-store/);
+    expect(board).not.toContain('warnings:');
   });
 });
 
@@ -341,9 +377,7 @@ describe('packaging', () => {
     expect(packageJson.name).toBe('frontier-mcp');
     expect(packageJson.bin).toEqual({ 'frontier-mcp': './dist/bin.js' });
     expect(packageJson.version).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(packageJson.files).toEqual(
-      expect.arrayContaining(['dist', 'docs/agents/issue-tracker.md']),
-    );
+    expect(packageJson.files).toEqual(expect.arrayContaining(['dist', SHORT, REFERENCE]));
   });
 
   it('reports the version it was published as, in the handshake', async () => {
@@ -370,16 +404,16 @@ describe('packaging', () => {
     expect(readme).toContain('The pin is the version you get');
   });
 
-  it('gives the engineering skills the completion section the tracker document has', () => {
-    // The README's copy is pasted into other repositories, and its wording was
-    // measured as the tracker document's.
-    const [readme, doc] = ['README.md', 'docs/agents/issue-tracker.md'].map(path =>
-      readFileSync(join(import.meta.dirname, '..', path), 'utf8'),
-    );
-    const section = doc?.match(/^## When a Ticket is implemented\n[\s\S]*?(?=\n\n## )/m)?.[0];
+  it('has one completion section, the same in both tracker documents and the README', () => {
+    // The README's copy is pasted into other repositories, and the wording was
+    // measured, so none of the three may drift.
+    const section = /^## When a Ticket is implemented\n[\s\S]*?(?=\n\n## )/m.exec(
+      shippedTrackerDoc(),
+    )?.[0];
 
     expect(section).toMatch(/unless git ignores it\.$/);
-    expect(readme).toContain(`${section}\n\`\`\``);
+    expect(shipped(SHORT)).toContain(`\n\n${section}\n\n## What a skill asks for\n`);
+    expect(shipped('README.md')).toContain(`${section}\n\`\`\``);
   });
 
   it('ships a LICENSE file, not just an SPDX string in the manifest', async () => {

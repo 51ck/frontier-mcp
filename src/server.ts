@@ -236,9 +236,9 @@ function buildServer(
     'tracker-doc',
     TRACKER_DOC_URI,
     {
-      title: 'Issue tracker configuration',
+      title: 'Issue tracker reference',
       description:
-        'Tracker conventions and FrontierMCP tool mapping. Read once at setup; file conventions work as fallback without the server.',
+        'The full reference: tracker conventions, FrontierMCP tool mapping, and the file conventions that work without the server. Open it for what the tool descriptions do not cover.',
       mimeType: 'text/markdown',
     },
     async () => ({
