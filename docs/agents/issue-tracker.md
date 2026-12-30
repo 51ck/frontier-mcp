@@ -426,6 +426,10 @@ Used by `/wayfinder`. The **Map** is a file with one **child** file per Ticket.
 
 When FrontierMCP is loaded, prefer the MCP calls in the table above over hand-editing these fields.
 
+A hand edit of a Ticket leaves the Map's generated sections as they were until the server next
+refreshes them, and until then the Ticket holds the current outcome (ADR 0002 in the frontier-mcp
+repository).
+
 ### Hand publish (no FrontierMCP)
 
 **Everything below holds only while FrontierMCP is absent from the session.** With the server

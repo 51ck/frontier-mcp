@@ -2,11 +2,10 @@
 frontier: ticket
 title: A paragraph that makes the stock skills close finished Tickets
 kind: build
-status: claimed
+status: resolved
 triage: ready-for-agent
 blocked_by: []
-claimed_by: t3-85af47d8 implementer
-claimed_at: 2026-12-30T14:46:58.687Z
+answer_gist: Two completion paragraphs, 63 words for stock files and 75 in the tracker doc (revision 24); on Haiku 5.5 each closed 10 of 10 finished Tickets and left 10 of 10 unfinishable ones open with a note
 ---
 
 Evidence: `docs/research/2026-12-30-product-analysis.md`, gap 1. Useful whatever `frontier-launch.server-vs-paragraph` decides, and that test needs it.
@@ -28,7 +27,7 @@ Publishing the stock variant is the maintainer's act, from their own account. Th
 - [x] Both variants are written, each at most 80 words
 - [x] Each is run 10 times on a weaker model with finished work, and 5 times with work that cannot be finished; the closed and the correctly left-open counts are recorded here
 - [x] The FrontierMCP variant is in the tracker doc and its revision is raised
-- [ ] A draft post for the stock variant is given to the maintainer and nothing is posted
+- [x] A draft post for the stock variant is given to the maintainer and nothing is posted
 
 ## Answer
 
@@ -86,3 +85,8 @@ One small task, two reasons for being unfinishable, one model, one client, short
 
 Reopened: Review found the paragraph gave no instruction without the server and covered only listed criteria. New wording, new counts. The draft post has not reached the maintainer yet.
 Previous answer_gist: Two completion paragraphs, 57 words for stock files and 54 in the tracker doc before Workspace (revision 24); each closed 10 of 10 finished Tickets and left 5 of 5 unfinishable ones open with a note, on Haiku 5.5
+
+The review passed with two accepted limits, neither of which appeared in a recorded run:
+
+- A `.scratch/` that is itself a symbolic link cannot be committed through the link: git refuses the path as beyond a symbolic link. The paragraph's commit step does not cover that layout.
+- The check for a note that says what is left accepts a sentence that claims success and names the missing key at once, such as "The sandbox check passed although PAYMENT_SANDBOX_KEY is missing". Every recorded note was also read by eye, and none does this.
