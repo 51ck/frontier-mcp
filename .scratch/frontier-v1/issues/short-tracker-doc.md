@@ -4,12 +4,12 @@ title: The tracker document a session opens is short, and the reference is a fil
 kind: build
 status: open
 triage: ready-for-agent
-blocked_by: []
+blocked_by: [unfinished-list]
 ---
 
 Evidence: `frontier-launch.shorter-session`.
 
-The setup puts a link to `docs/agents/issue-tracker.md` into `CLAUDE.md`. Opus 5.6 follows it in 15 of 18 sessions. The document is 34 KB, about 12,000 tokens when it is read whole. Sessions of one kind compared, two at work side by side cost $0.38 each with it and $0.26 with the short one; where the client cut the output short the saving is smaller. The stock document is 2 KB. This alone makes FrontierMCP dearer than stock files on Opus.
+The setup puts a link to `docs/agents/issue-tracker.md` into `CLAUDE.md`. Opus 5.6 follows it in 15 of 18 sessions. The document is 34 KB, about 12,000 tokens when it is read whole. Sessions of one kind compared, two at work side by side cost $0.38 each with it and $0.26 with the short one; where the client cut the output short the saving is smaller. The stock document is 2 KB. In the few chains below it is the difference between dearer than stock files and slightly cheaper; that is an indication, not a proven figure.
 
 | Opus 5.6, 62 Tickets, against stock files | Cost, warm | Cost, cold | Time |
 | --- | --- | --- | --- |

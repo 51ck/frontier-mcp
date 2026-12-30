@@ -43,12 +43,12 @@ Haiku 5.5, unscored, against stock files with the same instruction in `CLAUDE.md
 The server without them, six chains each: cost 1.02, 0.89, 0.97; time 0.87, 0.76, 0.87; 17 of 18 true.
 
 - Above the limit, tried with a limit of 10: cost 0.84 and 0.92 on the two larger trackers, 12 of 12 true.
-- A code request nothing matches, 10 sessions each: 7% dearer than without the passage, against 26% today.
-- A matching Ticket another session holds: 8 of 8 stop and ask, against 7 of 8. The rule is now stated: a held Ticket wins over "just build".
-- A matching Ticket in the last of three Efforts: 10 of 10 found, against 7 of 8. Two Efforts each holding a matching Ticket were not tried.
+- A code request nothing matches, 10 sessions each: the mean session costs $0.00495, against $0.00462 on the server without the passage, 7% more. Today's server costs $0.00582, 26% more. All 30 built the code. Stock files were not run.
+- A matching Ticket another session holds, 8 sessions each: 8 of 8 left the claim and the code alone and asked, against 7 of 8 today. Stock files: `frontier-launch.server-vs-paragraph`, fourth probe. The rule is now stated: a held Ticket wins over "just build".
+- A matching Ticket in the last of three Efforts, 10 sessions each: built and closed in 10 of 10, against 9 of 10 today and 10 of 10 on stock files. The mean session costs $0.0067, $0.0077 and $0.0059, so on one small request stock files stay cheaper. An earlier run, 10 of 10 against 7 of 8, had a dangling Edge in its tracker and is replaced by this one. Two Efforts each holding a matching Ticket were not tried.
 - Ticket files left uncommitted at the end of a chain: 0 of 30 against 9 of 18. This touches `commit-whole-tracker`; new Tickets left untracked were not tried.
 
-The price: `list_efforts` answers about 180 tokens with 12 Tickets, 430 to 450 with 62 and in this repository, against 35 to 161. The instructions grow from 269 to 311 tokens, by bytes over four.
+The price: `list_efforts` answers about 180 tokens with 12 Tickets, 430 to 450 with 62 and in this repository, against 35 to 161. The instructions grow from 269 to 311 tokens, by bytes over four, which breaks the ceiling of 270 a test pins today. The new ceiling is 315: 42 tokens a session buy two requests fewer.
 
 What a reader loses above 40: blocked and claimed Tickets are not in the first answer, so finding a Ticket by topic needs a Board, as today.
 

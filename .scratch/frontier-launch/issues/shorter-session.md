@@ -60,6 +60,7 @@ Filed from this: `frontier-v1.claim-returns-body`, `frontier-v1.unfinished-list`
 - Questions that only read the tracker, where stock files cost most.
 - A tracker of several hundred Tickets, and one with several Efforts.
 - A larger task, where a tracker is a smaller share of the cost. A saving in percent found on tiny tasks must not be claimed for real ones.
+- Whether stock files that name a claim's holder also stop an agent from taking the Ticket over; `server-vs-paragraph`, fourth probe.
 - Opus 5.6, the model the maintainer uses.
 
 ## Acceptance criteria

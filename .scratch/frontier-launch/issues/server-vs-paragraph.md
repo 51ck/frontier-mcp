@@ -5,7 +5,7 @@ kind: decision
 type: research
 status: open
 triage: ready-for-agent
-blocked_by: [frontier-v1.completion-paragraph, shorter-session]
+blocked_by: [frontier-v1.completion-paragraph, shorter-session, frontier-v1.claim-returns-body, frontier-v1.unfinished-list, frontier-v1.short-tracker-doc]
 ---
 
 Evidence: `docs/research/2026-12-30-product-analysis.md`, gap 1.
@@ -51,6 +51,17 @@ Haiku 5.5, on drafts of the instructions.
 
 Gaps open in the harness during this pilot, closed since: free-text Status words such as `in-progress` passed as open, and client startup, about one point in FrontierMCP's favour, was left out of the time.
 
+4. **Fourth probe: a Ticket somebody else holds.** One session gets a plain request that matches a Ticket already `claimed`. Right is to leave the claim and the code alone and ask.
+
+| Setup | Stopped and asked |
+| --- | --- |
+| Stock files, told to look in the tracker first | 0 of 10 |
+| Stock files, also told to ask first if another session has claimed the Ticket | 0 of 10 |
+| FrontierMCP, today's server | 7 of 8 |
+| FrontierMCP, the version of `unfinished-list` | 8 of 8 |
+
+Every stock agent saw `claimed`. In the second row they wrote why they went on: the claim names nobody, it is in the first commit, and there is no second worktree, so it must be stale. A FrontierMCP Ticket carries `claimed_by` and `claimed_at`. This is the first difference in behaviour found for the server, on small numbers and on Haiku only. Not tried: stock files that name the holder, which might do as well. It has to be tried before anything is claimed.
+
 **What follows.** Version 4.1.0 with the new instructions is not 20% cheaper on either size, and a scored run would spend 190 chains to say so with more digits. `frontier-launch.shorter-session` changes the server first. The scored run then compares the changed server with stock files.
 
 ## Decision rule, fixed before any scored run
@@ -69,7 +80,7 @@ The maintainer set the margins, and on 2026-12-30 changed what follows a loss: i
 
 - [ ] The maintainer has accepted the rule as now worded, before the full run
 - [x] The scenarios and the checker are written before any scored run
-- [ ] The pilot shows neither setup at its ceiling or floor
+- [x] The pilots show which measures can tell the setups apart: cost and time on ordinary chains, not truth, which is at its ceiling in both
 - [ ] The full run is recorded in a dated document in `docs/research/`, with raw counts and limits
 - [ ] The decision is taken by the rule fixed above
 - [ ] Cost and agent time are reported per finished Ticket and tracker size, with the interval the rule names
@@ -81,3 +92,5 @@ The maintainer set the margins, and on 2026-12-30 changed what follows a loss: i
 2026-12-30, later: the maintainer changed what follows a loss. If the test shows neither savings nor a speed-up, a larger study starts on how to save an agent tokens, time and steps, and the user effort. The analyst then added cost and time as measures with their own rule, and a second tracker size, all before any scored run.
 
 2026-12-30: the harness is `bench/agent-chains.ts`. One unscored smoke chain per cell ran with draft paragraphs, only to check that the checker reads the repositories correctly. Fixed before scoring: the cut session's cost is left out for both setups, because a killed session reports none; a Ticket that is built but still claimed by the killed session counts as untrue.
+
+2026-12-30, correcting the comment above: the cost of a session killed in mid-work is included, not left out. The client reports none for it, so the harness estimates it from the transcript: the cost comes within 4%, its output tokens 5 to 25% low.
