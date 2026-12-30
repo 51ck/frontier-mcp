@@ -2,6 +2,25 @@
 
 Package release notes for `frontier-mcp` (npm). Not part of the `.scratch/` issue tracker.
 
+## [4.2.0](https://github.com/51ck/frontier-mcp/compare/v4.1.0...v4.2.0) (2026-12-30)
+
+### Features
+
+* **server:** starting work takes two requests instead of four ([#77](https://github.com/51ck/frontier-mcp/issues/77)) ([3b073ec](https://github.com/51ck/frontier-mcp/commit/3b073ec0b2d54135f403c7270024afb692788065))
+* **server:** tell an agent when to use the server, and say which files it does not read ([#72](https://github.com/51ck/frontier-mcp/issues/72)) ([471cd84](https://github.com/51ck/frontier-mcp/commit/471cd8424e853f00f506263361381647ffbb3ea7))
+* **server:** work asked for in plain words finds its Ticket ([#75](https://github.com/51ck/frontier-mcp/issues/75)) ([a15e3bf](https://github.com/51ck/frontier-mcp/commit/a15e3bf9110d4ba23d8151e4d8188855e1139e6a))
+* **tracker-doc:** the document a session opens is 3 KB, not 34 ([#78](https://github.com/51ck/frontier-mcp/issues/78)) ([6033782](https://github.com/51ck/frontier-mcp/commit/6033782eaf31a6751ceecb157dc7834b0de7a47d))
+* **update_ticket:** a claim says when it was already held and what blocks the Ticket ([#64](https://github.com/51ck/frontier-mcp/issues/64)) ([8eaac9b](https://github.com/51ck/frontier-mcp/commit/8eaac9b7e6d6fee72a4bad56de9ba727dbbf52c5))
+
+### Bug Fixes
+
+* **body:** a value written to a CRLF Ticket takes the file's line endings ([#66](https://github.com/51ck/frontier-mcp/issues/66)) ([8dde643](https://github.com/51ck/frontier-mcp/commit/8dde6431be3d189b6901fbb9b1ee2acb8ba0d0ce))
+* **body:** keep the indentation of a body's, answer's and shown body's first line ([#63](https://github.com/51ck/frontier-mcp/issues/63)) ([bdfc8cc](https://github.com/51ck/frontier-mcp/commit/bdfc8cc9a261ed20002b0710adb6958a3682d9bd))
+* **claim:** a Ticket released by hand can be claimed, and an agent that stops says where its work is ([#81](https://github.com/51ck/frontier-mcp/issues/81)) ([911e942](https://github.com/51ck/frontier-mcp/commit/911e9422967ce7e69ed97d3e46b6ae316004ac24))
+* **tools:** stored text with a line break cannot forge a line in a result ([#67](https://github.com/51ck/frontier-mcp/issues/67)) ([2928536](https://github.com/51ck/frontier-mcp/commit/2928536494ebc588f74522a7598a408f7005bf4e))
+* **update_ticket:** a tick that matches nothing lists the Ticket's criteria ([#61](https://github.com/51ck/frontier-mcp/issues/61)) ([f89810e](https://github.com/51ck/frontier-mcp/commit/f89810e4de2af1176fe7866709495e319e56601d)), closes [#42](https://github.com/51ck/frontier-mcp/issues/42)
+* **watcher:** a re-sync that attaches a watch settles like the first attach ([#65](https://github.com/51ck/frontier-mcp/issues/65)) ([2d1f311](https://github.com/51ck/frontier-mcp/commit/2d1f311e712cfd460dfb9f71c66fa83c87f56dcc))
+
 ## [4.1.0](https://github.com/51ck/frontier-mcp/compare/v4.0.0...v4.1.0) (2026-12-09)
 
 ### Features
