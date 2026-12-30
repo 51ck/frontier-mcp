@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 23. To check a vendored copy, compare this number with the one in the
+Tracker doc revision 24. To check a vendored copy, compare this number with the one in the
 `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale.
 
@@ -14,6 +14,14 @@ of reading every Ticket file. When it is **not** loaded, follow the [File conven
 literally — the same files, the same fields, written by hand.
 
 Read this document once at setup. In Cursor it is also available as MCP resource `frontier://tracker-doc`.
+
+## When a Ticket is implemented
+
+Before you report the work done, call `update_ticket`: `tick` each acceptance criterion you verified
+and `resolve` the Ticket. If anything the Ticket asks for, as a criterion or in prose, is unfinished
+or unverified, do not `resolve`: say what is left in a `comment`. Without the server, edit the file
+the same way: `[x]`, `status: resolved` with a one-line `answer_gist`, `## Comments`. Then commit
+what changed under `.scratch/` with the work, unless git ignores it.
 
 ## Workspace
 
@@ -422,6 +430,10 @@ Used by `/wayfinder`. The **Map** is a file with one **child** file per Ticket.
   Out of scope. Do not put it in Decisions-so-far — that section records the route actually walked.
 
 When FrontierMCP is loaded, prefer the MCP calls in the table above over hand-editing these fields.
+
+A hand edit of a Ticket leaves the Map's generated sections as they were until the server next
+refreshes them, and until then the Ticket holds the current outcome (ADR 0002 in the frontier-mcp
+repository).
 
 ### Hand publish (no FrontierMCP)
 
