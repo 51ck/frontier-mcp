@@ -94,6 +94,7 @@ describe('the storage driver seam', () => {
         destination: undefined,
         specOpening: undefined,
         diagnostics: [],
+        unread: 0,
       },
       {
         slug: 'also-nowhere',
@@ -102,6 +103,7 @@ describe('the storage driver seam', () => {
         destination: undefined,
         specOpening: undefined,
         diagnostics: [],
+        unread: 0,
       },
     ]);
     const frontier = await connectFrontier({
@@ -140,6 +142,7 @@ describe('the storage driver seam', () => {
             destination: undefined,
             specOpening: undefined,
             diagnostics: [],
+            unread: 0,
           },
         ];
       },
@@ -211,6 +214,7 @@ describe("the driver's cached workspace", () => {
         destination: undefined,
         specOpening: undefined,
         diagnostics: [],
+        unread: 0,
       },
     ]);
 

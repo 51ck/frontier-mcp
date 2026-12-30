@@ -2,7 +2,8 @@
 
 Supersedes [ADR 0007](./0007-conversion-is-lazy-and-foreign-is-a-conformance-predicate.md) and
 amends [ADR 0008](./0008-a-ticket-is-named-by-its-path.md) for 3.0. Decided by the owner on Ticket
-T79, built as `ticket-contract.explicit-ticket-marker`.
+T79, built as `ticket-contract.explicit-ticket-marker`. Amended on 2026-12-30 by
+`frontier-v1.unmarked-files-line`: see "An Effort with no Ticket says what it did not read".
 
 A file is a Ticket when it is a `.md` file directly in `<storage>/<effort>/issues/` and its
 frontmatter fence carries the top-level key `frontier: ticket`. The marker has no version. Every
@@ -58,11 +59,20 @@ fix }`, with `file` workspace-root-relative. The codes are `yaml-unparseable`, `
 `spec.md`) and `unreadable` (an `issues/` file the server cannot open), which exclude, and
 `unmarked-ticket-like`, a suggestion for an unmarked file whose fence holds the keys `title` and `status`, whatever their
 values.
-Other unmarked Markdown has no diagnostic. A Board groups them one line per code; `list_efforts`
+Other unmarked Markdown has no diagnostic; in an Effort with no Ticket it is counted, below. A Board groups them one line per code; `list_efforts`
 counts `excluded=` and `unmarked=`; `get_tickets` and `update_ticket` on a name a diagnosed file
 would have — its id, or its stem bare or as `<effort>.<stem>` — return or refuse with its
 diagnostics. A linked Header doc is diagnosed on the Board and by `check_tracker`, not by
 `list_efforts`, `get_tickets` or `update_ticket`.
+
+**An Effort with no Ticket says what it did not read.** Other unmarked Markdown was first ignored
+silently everywhere. A tracker the engineering skills wrote without this server is made of such files
+alone, so it read as empty, and an agent told to trust the tools reported that nothing was ready. Now,
+while an Effort holds no Ticket, `list_efforts`, `get_board` and `check_tracker` say in one line how
+many unmarked `.md` files its `issues/` holds, that FrontierMCP does not read them, and that the agent
+should read them itself. The count leaves out the files `unmarked-ticket-like` already reports. No
+such file is named or quoted, it still has no diagnostic, and it is still never a Ticket. Beside a
+Ticket the same files stay unmentioned: there they are a README or notes.
 
 **Nothing is auto-modified.** No file is normalized, migrated, marked or moved by the server.
 `create_tickets` writes the marker as the first frontmatter line. `migrate_effort`, which wrote

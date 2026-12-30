@@ -143,6 +143,11 @@ export interface Effort {
    * Tickets. Computed on every scan, never stored.
    */
   readonly diagnostics: readonly Diagnostic[];
+  /**
+   * How many documents where Tickets live are neither a Ticket nor named by a
+   * Diagnostic. A count and nothing else: which files they are is not shown.
+   */
+  readonly unread: number;
 }
 
 /**

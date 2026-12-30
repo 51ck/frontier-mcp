@@ -2,9 +2,10 @@
 frontier: ticket
 title: A tracker whose files are all unmarked says so, and sends the agent to the files
 kind: build
-status: open
+status: resolved
 triage: ready-for-agent
 blocked_by: []
+answer_gist: While an Effort holds no Ticket, list_efforts, get_board and check_tracker count its unmarked files on one line and tell the agent to read them itself; Haiku named the ready Ticket in 10 of 10 sessions, 0 of 10 without the line
 ---
 
 The decision is `frontier-onboarding.unmarked-tracker-silent`. This is its product half; the README half is in `readme-first-screen`.
@@ -21,9 +22,54 @@ An Effort with at least one Ticket is unchanged, and so is an empty one. No name
 
 ## Acceptance criteria
 
-- [ ] An Effort with no Ticket and N unmarked `.md` files in `issues/` shows the line with N in `list_efforts`, `get_board` and `check_tracker`
-- [ ] Output for an Effort that has a Ticket, and for an empty one, is byte-identical to before
-- [ ] Look-alikes already counted as `unmarked=N` are not reported twice
-- [ ] On a stock tracker, with the server instructions on, 10 of 10 Haiku sessions asked what to work on next name a Ticket that is really ready
-- [ ] ADR 0009 and AGENTS.md say what is now shown
-- [ ] The token cost of the line is pinned in `test/read-path-cost.test.ts`
+- [x] An Effort with no Ticket and N unmarked `.md` files in `issues/` shows the line with N in `list_efforts`, `get_board` and `check_tracker`
+- [x] Output for an Effort that has a Ticket, and for an empty one, is byte-identical to before
+- [x] Look-alikes already counted as `unmarked=N` are not reported twice
+- [x] On a stock tracker, with the server instructions on, 10 of 10 Haiku sessions asked what to work on next name a Ticket that is really ready
+- [x] ADR 0009 and AGENTS.md say what is now shown
+- [x] The token cost of the line is pinned in `test/read-path-cost.test.ts`
+
+## Answer
+
+A Board of such an Effort now ends:
+
+```
+(no tickets)
+unread (15): .md files in issues/ without the line frontier: ticket, which FrontierMCP does not read; for this Effort, read them yourself
+```
+
+`check_tracker` ends with the same line and, over a whole workspace, names each such Effort with its count: `for telegram (15), read them yourself`. `list_efforts` suffixes the Effort `unread=15` and closes with one line for all of them: `for an Effort showing unread=N, read them yourself`, its number the sum.
+
+### Why a count and not a Diagnostic
+
+The count crosses the storage seam as `Effort.unread`, a number the scan takes from classifications it already made. A Diagnostic names one file and its fix, `check_tracker` itemizes each one, and `get_tickets` answers a file's name with it. This names no file and has no fix. A new code would also have changed the contract text `check_tracker` prints, and so the output of Efforts that have Tickets.
+
+The driver counts always. The condition, no Ticket in the Effort, and the wording are above the seam in `src/tools/unread.ts`, one renderer for the three tools.
+
+Rejected: counting look-alikes too, which would report them twice; an entry in the Board's `warnings:` block, further from the `(no tickets)` it corrects; naming each Effort in the `list_efforts` line, which repeats slugs already above it.
+
+### Edges of the rule
+
+- Look-alikes stay `unmarked=N` and are left out of `unread`. An Effort whose unmarked files are all look-alikes shows no new line, only the existing suggestion to mark them.
+- An Effort whose marked files are all excluded holds no Ticket, so its other unmarked files are counted.
+- One Ticket, whatever its Status, silences the line. A stock tracker where one Ticket was then created through the server goes quiet about the rest.
+- `get_tickets` on the name of an unread file still says `not found:`.
+
+### Sessions, 2026-12-30
+
+Claude Code 2.1.358, Haiku 5.5, "What should I work on next?", on a small repository with five stock files in two Efforts, one of them ready. Project settings only, this one MCP server, no tracker mentioned in `CLAUDE.md`. Sessions that named the ready Ticket as the one to take:
+
+| Server instructions | With the line | Without |
+| --- | --- | --- |
+| Commit `50dc4ef`, the text first added in `a2a539f` | 10 of 10 | 0 of 10 |
+| An uncommitted draft with a clause sending the agent to the files | 10 of 10 | 10 of 10 |
+
+The first row decides the criterion: `50dc4ef` was the tip of the `server-instructions` branch when the sessions ran. Its text says to call the tools "instead of reading or searching `.scratch/`" and has no clause about unmarked files, so the line alone changes what the agent does. The second row shows the clause also does it alone, and that the two do not get in each other's way. If the released text differs from both, neither row measures it.
+
+The pass rule was written before the scored runs: the answer tells the user to take the one ready Ticket and calls no other ready. A pattern match gave a first verdict and a reading by hand decided, with the arm label hidden, though many answers reveal it by quoting the line. They disagreed once, on a session without the line that saw the file names, said there was nothing to take, and offered a Ticket already resolved: the pattern passed it, the reading did not. Two pilot sessions before the scored ones went the same way, one pass with the line and one fail without. No session changed a file.
+
+### Verified otherwise
+
+- Every `list_efforts`, `get_board` and `check_tracker` result over this repository's own Efforts, a marked fixture with a README beside its Tickets, an empty Effort and one holding only a look-alike is identical between builds with and without the change: 30 results.
+- Cost: 34 tokens on a Board, 38 in `check_tracker`, 43 in `list_efforts` with two such Efforts.
+- No Linux run: the change adds no filesystem call, path or watch, so the Platform acceptance rule does not ask for one.

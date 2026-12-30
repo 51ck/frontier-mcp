@@ -210,8 +210,9 @@ Design decisions settled and binding until an ADR revises them:
   `symlinked-header-doc` and `unreadable`; the one
   `suggestion` is
   `unmarked-ticket-like`, for an unmarked `issues/` file whose fence parses as a mapping holding
-  the keys `title` and `status`, whatever their values. Other unmarked Markdown is ignored silently: not counted, not diagnosed,
-  never written.
+  the keys `title` and `status`, whatever their values. Other unmarked Markdown is never diagnosed, named or
+  written. The scan counts it per Effort, `issues/` alone, in `Effort.unread`, shown only while that
+  Effort holds no Ticket (the unread line, below).
 - **A write never reformats what it did not touch.** Frontmatter is parsed with the `yaml`
   package's document API, not a frontmatter library that re-serializes the whole block, and edited
   as text: every field write (lifecycle, identity, triage, `blocked_by`, `tags`, `extra`) replaces
@@ -433,7 +434,7 @@ Source layout:
 | `src/storage/markdown/` | The only driver, and the only place that knows the `.scratch/` layout, which it takes as a construction parameter — `frontmatter.ts` splits the fence, `ticket.ts` classifies a file as a Ticket, excluded, an unmarked look-alike or nothing, `header-doc.ts` reads and edits the Map's typed sections and regenerates Decisions-so-far / dropped Out-of-scope between GENERATED markers, `serialize.ts` applies an edit, `create.ts` writes a new batch at the paths its names imply, `schema.ts` is the one definition of the schema's keys, types and values, the marker, the Ticket locations and the layout contract `check_tracker` shows, `write.ts` renames it into place, `watcher.ts` tells the driver another process moved the workspace under it. |
 | `src/workspace.ts` | Workspace resolution — the only module above the driver that reads a *served* repository, and only to locate its root. `.scratch` is a marker only as a directory; `.git` counts as a file too, so a worktree or submodule resolves to itself rather than to the repository enclosing it. `workspaceDirectory` names the directory a root reaches — `realpathSync.native`, so a symlink is followed and case folds exactly where the volume folds it, measured: the JavaScript `realpathSync` keeps the given case on a case-insensitive APFS volume — and a path that does not exist yet is its nearest existing ancestor's real path with the rest as given, so a write creating it does not move it to a second driver. |
 | `src/driver-registry.ts` | One driver per workspace directory, keyed on and built with `workspaceDirectory`'s answer, which it is handed rather than importing `node:fs`, and the `closeAll()` that shuts them. Built with the directory rather than the first spelling, so a link repointed later cannot carry a driver away from its key. A lookup, not a layer: it hands back the driver itself, so no read or write passes through it. |
-| `src/tools/` | One module per tool: its input schema, its description, and how its result renders. `workspace-line.ts`, `diagnostics.ts`, `tags.ts` and `extra.ts` are the exceptions — the single renderings of which repository a call served, shared by `list_efforts` and every write, of Diagnostics, shared by the Board, `list_efforts`, `get_tickets` and `update_ticket`, of tags, whose input rule `create_tickets` and `update_ticket` share, and of the `extra` input with its reserved-key refusals, likewise shared. |
+| `src/tools/` | One module per tool: its input schema, its description, and how its result renders. `workspace-line.ts`, `diagnostics.ts`, `unread.ts`, `tags.ts` and `extra.ts` are the exceptions — the single renderings of which repository a call served, shared by `list_efforts` and every write, of Diagnostics, shared by the Board, `list_efforts`, `get_tickets` and `update_ticket`, of the unread line, shared by the Board, `list_efforts` and `check_tracker`, of tags, whose input rule `create_tickets` and `update_ticket` share, and of the `extra` input with its reserved-key refusals, likewise shared. |
 | `src/server.ts` | Wires the above into an `McpServer`. |
 | `src/tracker-doc.ts` | Loads the shipped tracker configuration document for the `tracker-doc` MCP resource, from beside `dist/` in the installed package rather than from the working directory. |
 | `src/index.ts` | The package's library surface. Deliberately narrow — below-seam modules are not exported. |
@@ -477,6 +478,18 @@ Rendering rules that are load-bearing, not cosmetic:
   and a marked file outside `issues/` as for an exclusion; `update_ticket` refuses with them and writes nothing.
   `check_tracker` is the itemized listing, one line per Diagnostic, the Board's linked Header docs
   included.
+- **An Effort with no Ticket says what it did not read** (`frontier-v1.unmarked-files-line`).
+  `unread (N): .md files in issues/ without the line frontier: ticket, which FrontierMCP does not
+  read; for this Effort, read them yourself` stands under a Board's `(no tickets)` and last in
+  `check_tracker`, which names each such Effort with its count when no `effort` narrows it.
+  `list_efforts` suffixes the Effort `unread=N` and ends with the one line, its N the sum. A tracker
+  written without this server is all such files and otherwise reads as empty. N leaves out every file
+  a Diagnostic names, so a look-alike is `unmarked=` and never `unread=`; an Effort whose unmarked
+  files are all look-alikes has no line. It is a count on `Effort`, not a Diagnostic: a Diagnostic
+  names one file and its fix, and `check_tracker` and `get_tickets` show each one. One Ticket in the
+  Effort, whatever its Status, and nothing is said. The condition and the text are
+  `src/tools/unread.ts`. 34 tokens on a Board, 38 in `check_tracker`, 43 in `list_efforts` with two
+  such Efforts, pinned in `test/read-path-cost.test.ts`.
 - **A blocker in another Effort with an id renders `T9@beta`, one named by its file `beta.token-cache`, a
   local one bare.** The full name is valid input. The
   `@<effort>` is never input: a pasted `T9@beta` fails — `NoSuchTicket` on a write, the `not found:` line on
@@ -1001,7 +1014,8 @@ startup or exit in time joins the third. `taskpolicy -b pnpm test` must pass.
 `test/fixtures/legacy/` holds two Efforts copied **verbatim** out of sobrina and tag-customizer.
 Never tidy them, and refresh them by re-copying rather than editing. Every file in them is fenceless,
 so under ADR 0009 they hold no Ticket: they are negative input, and `test/ticket-marker.test.ts`
-pins that both produce no Ticket and no diagnostic and stay byte-identical after every tool. They
+pins that both produce no Ticket and no diagnostic, only the unread line, and stay byte-identical
+after every tool. They
 also carry the spec's read-whole token measurements.
 
 `test/fixtures/marked/` holds the same two Efforts migrated once by 2.x's `migrate_effort` and

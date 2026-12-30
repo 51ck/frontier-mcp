@@ -70,7 +70,8 @@ _Avoid_: tag, flag, schema version
 What the server noticed about a file in a Ticket location that is not a valid Ticket: a code, the
 file, and the fix, with the key and expected value where one applies. An **excluded** Diagnostic is
 on a marked file kept off every Board, the Frontier and every write until fixed by hand; a
-**suggestion** is on an unmarked file that looks like a Ticket. Unrelated Markdown has none.
+**suggestion** is on an unmarked file that looks like a Ticket. Other unmarked Markdown has none; an
+Effort with no Ticket counts it as **unread**.
 _Avoid_: error, warning (a Board groups Diagnostics into warnings), lint
 
 **Name**:

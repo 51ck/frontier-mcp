@@ -281,7 +281,9 @@ export function createMarkdownDriver(
       return (await walk()).map(({ diagnosticOnly, effort }) => ({
         slug: effort.slug,
         effort: !diagnosticOnly,
+        ticketCount: effort.ticketCount,
         diagnostics: effort.diagnostics,
+        unread: effort.unread,
       }));
     },
 
@@ -1042,6 +1044,8 @@ interface IssuesListing {
   readonly entries: TicketFileEntry[];
   readonly excluded: ExcludedFile[];
   readonly diagnostics: Diagnostic[];
+  /** Unmarked files no Diagnostic names. Counted, never named. */
+  readonly unread: number;
 }
 
 /** The Tickets of one scanned Effort, without the files behind them. */
@@ -1115,6 +1119,7 @@ async function readIssues(dir: string, effort: string, prefix: string): Promise<
           fix: `replace the link with the directory itself by hand; nothing through it is read`,
         }),
       ],
+      unread: 0,
     };
   }
   const listing = await readDir(issues);
@@ -1160,6 +1165,7 @@ async function readIssues(dir: string, effort: string, prefix: string): Promise<
 
   const entries: TicketFileEntry[] = [];
   const excluded: ExcludedFile[] = [];
+  let unread = 0;
   for (const file of read) {
     if (file === undefined) continue;
     if ('unreadable' in file) {
@@ -1188,12 +1194,12 @@ async function readIssues(dir: string, effort: string, prefix: string): Promise<
       });
       diagnostics.push(suggestion);
       excluded.push({ names: diagnosedNames(filename, contents), diagnostics: [suggestion] });
-    }
+    } else unread += 1;
   }
   // Stable over the sorted filenames, so two files tying on prefix and name
   // still come out in one order on every machine.
   entries.sort((a, b) => compareByOrderHint(a.ticket, b.ticket));
-  return { entries, excluded, diagnostics };
+  return { entries, excluded, diagnostics, unread };
 }
 
 /**
@@ -1310,6 +1316,7 @@ async function readEffort(
       destination,
       specOpening,
       diagnostics: [...linkedDocs, ...outside, ...issues.diagnostics],
+      unread: issues.unread,
     },
     entries: issues.entries,
     excluded: [...strays, ...issues.excluded],

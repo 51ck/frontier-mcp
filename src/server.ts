@@ -596,11 +596,11 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
       if (effort !== undefined && !efforts.some(entry => entry.slug === effort)) {
         throw unknownEffort(effort, workspace, efforts);
       }
-      const diagnostics = found
-        .filter(entry => effort === undefined || (entry.effort && entry.slug === effort))
-        .flatMap(entry => entry.diagnostics);
+      const inScope = found.filter(
+        entry => effort === undefined || (entry.effort && entry.slug === effort),
+      );
       return {
-        content: [{ type: 'text', text: renderCheck(driver.contract(), diagnostics, effort) }],
+        content: [{ type: 'text', text: renderCheck(driver.contract(), inScope, effort) }],
       };
     },
   );
