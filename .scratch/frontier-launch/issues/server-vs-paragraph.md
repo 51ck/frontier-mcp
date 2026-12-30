@@ -116,3 +116,5 @@ Why the cold figure cannot fall much: a session opens with about 25,000 tokens o
 `frontier-v1.leaner-opus-session` is worth two to five points and does not change this forecast. It still comes first, because it changes the instructions the run would measure. So does `frontier-v1.release-unfinished`, which changes the paragraph both setups use.
 
 The limit of 0.80 stays as it is. Whether a smaller proven saving is worth publishing is a separate question for the maintainer, to be answered before the run.
+
+2026-12-30, a limit the scored run has to name: every Ticket in its chains can be finished, so it does not show what an agent does with one that cannot. In the sessions of `frontier-v1.release-unfinished` one agent put a placeholder where a value from a provider was missing, said so in its answer, and resolved the Ticket anyway. That was the only such close in 40 unfinishable runs over all wordings.
