@@ -18,8 +18,8 @@ merge like everything else.
 lack it and show 0 Tickets until you convert each file to
 [this format](docs/agents/issue-tracker.md#what-is-a-ticket). There is no converter.
 
-Another worktree sees a new or claimed Ticket only after you commit it and merge the commit there. In
-one checkout, an uncommitted Ticket follows you between branches. Every committed Ticket also stays in
+Another worktree sees a new or claimed Ticket only once its own branch contains the commit. In one
+checkout, an uncommitted Ticket follows you between branches. Every committed Ticket also stays in
 your repository's history.
 
 ## Install
@@ -92,7 +92,8 @@ Neither Claude Code nor Cursor reads `.agents/mcp.json`. This repository keeps i
 makes it reachable by committing `.mcp.json` and `.cursor/mcp.json` as symlinks to it; copying
 only `.agents/mcp.json` leaves Claude Code and Cursor without the server, and neither reports an
 error. To see which files declare `frontier` and which installed clients read them, run the doctor of
-the bootstrap downloaded above from the repository, in the same shell:
+the bootstrap downloaded above from the repository, in the same shell. It does not check a project's
+`.codex/config.toml` and reports Codex project scope as not verified:
 
 ```sh
 node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --doctor --project .
