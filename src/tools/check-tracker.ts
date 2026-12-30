@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
-import type { Diagnostic, FieldDefinition, TrackerContract } from '../domain.ts';
+import type { Effort, FieldDefinition, TrackerContract } from '../domain.ts';
 import { onOneLine } from '../one-line.ts';
 import { renderDiagnostic } from './diagnostics.ts';
+import { unreadIn, unreadLine } from './unread.ts';
 
 export const checkTrackerInputSchema = z.strictObject({
   effort: z
@@ -59,9 +60,10 @@ export function renderContract(contract: TrackerContract): string {
 
 export function renderCheck(
   contract: TrackerContract,
-  diagnostics: readonly Diagnostic[],
+  found: readonly Pick<Effort, 'slug' | 'ticketCount' | 'diagnostics' | 'unread'>[],
   effort: string | undefined,
 ): string {
+  const diagnostics = found.flatMap(entry => entry.diagnostics);
   const scope = effort === undefined ? '' : ` in ${onOneLine(effort)}`;
   const findings =
     diagnostics.length === 0
@@ -70,5 +72,13 @@ export function renderCheck(
           `diagnostics${scope} (${String(diagnostics.length)}):`,
           ...diagnostics.map(entry => `  ${renderDiagnostic(entry)}`),
         ];
-  return [renderContract(contract), ...findings].join('\n');
+  // Every such Effort is named, however many: this is the itemized listing.
+  const whom =
+    effort === undefined
+      ? `for ${found
+          .filter(entry => unreadIn(entry) > 0)
+          .map(entry => `${onOneLine(entry.slug)} (${String(entry.unread)})`)
+          .join(', ')}`
+      : 'for this Effort';
+  return [renderContract(contract), ...findings, ...unreadLine(found, whom)].join('\n');
 }

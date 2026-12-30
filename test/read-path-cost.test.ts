@@ -324,14 +324,40 @@ describe('the cost of check_tracker', () => {
     // contract alone. Measured: 1350 — about three Boards, paid only when called.
     // The extra keys' rules took it from 1266.
     // It does not depend on the workspace: the legacy fixture, holding no
-    // Ticket and nothing diagnosed, returns the same text.
+    // Ticket and nothing diagnosed, returns the same text and its unread line.
     const full = await frontier.call('check_tracker');
     expect(full).toMatch(/^diagnostics: none, nothing to fix$/m);
     expect(tokens(full)).toBeCloseTo(1350, -1.5);
     const legacy = await makeLegacyWorkspace({ telegram: 'sobrina-telegram' });
-    expect(await (await connectFrontier({ cwd: legacy, env: {} })).call('check_tracker')).toBe(
-      full,
+    const unread = await (await connectFrontier({ cwd: legacy, env: {} })).call('check_tracker');
+    expect(unread.split('\n').slice(0, -1).join('\n')).toBe(full);
+    expect(unread.split('\n').at(-1)).toMatch(/^unread \(15\): /);
+  });
+});
+
+describe('the cost of the unread line', () => {
+  it('is paid only by an Effort with no Ticket, at a fixed price per result', async () => {
+    const efforts = { telegram: 'sobrina-telegram', 'ship-0-5-0': 'tag-customizer-ship-0-5-0' };
+    const unmarked = await connectFrontier({ cwd: await makeLegacyWorkspace(efforts), env: {} });
+    const marked = await connectFrontier({ cwd: await makeMarkedWorkspace(efforts), env: {} });
+    const calls = [
+      ['list_efforts', {}],
+      ['get_board', { effort: 'telegram' }],
+      ['check_tracker', {}],
+    ] as const;
+
+    const costs = await Promise.all(
+      calls.map(async ([tool, args]) => {
+        expect(await marked.call(tool, args)).not.toMatch(/^unread \(|unread=/m);
+        const text = await unmarked.call(tool, args);
+        const without = text.replace(/^unread \(.*\n?/m, '').replace(/ {2}unread=\d+$/gm, '');
+        expect(without).not.toMatch(/^unread \(|unread=/m);
+        return tokens(text) - tokens(without);
+      }),
     );
+    // Measured: 43 with two such Efforts, 34 and 38, rising by the digits of a
+    // count and, in check_tracker, by each further Effort's slug.
+    expect(costs).toEqual([43, 34, 38]);
   });
 });
 
@@ -349,6 +375,19 @@ describe('the cost of the server version', () => {
 
     // Measured at 3.0.0: 5 tokens, on no line but this one.
     expect(tokens(text) - tokens(text.replace(suffix, ''))).toBeCloseTo(5, -1);
+  });
+});
+
+describe('the cost of the server instructions', () => {
+  it('is paid by every session, tools used or not, and stays under 200 tokens', async () => {
+    const root = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
+    const { client } = await connectFrontier({ cwd: root, env: {} });
+
+    // Bytes over four, as everywhere here. A Claude Code session was observed to
+    // pay about 345 tokens for it, wrapping included: see AGENTS.md, Local Contracts.
+    const cost = tokens(client.getInstructions() ?? '');
+    expect(cost).toBeLessThanOrEqual(200);
+    expect(cost).toBe(199);
   });
 });
 

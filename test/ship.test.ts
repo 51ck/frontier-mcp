@@ -69,6 +69,45 @@ describe('the shipped surface', () => {
     ]);
   });
 
+  it('tells a connecting agent when to use the tools, and names only what they define', async () => {
+    const root = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
+    const { client } = await connectFrontier({ cwd: root, env: {} });
+
+    // Word for word, because the measured effect belongs to this wording: a
+    // change here needs the sessions run again. See AGENTS.md, Local Contracts.
+    const instructions = client.getInstructions() ?? '';
+    expect(instructions.replace(/-[0-9a-f]{6}-/, '-SESSION-').split('\n')).toEqual([
+      "These tools serve the Tickets in a repository's `.scratch/`. Asked about a Ticket, a Ticket id, or what to work on next, call them first. Do not list, search or read `.scratch/` yourself:",
+      '- By id or name: `get_tickets { ids: [...] }`.',
+      '- By topic, or what is next: `list_efforts`, then `get_board { effort }`; `>` marks what is takeable.',
+      'Only if they show no Tickets, or not the one asked for, read the files: unmarked ones are not served.',
+      'In a checkout the session did not start in, pass its path as `root` on every call.',
+      'Before work, `update_ticket { id, claim: { by } }`, `by` being `<agent name>-SESSION-<4 random characters>` all session. If another holds it, do not start: take another or ask.',
+      'When done, before reporting, `update_ticket`: `tick` each criterion you verified, and `resolve`.',
+    ]);
+
+    const surface = JSON.stringify((await client.listTools()).tools);
+    const named = [...instructions.matchAll(/`([a-z_]+(?: \{.*?\})?)`/g)].flatMap(
+      ([, call]) => call?.match(/[a-z_]+/g) ?? [],
+    );
+    expect(named).toContain('ids');
+    expect(named.filter(name => !surface.includes(`"${name}"`))).toEqual([]);
+  });
+
+  it('gives each server process its own part of a claim holder', async () => {
+    // Two sessions passing one `by` are one holder, and models asked to invent
+    // random characters invent the same ones.
+    const root = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
+    const servers = await Promise.all([1, 2].map(() => connectFrontier({ cwd: root, env: {} })));
+
+    const [first, second] = servers.map(
+      ({ client }) => /-([0-9a-f]{6})-/.exec(client.getInstructions() ?? '')?.[1],
+    );
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+    expect(first).not.toBe(second);
+  });
+
   it('negotiates protocol version 2025-11-25', async () => {
     // The fact that made the SDK v1 -> v2 scoped-family migration revertable:
     // the wire did not move. See AGENTS.md, Work Guidance, on the SDK split.
@@ -288,6 +327,18 @@ describe('packaging', () => {
     expect(readme).toContain('frontier-mcp@');
     expect(readme).toContain('frontier://tracker-doc');
     expect(readme).toContain('The pin is the version you get');
+  });
+
+  it('gives the engineering skills the completion section the tracker document has', () => {
+    // The README's copy is pasted into other repositories, and its wording was
+    // measured as the tracker document's.
+    const [readme, doc] = ['README.md', 'docs/agents/issue-tracker.md'].map(path =>
+      readFileSync(join(import.meta.dirname, '..', path), 'utf8'),
+    );
+    const section = doc?.match(/^## When a Ticket is implemented\n[\s\S]*?(?=\n\n## )/m)?.[0];
+
+    expect(section).toMatch(/unless git ignores it\.$/);
+    expect(readme).toContain(`${section}\n\`\`\``);
   });
 
   it('ships a LICENSE file, not just an SPDX string in the manifest', async () => {

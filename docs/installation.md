@@ -44,7 +44,7 @@ User scope is recommended. A team that wants one pin committed per repository ca
 | --- | --- |
 | Claude Code | `.mcp.json`, which each user approves once |
 | Cursor | `.cursor/mcp.json` |
-| Codex | Not verified. `codex mcp add` writes user scope, `~/.codex/config.toml`; whether Codex reads a project-level file is untested here |
+| Codex | `.codex/config.toml`, as a `[mcp_servers.frontier]` table; read only once the project is trusted (checked with Codex CLI 0.180.0) |
 
 Neither Claude Code nor Cursor reads `.agents/mcp.json`; it reaches them only when one of their
 paths is a symlink to it. A server declared where a client does not read it gives that client no
@@ -134,8 +134,8 @@ symlinks, names a server that runs `frontier-mcp` under a key other than `fronti
 whether each client is on `PATH`. It also names an `enabledMcpjsonServers` setting that approves
 `frontier` when no `.mcp.json` it checks defines it, since that approval starts nothing. It exits 1 when the repository declares `frontier` (or a file
 Claude Code or Cursor reads cannot be parsed) and an installed Claude Code or Cursor would still
-start without it. Codex is reported, never judged: only its user scope is verified. In the shell that
-ran the POSIX commands above:
+start without it. Codex is reported, never judged: the doctor checks only its user scope. In the
+shell that ran the POSIX commands above:
 
 ```sh
 node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --doctor --project .
@@ -372,3 +372,7 @@ or `.git` file or directory. A Git worktree's `.git` file makes that worktree it
 Pass `root` on a tool call to serve another directory, or set `FRONTIER_ROOT` in the server
 environment for a fixed non-standard layout. The launch working directory is fixed for the process;
 opening a different worktree requires `root`, `FRONTIER_ROOT`, or a server restart.
+
+What to type to the agent is under [First use](../README.md#first-use) in the README, and
+[With the engineering skills](../README.md#with-the-engineering-skills) has the tracker file those
+skills need.
