@@ -67,7 +67,7 @@ takes keys of your choosing.
 
 | Tool | Use when |
 | --- | --- |
-| `list_efforts` | Orient — list Efforts with Ticket counts, header doc kinds, and Frontier size; `excluded=N`, `unmarked=N` and `unread=N` when an Effort holds files that are not Tickets (see [Diagnostics](#diagnostics)). Below them, the unfinished Tickets of every Effort: up to 40 as their Board lines, `>` on the takeable ones; more than 40 as their number and the first ten takeable ones. A repository with no `.scratch/` at all gets `no tracker here`, the marker that located the root, and a `start one` line to copy; an empty `.scratch/` still reads `(no efforts)`. The `root:` line ends with the server version (see [Workspace](#workspace)). |
+| `list_efforts` | Orient — list Efforts with Ticket counts, header doc kinds, and Frontier size; `excluded=N` and `unmarked=N` when an Effort holds files that are not Tickets, and `unread=N` only while it holds no Ticket at all (see [Diagnostics](#diagnostics)). Below them, the unfinished Tickets of every Effort: up to 40 as their Board lines, `>` on the takeable ones; more than 40 as their number and the first ten takeable ones. A repository with no `.scratch/` at all gets `no tracker here`, the marker that located the root, and a `start one` line to copy; an empty `.scratch/` still reads `(no efforts)`. The `root:` line ends with the server version (see [Workspace](#workspace)). |
 | `get_board` | See the whole Effort cheaply — Destination, one summary line per Ticket, Frontier marked. Never returns bodies. |
 | `get_tickets` | Fetch full bodies for specific Tickets, by name or id, after the Board tells you which matter. The header's `blocks=` lists the Tickets naming it in `blocked_by`. `sections` (e.g. `["Acceptance criteria"]`) returns only the `##` sections with those headings, case ignored, under the same header; a Ticket lacking one says `no section: ## <name>`. Text above the first heading is left out, and `Unimported frontmatter` is kept only when named. Given the name of an excluded file, returns its diagnostics. |
 | `create_tickets` | Publish a breakdown in one call. You give each Ticket its `name`, and optionally `tags` and `extra` keys; Edges may name a sibling from the same call. All are written or none. |
@@ -294,9 +294,13 @@ and `update_ticket` on it refuses with them. A linked `map.md` or `spec.md` is r
 Board and by `check_tracker` only. Fix the file by hand; the server never
 repairs, marks or moves one. Any other unmarked Markdown — a README, notes — has no diagnostic.
 
-While an Effort holds no Ticket, `list_efforts` (`unread=N`), `get_board` and `check_tracker` count
-the other unmarked `.md` files in its `issues/` on one `unread` line. FrontierMCP does not read them,
-so its answer about that Effort may be incomplete: read those files directly.
+While an Effort holds no Ticket, `list_efforts`, `get_board` and `check_tracker` count those other
+unmarked `.md` files in its `issues/` on one `unread` line: regular files the server could open, not
+links. Over several Efforts it is one line with the total; `list_efforts` puts each Effort's own count
+beside it as `unread=N`, and `check_tracker` without `effort` names each with its count. FrontierMCP
+does not read these files, so its answer about that Effort may be incomplete: read them directly. Once
+the Effort holds a Ticket, whatever its Status, nothing is said of them. The contract below lists them
+under `ignored, no diagnostic` either way: the count is not a diagnostic.
 
 An Effort directory that is a symbolic link is not an Effort: nothing reads or writes through it,
 and every Board names it in one `symlinked-effort` warning line.

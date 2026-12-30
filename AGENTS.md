@@ -530,7 +530,11 @@ Rendering rules that are load-bearing, not cosmetic:
   files are all look-alikes has no line. The text says `other .md files` when an Effort in the result
   has a Diagnostic whose `key` is `frontier`, a look-alike's or a wrong marker value's: that file
   lacks the line too. A linked `.md` is not counted. It is a count on `Effort`, not a Diagnostic: a Diagnostic
-  names one file and its fix, and `check_tracker` and `get_tickets` show each one. One Ticket in the
+  names one file and its fix, and `check_tracker` and `get_tickets` show each one. The contract keeps
+  these files under `ignored, no diagnostic`, which stays true beside a count. `Effort.unread`, and
+  `ticketCount` and `unread` on `DirectoryDiagnostics`, are optional, because the package exports the
+  driver interface and a driver written for 4.1.0 has none of them: left out, nothing is said. A field
+  added there in a minor is optional for the same reason. One Ticket in the
   Effort, whatever its Status, and nothing is said. The condition and the text are
   `src/tools/unread.ts`. 34 tokens on a Board, 38 in `check_tracker`, 43 in `list_efforts` with two
   such Efforts, pinned in `test/read-path-cost.test.ts`.

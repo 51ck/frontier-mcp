@@ -1,14 +1,15 @@
 import type { Effort } from '../domain.ts';
 
-type Counted = Pick<Effort, 'ticketCount' | 'diagnostics' | 'unread'>;
+/** What the line needs of an Effort. A driver that does not count unread files leaves fields out. */
+export type Counted = Pick<Effort, 'diagnostics'> & Partial<Pick<Effort, 'ticketCount' | 'unread'>>;
 
 /**
  * The unread files worth saying something about. Beside a Ticket they are a
  * README or notes; with no Ticket they may be the whole tracker, and the empty
  * answer would hide it.
  */
-export function unreadIn(effort: Pick<Effort, 'ticketCount' | 'unread'>): number {
-  return effort.ticketCount === 0 ? effort.unread : 0;
+export function unreadIn(effort: Counted): number {
+  return effort.ticketCount === 0 ? (effort.unread ?? 0) : 0;
 }
 
 /**

@@ -3,6 +3,8 @@ import { rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { SERVER_VERSION } from '../src/server.ts';
+import type { StorageDriver } from '../src/storage/driver.ts';
+import { createMarkdownDriver } from '../src/storage/markdown/driver.ts';
 import {
   cleanupFixtures,
   connectFrontier,
@@ -166,5 +168,64 @@ describe('an empty Effort', () => {
       'effort: alpha\n\n(no tickets)',
     );
     expect(await last('check_tracker')).toBe('diagnostics: none, nothing to fix');
+  });
+});
+
+/**
+ * The package exports the driver interface, so a driver may be somebody else's
+ * and older than the count. `StorageDriver` as the return type is half the
+ * test: a field such a driver lacks must stay optional.
+ */
+function driverOf410(root: string): StorageDriver {
+  const driver = createMarkdownDriver(root);
+  return {
+    ...driver,
+    async listEfforts() {
+      return (await driver.listEfforts()).map(
+        ({ slug, headerDocs, ticketCount, destination, specOpening, diagnostics }) => ({
+          slug,
+          headerDocs,
+          ticketCount,
+          destination,
+          specOpening,
+          diagnostics,
+        }),
+      );
+    },
+    async trackerDiagnostics() {
+      return (await driver.trackerDiagnostics()).map(({ slug, effort, diagnostics }) => ({
+        slug,
+        effort,
+        diagnostics,
+      }));
+    },
+  };
+}
+
+describe('a driver that does not count unread files', () => {
+  it('has nothing said about them by any of the three tools', async () => {
+    const root = await makeFixtureTree({
+      '.git/HEAD': 'ref: refs/heads/main\n',
+      '.scratch/alpha/issues/01-coupon-codes.md': STOCK,
+      '.scratch/beta/spec.md': '# Beta\n',
+    });
+    const frontier = await connectFrontier({ cwd: root, env: {}, createDriver: driverOf410 });
+
+    expect(await frontier.call('list_efforts')).toBe(
+      [
+        `root: ${root}  frontier-mcp ${SERVER_VERSION}`,
+        'alpha  tickets=0  docs=none  frontier=0',
+        'beta  tickets=0  docs=spec  frontier=0',
+      ].join('\n'),
+    );
+    expect(await frontier.call('get_board', { effort: 'alpha' })).toBe(
+      ['effort: alpha', '', '(no tickets)'].join('\n'),
+    );
+    expect((await frontier.call('check_tracker')).split('\n').at(-1)).toBe(
+      'diagnostics: none, nothing to fix',
+    );
+    expect((await frontier.call('check_tracker', { effort: 'alpha' })).split('\n').at(-1)).toBe(
+      'diagnostics in alpha: none, nothing to fix',
+    );
   });
 });

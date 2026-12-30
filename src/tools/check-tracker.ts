@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Effort, FieldDefinition, TrackerContract } from '../domain.ts';
 import { onOneLine } from '../one-line.ts';
 import { renderDiagnostic } from './diagnostics.ts';
-import { unreadIn, unreadLine } from './unread.ts';
+import { unreadIn, unreadLine, type Counted } from './unread.ts';
 
 export const checkTrackerInputSchema = z.strictObject({
   effort: z
@@ -60,7 +60,7 @@ export function renderContract(contract: TrackerContract): string {
 
 export function renderCheck(
   contract: TrackerContract,
-  found: readonly Pick<Effort, 'slug' | 'ticketCount' | 'diagnostics' | 'unread'>[],
+  found: readonly (Pick<Effort, 'slug'> & Counted)[],
   effort: string | undefined,
 ): string {
   const diagnostics = found.flatMap(entry => entry.diagnostics);
@@ -77,7 +77,7 @@ export function renderCheck(
     effort === undefined
       ? `for ${found
           .filter(entry => unreadIn(entry) > 0)
-          .map(entry => `${onOneLine(entry.slug)} (${String(entry.unread)})`)
+          .map(entry => `${onOneLine(entry.slug)} (${String(unreadIn(entry))})`)
           .join(', ')}`
       : 'for this Effort';
   return [renderContract(contract), ...findings, ...unreadLine(found, whom)].join('\n');
