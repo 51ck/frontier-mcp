@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 28. To check a vendored copy of this text, compare this number with the one in
+Tracker doc revision 29. To check a vendored copy of this text, compare this number with the one in
 the `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale. The short `issue-tracker.md` a session opens has no revision line and is not a copy of this.
 
@@ -272,6 +272,20 @@ call left them.
 
 Only a `claimed` Ticket is held. A `claimed_by` that a hand edit left on an `open` one is no claim, and
 the next claim replaces it.
+
+`resolve` and `drop` do not check who holds the claim, or whether the Ticket is closed already. One that
+closes a closed Ticket succeeds and adds a line with the Status it had and the stored text it replaced:
+
+```
+already resolved; this replaced the text under ## Answer and answer_gist=Took the first option.
+```
+
+**If this session did not close it before, another one did**, and what the line names is no longer in the
+file. Compare the two: if the earlier answer should have stayed, put it back with another `resolve`. The
+line gives the old gist whole but not the old text under `## Answer`, which is in git only if it was
+committed. It cannot say whose answer it was. A `drop` shows a replaced `dropped_reason` the same way. The
+line ends after the Status when no stored text was replaced, and is left out when the call changed neither
+the Status nor the stored gist, reason or answer.
 
 If your session started another one and saw it end for good, release the claim it left:
 

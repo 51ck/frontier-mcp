@@ -558,6 +558,48 @@ export function claimTextUnread(reason: string): string {
 }
 
 /**
+ * What a resolve or a drop says when `read`, the Ticket as the write found it,
+ * was closed already: the Status it had, and the stored text this call replaced,
+ * which the file no longer holds. Nobody can be named, since closing a Ticket
+ * clears its holder. Nothing when the call left the Status and that text as they
+ * were, because agents repeat calls. A gist under a drop, or a reason under a
+ * resolve, stays in the file and in the fields above, so it is not repeated.
+ */
+function alreadyClosed(
+  read: TicketSummary,
+  written: TicketSummary,
+  replacedAnswer: boolean,
+): string | undefined {
+  if (read.status !== 'resolved' && read.status !== 'dropped') return undefined;
+  const [key, before, after] =
+    written.status === 'resolved'
+      ? ['answer_gist', read.answerGist, written.answerGist]
+      : ['dropped_reason', read.droppedReason, written.droppedReason];
+  if (read.status === written.status && before === after && !replacedAnswer) return undefined;
+
+  const replaced = [
+    replacedAnswer ? 'the text under ## Answer' : undefined,
+    // Last, so nothing it holds can read as more of the line.
+    before === undefined || before === after ? undefined : `${key}=${proseOnOneLine(before)}`,
+  ].filter(part => part !== undefined);
+  return `already ${read.status}${replaced.length === 0 ? '' : `; this replaced ${replaced.join(' and ')}`}`;
+}
+
+/** What a resolve or a drop says beyond the Status it set; nothing when neither line applies. */
+export function closeEffect(
+  scan: readonly TicketSummary[],
+  read: TicketSummary,
+  written: TicketSummary,
+  replacedAnswer: boolean,
+): string | undefined {
+  const lines = [
+    alreadyClosed(read, written, replacedAnswer),
+    graphEffect(scan, read, written),
+  ].filter(line => line !== undefined);
+  return lines.length === 0 ? undefined : lines.join('\n');
+}
+
+/**
  * What a resolve or a drop did to the Tickets naming this one, from the scan
  * the write was checked against with `written` in place of `read`, so the two
  * Frontiers compared differ by this write alone and no file is read for it.
@@ -567,7 +609,7 @@ export function claimTextUnread(reason: string): string {
  * never satisfies an Edge, so a drop names the open and claimed dependents it
  * left waiting on it.
  */
-export function graphEffect(
+function graphEffect(
   scan: readonly TicketSummary[],
   read: TicketSummary,
   written: TicketSummary,
