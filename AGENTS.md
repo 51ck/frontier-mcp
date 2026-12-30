@@ -611,8 +611,9 @@ Rendering rules that are load-bearing, not cosmetic:
   (`claimEffect` in `src/tools/update-ticket.ts`). It comes from the Ticket as read, which the
   revision check guarantees is the one replaced. The time is left out when missing or when
   `Date.parse`, the stale flag's own test, rejects it. A `claimed_by` a hand edit left on an open Ticket
-  is no claim and adds nothing. A fresh claim is unchanged. 15 tokens,
-  pinned in `test/read-path-cost.test.ts`.
+  is no claim: it adds nothing, and a claim by anyone replaces it and its `claimed_at`
+  (`frontier-v1.leftover-holder`). A resolved or dropped Ticket is refused for its Status, whatever holder
+  is left on it. A fresh claim is unchanged. 15 tokens, pinned in `test/read-path-cost.test.ts`.
 - **A claim on a blocked Ticket says what holds it; it is never refused**
   (`frontier-v1.claim-blockers`). `claimed while blocked by: T9 (open), cache? (no such Ticket),
   beta.auth (dropped, never unblocks)` is the last line before the warnings and the
