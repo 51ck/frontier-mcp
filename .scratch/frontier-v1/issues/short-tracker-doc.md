@@ -2,11 +2,10 @@
 frontier: ticket
 title: The tracker document a session opens is short, and the reference is a file of its own
 kind: build
-status: claimed
+status: resolved
 triage: ready-for-agent
 blocked_by: [unfinished-list]
-claimed_by: builder-9e396061
-claimed_at: 2026-12-30T18:17:18.208Z
+answer_gist: The document a session opens is 3 KB and the full text is a reference of its own; five Opus chains on the build are all true at 0.87 of the stock files' cost warm, 0.91 cold, unscored
 ---
 
 Evidence: `frontier-launch.shorter-session`.
