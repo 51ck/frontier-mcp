@@ -16,6 +16,10 @@ FRONTIER_NODE16=/path/to/node16 FRONTIER_NODE24=/path/to/node24 pnpm run test:se
 node src/bin.ts
 ```
 
+CI (`.github/workflows/runtime.yml`) runs on every pull request and on each push to `master`. A branch
+without a pull request is not checked; to check one, use **Actions → Runtime compatibility → Run
+workflow** and pick the branch.
+
 ## Releasing
 
 Publishing is CI-only via [release-it](https://github.com/release-it/release-it). There is no local
