@@ -41,3 +41,10 @@ The pin list is step 4 of the README's Releasing section; `AGENTS.md` points to 
 ## Comments
 
 2026-12-30: the maintainer agreed that the README shows one-line install before the setup script, which stays below it.
+
+2026-12-30, after review of 128d857. This corrects the Answer above where they differ.
+
+- The stock-file criterion was ticked too early: the limit began about 1000 px down at 390 × 844. It now ends at 724 px there and at 466 px at 1024 × 768, where the Codex line ends at 727 px. Measured in headless Chrome with GitHub's Markdown stylesheet, without GitHub's page header.
+- The token claim and its caveat moved to a Token cost section below Install. The caveat now says the schema cost applies to sessions that load schemas at the start, since Claude Code defers them by default. Under `o200k_base`, name, description and input schema of the eight tools are 2,272 tokens on 2.0.0 (T45 said 2,320) and 2,678 on 4.1.0.
+- Trade-offs now says an uncommitted Ticket follows a branch switch in one checkout, and that another worktree sees it only after commit and merge.
+- Codex CLI 0.180.0 reads `.codex/config.toml` in a trusted project and ignores it in an untrusted one. The README and `docs/installation.md` say so; the setup script's `--doctor` output still calls Codex project scope not verified.

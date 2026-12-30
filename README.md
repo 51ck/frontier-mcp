@@ -7,35 +7,26 @@ graph, so it asks "what can I work on?" and gets an answer instead of reading ev
 - One call returns what is open, what is blocked and by what, and what is takeable right now. The
   takeable Tickets are the *frontier* the name refers to.
 - Tickets are plain markdown: readable on GitHub and editable by hand.
-- On eleven Efforts of 3 to 75 Tickets, one Board call told an agent what is open, blocked and
-  takeable for 8 to 33 times fewer tokens than reading the Effort's Ticket files (median 12x). A
-  hand-written grep over the frontmatter returns the same fields for about the same tokens, and the
-  server adds about 2,300 tokens of tool schemas to every session. What the server gives over grep is
-  a computed answer, not fewer tokens. (An Effort is one directory of Tickets under `.scratch/`, a
-  Board is its listing. Measured in November 2026 on version 2.0.0; all eleven Efforts have one
-  author.)
 
 ## Trade-offs
 
 The tracker has no server because the tracker is your repo, and the price is that Tickets branch and
-merge like everything else. A Ticket created or claimed on one branch or worktree is invisible to the
-others until you merge. Every Ticket is also a file in your repository, and its history stays there.
+merge like everything else.
 
-**Existing trackers show as empty.** A file is a Ticket only when its frontmatter has the line
-`frontier: ticket`. The local-markdown trackers that
-[Matt Pocock's engineering skills](https://github.com/mattpocock/skills) write do not have it, so
-FrontierMCP reports 0 Tickets for them until you convert each file to
-[the format it reads](docs/agents/issue-tracker.md#what-is-a-ticket). It has no converter.
+**Existing trackers show as empty.** A file is a Ticket only if its frontmatter has the line
+`frontier: ticket`. Trackers written by [Matt Pocock's skills](https://github.com/mattpocock/skills)
+lack it and show 0 Tickets until you convert each file to
+[this format](docs/agents/issue-tracker.md#what-is-a-ticket). There is no converter.
+
+Another worktree sees a new or claimed Ticket only after you commit it and merge the commit there. In
+one checkout, an uncommitted Ticket follows you between branches. Every committed Ticket also stays in
+your repository's history.
 
 ## Install
-
-Claude Code:
 
 ```sh
 claude mcp add --scope user frontier -- npx -y frontier-mcp@4.1.0
 ```
-
-Codex:
 
 ```sh
 codex mcp add frontier -- npx -y frontier-mcp@4.1.0
@@ -95,7 +86,7 @@ reads from the repository root:
 | --- | --- |
 | Claude Code | `.mcp.json` (each user approves it once; `claude mcp list` shows it pending until then) |
 | Cursor | `.cursor/mcp.json` |
-| Codex | Not verified. `codex mcp add` writes user scope, `~/.codex/config.toml`; whether Codex reads a project-level file is untested here |
+| Codex | `.codex/config.toml`, as a `[mcp_servers.frontier]` table; read only once the project is trusted (checked with Codex CLI 0.180.0) |
 
 Neither Claude Code nor Cursor reads `.agents/mcp.json`. This repository keeps its entry there and
 makes it reachable by committing `.mcp.json` and `.cursor/mcp.json` as symlinks to it; copying
@@ -110,6 +101,20 @@ node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --doctor --project .
 The [installation guide](docs/installation.md) covers Node 16 projects, a PowerShell bootstrap,
 runtime managers, absolute desktop paths, Bun and Deno (enabled only for older pins), other
 clients, updates, recovery, and removal.
+
+## Token cost
+
+On eleven Efforts of 3 to 75 Tickets, one Board call told an agent what is open, blocked and takeable
+for 8 to 33 times fewer tokens than reading the Effort's Ticket files (median 12x). An Effort is one
+directory of Tickets under `.scratch/`, and a Board is its listing. This was measured in November 2026
+on version 2.0.0, and all eleven Efforts have one author.
+
+A hand-written grep over the frontmatter returns the same fields for about the same tokens, and the
+server adds about 2,300 tokens of tool schemas to every session that loads them at the start. For
+4.1.0 that is about 2,700. Claude Code
+[defers tool schemas by default](https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search) on
+current models, so there a schema costs tokens only once the agent looks the tool up. What the server
+gives over grep is a computed answer, not fewer tokens.
 
 ## Requirements
 
@@ -273,7 +278,8 @@ to avoid.
 3. The workflow runs checks + tests, bumps `package.json`, updates `CHANGELOG.md`, tags
    `v*`, creates a GitHub Release, and publishes to npm with `pnpm`.
 4. Move the pins by hand once the new version is on npm. A version is pinned in:
-   - `README.md`: the Requirements section and every command and JSON entry under Install.
+   - `README.md`: the Requirements section, every command and JSON entry under Install, and the schema
+     size under Token cost, which needs a new measurement.
    - `docs/installation.md`: the current release, the client entries, the Node ranges, both setup
      scripts (POSIX and PowerShell) and both manual install recipes. Sentences there and in the
      README that say what was tested on a version need a new run, not a new number.
