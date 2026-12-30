@@ -433,11 +433,13 @@ function notHeld(ticket: TicketSummary, names: Names, reference: string): Error 
 /**
  * Claiming is compare-and-set. A Ticket someone else holds is refused rather
  * than taken, so two parallel sessions can never both believe they hold it.
+ * Only a `claimed` Ticket is held: a hand edit that set `status: open` may leave
+ * its old holder in the file, and that is no claim.
  * Re-claiming your own is allowed: it renews `claimed_at`, a claim's only
  * renewal, and {@link alreadyHeld} says so.
  */
 function claimEdit(ticket: TicketSummary, by: string, now: string): TicketEdit {
-  if (ticket.claimedBy !== undefined && ticket.claimedBy !== by) {
+  if (ticket.status === 'claimed' && ticket.claimedBy !== undefined && ticket.claimedBy !== by) {
     throw new Error(
       `${shownName(ticket)} is already claimed by ${onOneLine(ticket.claimedBy)}` +
         `${ticket.claimedAt === undefined ? '' : ` since ${proseOnOneLine(ticket.claimedAt)}`}. ` +

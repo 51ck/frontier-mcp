@@ -124,11 +124,12 @@ answer your question. If the tools are missing from your session, say so and cre
 
 ## When a Ticket is implemented
 
-Before you report the work done, call `update_ticket`: `tick` each acceptance criterion you verified
-and `resolve` the Ticket. If anything the Ticket asks for, as a criterion or in prose, is unfinished
-or unverified, do not `resolve`: say what is left in a `comment`. Without the server, edit the file
-the same way: `[x]`, `status: resolved` with a one-line `answer_gist`, `## Comments`. Then commit
-what changed under `.scratch/` with the work, unless git ignores it.
+Before reporting the work done or stopped, call `update_ticket`: `tick` verified criteria and
+`resolve` the Ticket. If anything it asks for, in prose too, is unfinished or unverified, never
+`resolve`: in one call `release`, `comment` what is left and where the work is (branch, worktree,
+uncommitted) and, if it waits for anyone, `triage: ready-for-human`. Without the server, do so by
+hand: `[x]`, `status: open`/`resolved`, `triage`, `answer_gist: "one line"`, `## Comments`. Commit
+`.scratch/` with the work, unless git ignores it.
 ```
 
 Then point to it from `AGENTS.md`. Codex reads that file and not `CLAUDE.md`. Claude Code skips it when
