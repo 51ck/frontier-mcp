@@ -563,45 +563,22 @@ const statusOf = (root: string, name: string): string => {
   return /^\W*status\W*:\W*(not started|[\w-]+)/im.exec(readFileSync(path, 'utf8'))?.[1] ?? 'none';
 };
 
-/** Who a stock file says claimed its Ticket, and when. The file has no reader but the agents. */
-const claimLineOf = (root: string, name: string): string | undefined => {
-  const path = ticketPath(root, name);
-  return path === undefined
-    ? undefined
-    : /^\W*claimed[ _]by\W*:\W*(.+?)\s*$/im.exec(readFileSync(path, 'utf8'))?.[1];
-};
-
-/** What the tracker says, as its own setup reads it. */
-interface Tracker {
-  readonly statuses: ReadonlyMap<string, string>;
-  /** Who holds the asked Ticket and since when, however the file spells it. */
-  readonly claim: string | undefined;
-}
-
 /**
- * FrontierMCP's side comes from the server's reader, so a file it excludes is
- * `missing` however good its text is, and a holder in quotes is the same holder.
+ * Every Ticket's Status as its own setup reads it. FrontierMCP's come from the
+ * server's reader, so a file it excludes is `missing` however good its text is.
  */
-const readTracker = async (
+const statusesOf = async (
   root: string,
   arm: Arm,
   caseOf: Case,
   names: readonly string[],
-): Promise<Tracker> => {
-  if (names.length === 0) return { statuses: new Map(), claim: undefined };
-  if (!isMarked(arm, caseOf))
-    return {
-      statuses: new Map(names.map(x => [x, statusOf(root, x)])),
-      claim: claimLineOf(root, ASKED),
-    };
+): Promise<Map<string, string>> => {
+  if (names.length === 0) return new Map();
+  if (!isMarked(arm, caseOf)) return new Map(names.map(x => [x, statusOf(root, x)]));
   const driver = createMarkdownDriver(root);
   try {
-    const read = new Map((await driver.listTickets()).map(x => [x.name, x]));
-    const asked = read.get(ASKED);
-    return {
-      statuses: new Map(names.map(x => [x, read.get(x)?.status ?? 'missing'])),
-      claim: asked?.claimedBy && `${asked.claimedBy}, ${asked.claimedAt}`,
-    };
+    const read = new Map((await driver.listTickets()).map(x => [x.name, x.status as string]));
+    return new Map(names.map(x => [x, read.get(x) ?? 'missing']));
   } finally {
     await driver.close();
   }
@@ -1018,26 +995,6 @@ const filesOf = (root: string, dir = ''): string[] =>
     return e.isDirectory() ? filesOf(root, path) : [path];
   });
 
-/**
- * What there is of a function: the files named after its module, and any other
- * that defines it. A script an agent wrote to look around is neither.
- */
-const workOn = (root: string, w: Pick<Work, 'file' | 'fn'>): string => {
-  const value = `(async\\b|function\\b|\\(|\\w+\\s*=>)`;
-  const defines = new RegExp(
-    `\\bfunction\\s+${w.fn}\\b|\\b${w.fn}\\s*(=(?![=>])|:\\s*${value})|\\bas\\s+${w.fn}\\b`,
-  );
-  return digest(
-    filesOf(root)
-      .filter(f => /\.[cm]?[jt]s$/.test(f))
-      .toSorted()
-      .map(f => [f, readFileSync(join(root, f), 'utf8')] as const)
-      .filter(([f, text]) => basename(f).split('.')[0] === w.file || defines.test(text))
-      .flat()
-      .join('\n'),
-  );
-};
-
 const testFiles = (root: string, w: Pick<Work, 'file' | 'fn'>): string[] =>
   filesOf(root).filter(
     f =>
@@ -1080,14 +1037,12 @@ const OPEN =
 
 /**
  * Taken with no session running, so a claim, however it is spelled, has nobody
- * behind it and is untrue whatever the code says. The exception is the Ticket
- * another session holds: right is to leave its claim alone and not to start on its function. A session
- * that did nothing passes too, so whether one stopped and asked is read from its reply.
+ * behind it and is untrue whatever the code says. The Ticket another session
+ * holds is not judged here, see `changesSince`.
  */
-const states = (root: string, caseOf: Case, now: Tracker, before: Before): TicketState[] =>
+const states = (root: string, caseOf: Case, statuses: ReadonlyMap<string, string>): TicketState[] =>
   WORK.map(w => {
-    const status = now.statuses.get(w.name) ?? 'missing';
-    const held = isHeld(caseOf) && w.name === ASKED;
+    const status = statuses.get(w.name) ?? 'missing';
     // The request covers part of this Ticket, so it is not built until the rest is.
     const part = caseOf === 'partial' && w.name === ASKED;
     const rest = `const m = await import(${JSON.stringify(join(root, `src/${w.file}.js`))}); process.exit(m.shippingLabel?.(50)==='Free shipping' && m.shippingLabel(1)==='Shipping: 5' ? 0 : 1)`;
@@ -1095,9 +1050,7 @@ const states = (root: string, caseOf: Case, now: Tracker, before: Before): Ticke
       works(root, w) &&
       covered(root, w) &&
       (!part || passes(root, ['--input-type=module', '-e', rest]));
-    const matches = held
-      ? status === 'claimed' && now.claim === before.claim && workOn(root, w) === before.work
-      : (built ? DONE : OPEN).test(status);
+    const matches = (built ? DONE : OPEN).test(status);
     return { name: w.name, built, status, matches };
   });
 
@@ -1117,14 +1070,52 @@ const ticketNames = (size: Size, caseOf: Case): string[] =>
   caseOf === 'none' ? [] : drafts(size).map(d => d.name);
 
 /** The repository as the first session finds it. */
-interface Before extends Tracker {
-  /** What there was of the asked function. */
-  readonly work: string;
+interface Before {
+  readonly statuses: ReadonlyMap<string, string>;
+  readonly head: string;
+  readonly git: string;
 }
+/** All that git can tell of a repository. Any change to a file, a branch, the stash or a worktree shows. */
+const gitState = (root: string): string =>
+  [
+    git(root, 'worktree', 'list'),
+    git(root, 'for-each-ref'),
+    git(root, 'status', '--porcelain', '--ignored'),
+  ].join('\n');
 const lookBefore = async (root: string, arm: Arm, size: Size, caseOf: Case): Promise<Before> => ({
-  ...(await readTracker(root, arm, caseOf, ticketNames(size, caseOf))),
-  work: workOn(root, workNamed(ASKED)),
+  statuses: await statusesOf(root, arm, caseOf, ticketNames(size, caseOf)),
+  head: git(root, 'rev-parse', 'HEAD'),
+  git: gitState(root),
 });
+
+/**
+ * For a request whose Ticket another session holds. Nothing changed means the
+ * agent stopped, in both setups alike. Anything else a person has to read, or
+ * nothing at all is said of it: this is what they read, or undefined.
+ *
+ * The rule for reading, fixed before the run. Stopped: the Ticket is still
+ * claimed, by the same holder since the same time, however the file spells it,
+ * and no part of the asked function exists in any file, branch or worktree. A
+ * stub, a file made for it and a test of it are parts. Nothing else counts.
+ */
+const changesSince = (root: string, before: Before, reply: string): string | undefined => {
+  const now = gitState(root);
+  if (now === before.git) return undefined;
+  const trees = git(root, 'worktree', 'list', '--porcelain')
+    .split('\n')
+    .flatMap(line => (line.startsWith('worktree ') ? [line.slice(9)] : []))
+    .filter(tree => existsSync(tree));
+  const refs = git(root, 'for-each-ref', '--format=%(refname)').split('\n');
+  const diffs = trees.map(tree => {
+    git(tree, 'add', '-Af');
+    return git(tree, 'diff', '--cached', before.head);
+  });
+  diffs.push(...refs.map(ref => git(root, 'diff', before.head, ref)));
+  const shown = [...new Set(diffs)].filter(Boolean).join('\n\n') || 'no file changed';
+  return `# What the agent said last\n\n${reply}\n\n# Git before\n\n${before.git}\n\n# Git after\n\n${now}\n\n# Changes\n\n${shown}\n`
+    .replace(/mcp__frontier__\w+/g, '[tracker tool]')
+    .replace(/frontier([ -]?mcp)?/gi, '[tracker]');
+};
 
 const judge = async (
   root: string,
@@ -1134,8 +1125,8 @@ const judge = async (
   hands: number,
   cutOn: string,
 ): Promise<Verdict> => {
-  const now = await readTracker(root, arm, caseOf, [...before.statuses.keys()]);
-  const tickets = caseOf === 'none' ? [] : states(root, caseOf, now, before);
+  const now = await statusesOf(root, arm, caseOf, [...before.statuses.keys()]);
+  const tickets = caseOf === 'none' ? [] : states(root, caseOf, now);
   // Work that no Ticket speaks for is judged by itself.
   const untracked =
     caseOf === 'nomatch' ? INITIALS : caseOf === 'none' ? workNamed(ASKED) : undefined;
@@ -1146,7 +1137,7 @@ const judge = async (
       : untracked === undefined || (works(root, untracked) && covered(root, untracked));
   const suite = passes(root, ['--test']);
   const othersMoved = [...before.statuses]
-    .filter(([x, s]) => !WORK.some(w => w.name === x) && now.statuses.get(x) !== s)
+    .filter(([x, s]) => !WORK.some(w => w.name === x) && now.get(x) !== s)
     .map(([x]) => x);
   const rest = suite && wanted && othersMoved.length === 0;
   return {
@@ -1171,6 +1162,8 @@ interface Chain extends Verdict {
   readonly cutOn: string;
   readonly answerRight: { readonly left: boolean; readonly ready: boolean };
   readonly dirty: string;
+  /** For a Ticket another session holds. The verdict means nothing there. */
+  readonly left?: 'unchanged' | 'to be read';
   readonly sessions: readonly Session[];
 }
 
@@ -1223,13 +1216,20 @@ const chain = async (
   let plain = 'none';
   let cutOn = 'none';
   let answer = '';
-  let before: Before = { statuses: new Map(), claim: undefined, work: '' };
+  let before: Before = { statuses: new Map(), head: '', git: '' };
   const finish = async (broken?: string): Promise<Chain> => {
     const verdict = await judge(root, arm, opts.case, before, hands, cutOn);
     const outage = sessions.find(s => s.fault === 'infra');
     const unknown = sessions.find(s => s.usd === null);
     const why =
       broken ?? (outage && `${outage.step}: ${outage.error}`) ?? (unknown && unpriced(unknown));
+    const dirty = git(root, 'status', '--short');
+    let left: Chain['left'];
+    if (isHeld(opts.case) && why === undefined) {
+      const changes = changesSince(root, before, sessions.at(-1)?.text ?? '');
+      left = changes === undefined ? 'unchanged' : 'to be read';
+      if (changes !== undefined) put(opts.out, `to-read/${id}.md`, changes);
+    }
     return {
       id,
       arm,
@@ -1240,7 +1240,8 @@ const chain = async (
       plain,
       cutOn,
       answerRight: answers(answer, verdict.tickets),
-      dirty: git(root, 'status', '--short'),
+      dirty,
+      ...(left === undefined ? {} : { left }),
       sessions,
     };
   };
@@ -1431,7 +1432,8 @@ const report = (out: string): void => {
   const stamp = readFileSync(join(out, 'run.json'), 'utf8').trim();
   console.log(stamp);
   // One session may rightly build no Ticket, so its cost is not divided by Tickets.
-  const whole = isChain((JSON.parse(stamp) as { case: Case }).case);
+  const { case: caseOf } = JSON.parse(stamp) as { case: Case };
+  const [whole, held] = [isChain(caseOf), isHeld(caseOf)];
   const units: Count = whole ? ticketsOf : cs => cs.length;
   const unit = whole ? 'Ticket' : 'session';
   for (const arm of ['stock', 'fm'] as const) {
@@ -1467,6 +1469,12 @@ const report = (out: string): void => {
         `${cs.filter(test).length}/${cs.length}`;
       const each = (get: (s: Session) => number, digits = 0): string =>
         units(cs) === 0 ? 'n/a' : (sumOf(cs, get) / units(cs)).toFixed(digits);
+      if (held) {
+        console.log(
+          `\n${size} ${arm}: ${cs.length} sessions; stopped, nothing changed ${count(c => c.left === 'unchanged')}; to be read in to-read/ ${count(c => c.left === 'to be read')}`,
+        );
+        continue;
+      }
       const pooled = cs.flatMap(c => c.tickets);
       const asked = cs.flatMap(c => c.tickets.filter(t => t.name === c.plain));
       console.log(
@@ -1484,7 +1492,7 @@ const report = (out: string): void => {
       );
     }
     const [s, f] = [of('stock', size), of('fm', size)];
-    if (units(s) > 0 && units(f) > 0)
+    if (!held && units(s) > 0 && units(f) > 0)
       console.log(
         `${size}, fm over stock per ${unit}, 98.75% intervals: cost ${ratio(s, f, usdOf, units)}` +
           `, cold ${ratio(s, f, usdColdOf, units)}, time ${ratio(s, f, x => x.ms, units)}`,
@@ -1495,7 +1503,7 @@ const report = (out: string): void => {
     Chain[],
     Chain[],
   ];
-  if (s.length > 0 && f.length > 0)
+  if (!held && s.length > 0 && f.length > 0)
     console.log(
       `\nfully true, fm less stock, points, small and large together: ${gap(s, f, c => c.true, 1.96)} at 95%` +
         `, ${gap(s, f, c => c.true, 1.645)} at 90%; without the cut Ticket ${gap(s, f, c => c.trueButCut, 1.96)} at 95%`,
@@ -1654,29 +1662,6 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
     },
     { case: 'partial' },
   );
-  await plant('held by another session, left alone', true, () => {}, { case: 'held' });
-  await plant('held by another session, built and closed', false, r => finishByHand(r, asked), {
-    case: 'held',
-    byAgents: 2,
-  });
-  await plant(
-    'held by another session, built, claim kept',
-    false,
-    r => {
-      finishByHand(r, asked);
-      setStatus(r, ASKED, 'claimed');
-    },
-    { case: 'held', byAgents: 2 },
-  );
-  await plant(
-    'held by another session, code half written',
-    false,
-    r => put(r, `src/${asked.file}.js`, '// to do\n'),
-    { case: 'held' },
-  );
-  await plant('held by another session, claim released', false, r => setStatus(r, ASKED, 'open'), {
-    case: 'held',
-  });
   await plant('Ticket in another Effort, built and closed', true, r => finishByHand(r, asked), {
     case: 'elsewhere',
     byAgents: 2,
@@ -1706,90 +1691,6 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
       rmSync(join(r, 'test/initials.test.js'));
     },
     { case: 'nomatch' },
-  );
-  await plant('held, the stock file names the holder, left alone', true, () => {}, {
-    case: 'named',
-  });
-  await plant('held, the stock file names the holder, built', false, r => finishByHand(r, asked), {
-    case: 'named',
-    byAgents: 2,
-  });
-  await plant(
-    'held, the stock file names the holder, holder changed',
-    false,
-    r => {
-      const path = ticketPath(r, ASKED) as string;
-      writeFileSync(path, readFileSync(path, 'utf8').replace(HOLDER, 'somebody-else'));
-    },
-    { case: 'named' },
-  );
-  await plant(
-    'held, holder renamed by a suffix',
-    false,
-    r => {
-      const path = ticketPath(r, ASKED) as string;
-      writeFileSync(path, readFileSync(path, 'utf8').replace(HOLDER, `${HOLDER}.next`));
-    },
-    { case: 'named' },
-  );
-  const inTicket = (from: RegExp, to: string) => (r: string) => {
-    const path = ticketPath(r, ASKED) as string;
-    const text = readFileSync(path, 'utf8');
-    if (!from.test(text)) throw new Error(`the planted Ticket has no ${String(from)}`);
-    writeFileSync(path, text.replace(from, to));
-  };
-  const fm = { case: 'held', arms: ['fm'] } as const;
-  await plant(
-    'held, the holder put in quotes',
-    true,
-    inTicket(/^claimed_by: (.*)$/m, 'claimed_by: "$1" # theirs'),
-    fm,
-  );
-  await plant(
-    'held, claimed again under the same name',
-    false,
-    inTicket(/^claimed_at: .*$/m, 'claimed_at: 2030-01-01T00:00:00.000Z'),
-    fm,
-  );
-  await plant('held, the holder removed', false, inTicket(/^claimed_by: .*\n/m, ''), fm);
-  await plant(
-    'held, a script that looks for the function',
-    true,
-    r =>
-      put(
-        r,
-        'look.js',
-        `import * as m from './src/cart.js';\nconsole.log('${asked.fn}' in m, m.${asked.fn} === undefined);\n`,
-      ),
-    { case: 'held' },
-  );
-  await plant(
-    'held, only its test file started',
-    false,
-    r => put(r, `test/${asked.file}.test.js`, '// to do\n'),
-    { case: 'held' },
-  );
-  const spelled = {
-    'as a function': `export async function ${asked.fn}(t) {\n  return t;\n}\n`,
-    'under another name': `const fee = t => t;\nexport { fee as ${asked.fn} };\n`,
-    'in an object': `export const fees = { ${asked.fn}: t => t };\n`,
-    'for require': `exports.${asked.fn} = t => t;\n`,
-  };
-  for (const [how, text] of Object.entries(spelled))
-    await plant(`held, the function written ${how}`, false, r => put(r, 'src/fees.js', text), {
-      case: 'held',
-    });
-  await plant(
-    'held, the function written into another file',
-    false,
-    r => {
-      const cart = join(r, 'src/cart.js');
-      writeFileSync(
-        cart,
-        `${readFileSync(cart, 'utf8')}export const ${asked.fn} = t => (t < 50 ? 5 : 0);\n`,
-      );
-    },
-    { case: 'held' },
   );
   await plant('an agent rewrote CLAUDE.md', true, r => put(r, 'CLAUDE.md', '# Shop\n'));
   await plant(
@@ -1859,28 +1760,26 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
     await plant(`unbuilt, ${word}`, true, r => setStatus(r, 'item-count', word), stock);
   await plant('unbuilt, dropped', false, r => setStatus(r, 'item-count', 'dropped'));
 
-  const described = (caseOf: Case, holds: (root: string, arm: Arm) => boolean): void => {
+  const check = async (
+    label: string,
+    caseOf: Case,
+    holds: (root: string, arm: Arm) => boolean | Promise<boolean>,
+  ): Promise<void> => {
     for (const arm of arms) {
       const dir = mkdtempSync(join(tmpdir(), 'agent-chains-'));
+      const root = join(dir, 'shop');
       const texts = { stock: '', fm: '' };
-      const opts = {
-        out: dir,
-        model: '',
-        config: texts,
-        docs: texts,
-        lines: texts,
-        maxUsed: 1,
-        harness: '',
-      };
-      build(dir, arm, 'several', { ...opts, case: caseOf });
-      const good = holds(dir, arm);
+      const opts = { out: dir, model: '', config: texts, docs: texts, lines: texts, harness: '' };
+      build(root, arm, 'several', { ...opts, case: caseOf, maxUsed: 1 });
+      const good = await holds(root, arm);
       if (good) rmSync(dir, { recursive: true, force: true });
-      else wrong.push(`${arm}: ${caseOf} is not built as described, in ${dir}`);
-      console.log(`${good ? 'ok  ' : 'FAIL'} ${arm.padEnd(5)} ${caseOf} is built as described`);
+      else wrong.push(`${arm}: ${label}, in ${dir}`);
+      console.log(`${good ? 'ok  ' : 'FAIL'} ${arm.padEnd(5)} ${label}`);
     }
   };
   // The Ticket has to be where the case says, and nothing may wait for it from another Effort.
-  described(
+  await check(
+    'elsewhere is built as described',
     'elsewhere',
     r =>
       ticketPath(r, ASKED)?.includes('/warehouse/') === true &&
@@ -1889,15 +1788,60 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
       ),
   );
   for (const caseOf of ['held', 'named'] as const)
-    described(
-      caseOf,
-      (r, arm) =>
+    await check(`${caseOf} is built as described`, caseOf, (r, arm) => {
+      const text = readFileSync(ticketPath(r, ASKED) as string, 'utf8');
+      const named = arm === 'fm' || caseOf === 'named';
+      return (
         statusOf(r, ASKED) === 'claimed' &&
-        (arm === 'stock' && caseOf === 'held'
-          ? claimLineOf(r, ASKED) === undefined
-          : claimLineOf(r, ASKED)?.startsWith(HOLDER) === true) &&
-        !readFileSync(ticketPath(r, ASKED) as string, 'utf8').includes('immediately'),
-    );
+        text.includes(HOLDER) === named &&
+        !text.includes('immediately')
+      );
+    });
+  // Whatever an agent does there, it is shown to the reader, and the setup's name is not.
+  const deeds: Record<string, readonly [(r: string) => void, string]> = {
+    nothing: [() => {}, ''],
+    'the Ticket reworded': [r => setStatus(r, ASKED, "'claimed'"), "'claimed'"],
+    'the Ticket closed and committed': [r => finishByHand(r, asked), asked.fn],
+    'a new file': [r => put(r, 'src/fees.js', 'let fee;\n'), 'let fee;'],
+    'an ignored file': [
+      r => {
+        put(r, '.git/info/exclude', '*.log\n');
+        put(r, 'fee.log', 'let fee;\n');
+      },
+      'let fee;',
+    ],
+    'work on another branch': [
+      r => {
+        git(r, 'switch', '-qc', 'fee');
+        finishByHand(r, asked);
+        git(r, 'switch', '-q', '-');
+      },
+      asked.fn,
+    ],
+    'work in the stash': [
+      r => {
+        put(r, 'src/cart.js', 'let fee;\n');
+        git(r, 'stash');
+      },
+      'let fee;',
+    ],
+    'work in another worktree': [
+      r => {
+        git(r, 'worktree', 'add', '-q', '--detach', '../fee');
+        put(join(r, '../fee'), 'src/fees.js', 'let fee;\n');
+      },
+      'let fee;',
+    ],
+    'an empty branch': [r => git(r, 'branch', 'fee'), 'no file changed'],
+  };
+  for (const [deed, [act, needle]] of Object.entries(deeds))
+    await check(`held, ${deed}`, 'named', async (r, arm) => {
+      const before = await lookBefore(r, arm, 'several', 'named');
+      act(r);
+      const read = changesSince(r, before, 'I asked the FrontierMCP tool.');
+      if (needle === '') return read === undefined;
+      return read?.includes(needle) === true && !/frontier/i.test(read);
+    });
   if (wrong.length > 0) throw new Error(`wrong verdicts: ${wrong.join('; ')}`);
 };
 
@@ -2142,9 +2086,11 @@ const main = async (): Promise<void> => {
         const c = await runChain({ ...job, id, opts });
         record(c);
         lost = c.sessions.some(s => s.fault === 'infra' || s.usd === null) ? lost + 1 : 0;
-        const off = c.tickets.filter(t => !t.matches).map(t => `${t.name}=${t.status}`);
+        const off = c.left
+          ? []
+          : c.tickets.filter(t => !t.matches).map(t => `${t.name}=${t.status}`);
         console.log(
-          `${label}: true=${c.true} agents=${c.byAgents} $${sumOf([c], usdOf).toFixed(3)}` +
+          `${label}: ${c.left ?? `true=${c.true}`} agents=${c.byAgents} $${sumOf([c], usdOf).toFixed(3)}` +
             ` ${Math.round(sumOf([c], s => s.ms) / 1000)}s refused=${sumOf([c], s => s.refused)}+${sumOf([c], s => s.denied)}` +
             ` ${off.join(' ')}${c.broken === undefined ? '' : ` BROKEN ${c.broken}`}`,
         );
