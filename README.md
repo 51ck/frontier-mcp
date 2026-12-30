@@ -113,7 +113,8 @@ not write Ticket files yourself, even where a skill gives a file template.
 - Find what to work on: `list_efforts`, then `get_board`.
 - Fetch a Ticket: `get_tickets`.
 - Claim a Ticket before you start: `update_ticket` with `claim`, its `by` a name no other session uses.
-  Take your agent name and the output of `openssl rand -hex 4`.
+  Take your agent name and the output of `openssl rand -hex 4`. Without `openssl`, use another command
+  that gives random characters; never invent them, and ask the user if you can run none.
 - Comment, triage or resolve: `update_ticket`.
 - Wayfinding operations: `edit_map` for the map, `create_tickets` with `kind: decision` for its
   tickets.
@@ -130,9 +131,10 @@ the same way: `[x]`, `status: resolved` with a one-line `answer_gist`, `## Comme
 what changed under `.scratch/` with the work, unless git ignores it.
 ```
 
-Then point to it from `AGENTS.md`. Codex reads that file and not `CLAUDE.md`. Claude Code reads it only
-while the repository has no `CLAUDE.md`; if there is one, put the lines there too. Replace the
-`### Issue tracker` section if the file has one, else add this under an `## Agent skills` heading:
+Then point to it from `AGENTS.md`. Codex reads that file and not `CLAUDE.md`. Claude Code skips it when
+the repository or a directory above it has a `CLAUDE.md` or `CLAUDE.local.md`; if so, put the lines in
+the repository's `CLAUDE.md` too. Replace the `### Issue tracker` section if the file has one, else add
+this under an `## Agent skills` heading:
 
 ```markdown
 ### Issue tracker

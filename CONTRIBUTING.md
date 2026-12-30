@@ -53,6 +53,10 @@ to avoid.
    - First use: the advice to claim under a name no other session uses. The instructions now tell the
      agent to do that, so it can go. Keep the first typed line as it is unless a new wording is run:
      without FrontierMCP named in it, an agent on 4.1.0 sometimes only listed the Tickets.
+   - With the engineering skills: the claim line of the tracker file. It makes a name with `openssl`,
+     while the instructions give the form `<agent name>-<6 characters>-<4 random characters>`. Point to
+     that form first and keep the command for a client that does not pass the instructions on. This
+     changes the copied file, so run `/to-tickets` and `/implement` with it again.
    - Trade-offs: a tracker without the marker still shows 0 Tickets, and the server now also counts the
      files it did not read. Add that if it stays short: the first screen was measured in
      `frontier-v1.readme-first-screen`.

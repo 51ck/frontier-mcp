@@ -62,7 +62,9 @@ A small shop repository plus the texts of the section, pointed to from `AGENTS.m
 
 - `/to-tickets` with a plan for coupons, then an approval of the breakdown: 10 of 10 sessions ended with every file a Ticket the server serves and with its Edges set. Seven passed `blocked_by` to `create_tickets`. Three left it out, noticed, and set the Edges with `update_ticket` before they finished.
 - `/implement`, in a fresh session on five of those repositories: 5 of 5 opened the file, built the code, ticked every criterion and resolved the Ticket, each under a different claim name. 4 of 5 committed the resolved Ticket; the fifth left `.scratch/` out of its commit.
-- `/to-spec`: 2 of 2 wrote the Spec with no label and no status.
+- `/to-spec`: 2 of 3 wrote the Spec with no label and no status. The third, run by the reviewer, wrote `status: draft` although the file rules a status out. The wording was not changed for it; `frontier-v1.spec-no-label` carries the clause to the served doc.
+
+These series ran before the claim line got its fallback for a system without `openssl`, taken from the served doc. With that sentence in the file, as a sanity check: `/to-tickets` 3 of 3 with every Edge in the `create_tickets` call, and `/implement` 2 of 2 resolved and committed their Ticket under a name from `openssl`. No session has run where `openssl` is missing, so the fallback itself is untested.
 
 The skills' own file for local markdown was run in the first round only, on this branch: 1 of 5 sessions got Tickets the server shows. In the other four every file lacked the marker.
 
@@ -76,7 +78,7 @@ Each session had a fresh repository, project settings only, this one MCP server,
 
 - First round, first line without FrontierMCP in it. All of line 3 with everything committed: this branch 6 of 6, 4.1.0 3 of 6. Line 1 worked in all twelve of those sessions and failed in one of the reviewer's two.
 - First round, earlier tracker file, `/to-tickets`: 5 of 5 on each build.
-- This round, a tracker file that said only to put blockers in `blocked_by`: 4 of 5. The fifth session wrote them as "Blocked by" lines in the bodies, which block nothing, and told the user the Tickets were blocked. The file now says that such a line blocks nothing. With the same file one of two `/to-spec` sessions wrote `status: draft`, so the clause on specs now rules out a status too.
+- This round, a tracker file that said only to put blockers in `blocked_by`: 4 of 5. The fifth session wrote them as "Blocked by" lines in the bodies, which block nothing, and told the user the Tickets were blocked. The file now says that such a line blocks nothing. Its clause on specs said "no label or status" but named only the label to leave out, and one of two `/to-spec` sessions wrote `status: draft`. The clause now says to write neither.
 - Nine pilots, one series with other `CLAUDE.md` lines and five void `/implement` sessions, whose script passed no Ticket name, all in the first round.
 
 ### What depends on the next release
@@ -85,7 +87,7 @@ No sentence in the README needs it to be true: the typed lines and the tracker f
 
 ### Limits
 
-One example per series and one client. 10 of 10 is compatible with a true rate as low as 69%, 5 of 5 with 48%, 3 of 3 with 29% and 2 of 2 with 16% (95% intervals). Codex and Cursor were not run: that Codex reads `AGENTS.md` and not `CLAUDE.md` is from its documentation, and Cursor's was not reachable. The present tracker file was not run on this branch's server. `/triage` and `/wayfinder` were not run on it at all.
+One example per series and one client. 10 of 10 is compatible with a true rate as low as 69%, 5 of 5 with 48%, 3 of 3 with 29% and 2 of 3 with 9% (95% intervals). Codex and Cursor were not run: that Codex reads `AGENTS.md` and not `CLAUDE.md` is from its documentation, and Cursor's was not reachable. The present tracker file was not run on this branch's server. `/triage` and `/wayfinder` were not run on it at all.
 
 ## Comments
 
