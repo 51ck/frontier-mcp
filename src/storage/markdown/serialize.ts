@@ -1164,6 +1164,18 @@ function below(head: string, section: string): string {
   return head === '' ? section : `${head}\n\n${section}`;
 }
 
+/**
+ * The text {@link withAnswer} would replace in a file, line endings as LF and
+ * its outer blank lines left out; empty when there is none.
+ */
+export function answerText(contents: string): string {
+  const body = splitFrontmatter(contents).body.replaceAll('\r\n', '\n');
+  const start = findAnswerHeading(body);
+  if (start === -1) return '';
+  const section = body.slice(start, endOfSection(body, start + ANSWER_HEADING.length));
+  return withoutOuterBlankLines(section.replace(/^.*/, ''));
+}
+
 /** `## Answer` at the start of a line, and not the start of `## Answerable`. */
 function findAnswerHeading(body: string): number {
   const match = /^##[ \t]+Answer[ \t]*$/m.exec(body);
