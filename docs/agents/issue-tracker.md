@@ -264,7 +264,7 @@ repairs, marks or moves one. Any other unmarked Markdown — a README, notes —
 
 While an Effort holds no Ticket, `list_efforts` (`unread=N`), `get_board` and `check_tracker` count
 the other unmarked `.md` files in its `issues/` on one `unread` line. FrontierMCP does not read them,
-so its answer about that Effort is incomplete: read those files directly.
+so its answer about that Effort may be incomplete: read those files directly.
 
 An Effort directory that is a symbolic link is not an Effort: nothing reads or writes through it,
 and every Board names it in one `symlinked-effort` warning line.

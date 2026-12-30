@@ -70,8 +70,9 @@ silently everywhere. A tracker the engineering skills wrote without this server 
 alone, so it read as empty, and an agent told to trust the tools reported that nothing was ready. Now,
 while an Effort holds no Ticket, `list_efforts`, `get_board` and `check_tracker` say in one line how
 many unmarked `.md` files its `issues/` holds, that FrontierMCP does not read them, and that the agent
-should read them itself. The count leaves out the files `unmarked-ticket-like` already reports. No
-such file is named or quoted, it still has no diagnostic, and it is still never a Ticket. Beside a
+should read them itself. The count leaves out the files a diagnostic already reports; where one of
+those lacks the marker line too, the line says "other `.md` files". It also leaves out a `.md` in
+`issues/` that is a symbolic link, which is neither followed nor diagnosed. No such file is named or quoted, it still has no diagnostic, and it is still never a Ticket. Beside a
 Ticket the same files stay unmentioned: there they are a README or notes.
 
 **Nothing is auto-modified.** No file is normalized, migrated, marked or moved by the server.

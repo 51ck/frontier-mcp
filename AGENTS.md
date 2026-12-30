@@ -485,7 +485,9 @@ Rendering rules that are load-bearing, not cosmetic:
   `list_efforts` suffixes the Effort `unread=N` and ends with the one line, its N the sum. A tracker
   written without this server is all such files and otherwise reads as empty. N leaves out every file
   a Diagnostic names, so a look-alike is `unmarked=` and never `unread=`; an Effort whose unmarked
-  files are all look-alikes has no line. It is a count on `Effort`, not a Diagnostic: a Diagnostic
+  files are all look-alikes has no line. The text says `other .md files` when an Effort in the result
+  has a Diagnostic whose `key` is `frontier`, a look-alike's or a wrong marker value's: that file
+  lacks the line too. A linked `.md` is not counted. It is a count on `Effort`, not a Diagnostic: a Diagnostic
   names one file and its fix, and `check_tracker` and `get_tickets` show each one. One Ticket in the
   Effort, whatever its Status, and nothing is said. The condition and the text are
   `src/tools/unread.ts`. 34 tokens on a Board, 38 in `check_tracker`, 43 in `list_efforts` with two

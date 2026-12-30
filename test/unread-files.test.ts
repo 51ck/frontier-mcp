@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { rm, writeFile } from 'node:fs/promises';
+import { rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { SERVER_VERSION } from '../src/server.ts';
@@ -98,14 +98,37 @@ describe('an Effort with no Ticket and unmarked files', () => {
       'alpha  tickets=0  docs=none  frontier=0  unmarked=1  unread=1',
       'beta  tickets=0  docs=none  frontier=0  unmarked=1',
       'delta  tickets=0  docs=none  frontier=0  excluded=1  unread=1',
-      `unread (2): ${FILES}; for an Effort showing unread=N, read them yourself`,
+      `unread (2): other ${FILES}; for an Effort showing unread=N, read them yourself`,
     ]);
     const board = await frontier.call('get_board', { effort: 'alpha' });
-    expect(board).toContain(`(no tickets)\nunread (1): ${FILES}`);
+    expect(board).toContain(`(no tickets)\nunread (1): other ${FILES}; for this Effort`);
     expect(board).toContain('unmarked-ticket-like: ');
     expect(board).not.toContain('stock.md');
     expect(await frontier.call('get_board', { effort: 'beta' })).not.toContain('unread');
     expect(await last('check_tracker', { effort: 'beta' })).not.toContain('unread');
+    expect(await last('check_tracker')).toBe(
+      `unread (2): other ${FILES}; for alpha (1), delta (1), read them yourself`,
+    );
+    expect(await last('check_tracker', { effort: 'alpha' })).toBe(
+      `unread (1): other ${FILES}; for this Effort, read them yourself`,
+    );
+    // Its excluded file carries the line, so these are not the others of it.
+    expect(await frontier.call('get_board', { effort: 'delta' })).toContain(
+      `(no tickets)\nunread (1): ${FILES}; for this Effort`,
+    );
+  });
+
+  it('says other files beside a wrong marker value, and leaves out a linked file', async () => {
+    const { root, frontier } = await workspace({
+      '.scratch/alpha/issues/wrong.md': TICKET.replace('frontier: ticket', 'frontier: task'),
+      '.scratch/alpha/issues/stock.md': STOCK,
+      'elsewhere.md': STOCK,
+    });
+    await symlink(join(root, 'elsewhere.md'), join(root, '.scratch/alpha/issues/linked.md'));
+
+    expect(await frontier.call('get_board', { effort: 'alpha' })).toContain(
+      `(no tickets)\nunread (1): other ${FILES}; for this Effort`,
+    );
   });
 
   it('stops being said once a file is marked, and comes back when that Ticket goes', async () => {
