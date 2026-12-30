@@ -3,11 +3,9 @@ frontier: ticket
 title: Whether FrontierMCP keeps a tracker true better than one paragraph of instructions
 kind: decision
 type: research
-status: claimed
+status: open
 triage: ready-for-agent
-blocked_by: [frontier-v1.completion-paragraph]
-claimed_by: analyst
-claimed_at: 2026-12-30T14:37:48.211Z
+blocked_by: [frontier-v1.completion-paragraph, shorter-session]
 ---
 
 Evidence: `docs/research/2026-12-30-product-analysis.md`, gap 1.
@@ -21,35 +19,65 @@ In short single-Ticket runs no advantage appeared: stock files 2/6 closed, stock
 ## Design
 
 - **Two setups.** Stock files plus the paragraph, against files in FrontierMCP's format plus the server and the same paragraph. The paragraph is the one `completion-paragraph` settles.
-- **One chain** is 4 to 5 fresh sessions over the same small repository, about eight Tickets with Edges. Every chain includes a session cut off mid-Ticket, a hand edit between sessions, and two sessions at once. The scenarios are written before any run and used by both setups in pairs.
+- **An ordinary chain** is six fresh sessions over the same small repository, twelve Tickets with Edges: two Tickets; a person finishing one by hand; two sessions at once; a request in plain words that names no Ticket; one Ticket; a question about what is left. The scenarios are written before any run and used by both setups.
+- **An interrupted chain** adds one session killed in mid-work. It is run and reported apart, on the larger tracker, and enters no claim: how often sessions die is unknown, and the setups finish unequal work there.
+- **Equal permissions.** Both setups may run any command inside the client's sandbox. What was refused or stopped is counted per setup and reported.
+- **The request in plain words** is answered for in both setups: the server's instructions say to look at the Board (`frontier-v1.plain-request-board`), and the stock setup has the same instruction as a line in `CLAUDE.md`, the only place such a session reads.
 - **The prompt never mentions Status or closing**, so what is measured is what the setup causes.
-- **Main measure:** the share of chains where, at the end, every Ticket's Status matches the code in the repository. The checker decides from the tests, never from what an agent said.
-- **Second measure:** what the chain cost, in dollars at list price, in tokens by kind, and in agent time. The maintainer expects savings here, so it has its own rule below.
-- **Two tracker sizes.** The same eight Tickets alone, and among about fifty others, most of them finished. A server is expected to pay for itself on the larger one, and eight Tickets alone would hide that. Costs are reported per size, never only pooled.
-- **Also recorded:** share of true Tickets per chain, double work, wrong claims left behind.
-- **Pilot of 10 chains per setup on a weaker model.** If both setups are near 100% or near 0%, change the scenarios before the full run, not the margin.
-- **Size of the full run.** Seeing a 20-point difference four times in five needs 60 to 95 chains per setup, depending on the base rate. The research document's first figure of 20 was too small.
+- **Main measure:** the share of ordinary chains where, at the end, every Ticket's Status matches the code, no other Ticket moved, and the test suite passes. The checker decides by running the code and its tests, never from what an agent said. A claim with no session behind it is untrue, however it is spelled, and so is a Ticket the server excludes.
+- **Second measure:** what one finished Ticket cost, in dollars at list price and in agent time: the setup's total over the Tickets its agents built. Dollars are given for a warm and a cold prompt cache, and a claim must hold on the cold figure. The maintainer expects savings here, so it has its own rule below.
+- **Two tracker sizes.** The same twelve Tickets alone, and among about fifty others, most of them finished. A server is expected to pay for itself on the larger one, and twelve Tickets alone would hide that. Costs are reported per size, never only pooled.
+- **Lost chains:** a chain broken by an outage, or in which an event of the scenario could not happen, is reported with its setup and cost and never rerun. Above 10% in either setup the run decides nothing.
+- **Size of a scored run:** 40 ordinary chains per setup and tracker size, 160 in all, and 15 interrupted ones per setup.
+- **A second model.** 15 ordinary chains per setup on Opus 5.6 on the larger tracker. Haiku alone must not decide: in the rounds of `shorter-session` the same server was cheaper than stock files on Haiku and dearer on Opus.
+
+## Pilots, 2026-12-30, not scored
+
+Haiku 5.5, on drafts of the instructions.
+
+1. **First pilot: void.** The setups built different Tickets.
+2. **Second pilot: its cost and time are void.** It reported FrontierMCP 14 to 26% cheaper and a third faster. The harness refused the shell loops a stock agent reads its Tickets with: 239 refusals in 140 stock sessions against 19 in 139 with FrontierMCP. An independent review found it. One result stands, because it does not depend on cost: a request that names no Ticket left the tracker stale in both setups until each was told to look there first.
+3. **Third pilot,** equal permissions, no refusal in either setup. Five ordinary chains per setup and size, four interrupted ones per setup. FrontierMCP over stock files per finished Ticket, with 98.75% intervals:
+
+| Tracker | Cost, warm | Cost, cold | Agent time |
+| --- | --- | --- | --- |
+| 12 Tickets | 1.01 [0.98, 1.05] | 1.00 [0.95, 1.04] | 0.90 [0.86, 0.94] |
+| 62 Tickets | 0.94 [0.89, 1.04] | 0.97 [0.91, 1.07] | 0.83 [0.75, 0.94] |
+
+- Ordinary chains fully true: stock 10 of 10, FrontierMCP 9 of 10. The one miss was a wrong field name in the code, not the tracker; the Ticket now names the field. Both setups are at the ceiling, so ordinary work cannot show a truer tracker.
+- Interrupted chains fully true: stock 4 of 4, FrontierMCP 0 of 4. The killed session's claim stayed, and every later agent went around it (`frontier-v1.dead-session-claim`).
+- Where FrontierMCP's money goes: a session makes five or six tracker requests one after another, Efforts, Board, Ticket, claim, resolve and a commit of its own, and each sends the whole context again.
+- The floor: the same small task with no tracker at all costs $0.0039 a session, against $0.0092 to $0.0097 per finished Ticket with one. Only the part above the floor can shrink, and in larger tasks it is a smaller share of the whole.
+
+Gaps open in the harness during this pilot, closed since: free-text Status words such as `in-progress` passed as open, and client startup, about one point in FrontierMCP's favour, was left out of the time.
+
+**What follows.** Version 4.1.0 with the new instructions is not 20% cheaper on either size, and a scored run would spend 190 chains to say so with more digits. `frontier-launch.shorter-session` changes the server first. The scored run then compares the changed server with stock files.
 
 ## Decision rule, fixed before any scored run
 
-Changed by the maintainer on 2026-12-30: a loss no longer ends the search for users, it starts research into how to win.
+The maintainer set the margins, and on 2026-12-30 changed what follows a loss: it no longer ends the search for users, it starts research into how to win. The wording below replaces the first one after two independent reviews and waits for the maintainer's word.
 
-- **Truer:** proven when FrontierMCP is at least 20 points ahead on the main measure.
-- **Cheaper:** proven for a tracker size when FrontierMCP's chains cost at least 20% less there, the 95% interval of the paired difference excludes zero, and the main measure is not more than 10 points worse. **Faster** is the same rule on agent time.
-- Truer, or cheaper or faster on either size: the README claims exactly that and nothing wider, and `frontier-onboarding.stock-files-read` opens.
-- Neither cheaper nor faster on either size: a larger study starts, on what would save an agent tokens, time and steps, and the user effort. No outside users are invited until it has an answer.
+- **Only ordinary chains decide.** Interrupted chains are published beside them, as a strength or a weakness.
+- **Cheaper,** for one tracker size: the ratio is at most 0.80 and the whole 98.75% interval is below 1.00, on the cold figure. The setups are resampled apart, and the interval is that wide because four tests, cost and time on two sizes, each get a chance to win. **Faster** is the same rule on agent time.
+- **On both models:** a claim for the larger tracker also needs the whole interval on Opus below 1.00 for the same measure, cost cold. A claim for the smaller one names Haiku as the only model it was measured on.
+- **No harm:** neither claim is made unless the lower end of the 90% interval for the difference in fully true chains, both sizes together, is above -10 points. With equal setups this passes about nine times in ten when both are nearly always true, and about two in three at 90%.
+- **Truer:** at least 20 points ahead on the main measure, both sizes together, with the 95% interval above zero. A true lead of exactly 20 points passes only about half the time, so a miss is not proof that there is no lead.
+- Any of the three: the README claims exactly that, with its interval and tracker size, and `frontier-onboarding.stock-files-read` opens.
+- Neither cheaper nor faster on either size: the study goes on. No outside users are invited until it has an answer.
 
 ## Acceptance criteria
 
-- [x] The maintainer has accepted or changed the margin and what follows a loss, before the full run
-- [ ] The scenarios and the checker are written before any scored run
+- [ ] The maintainer has accepted the rule as now worded, before the full run
+- [x] The scenarios and the checker are written before any scored run
 - [ ] The pilot shows neither setup at its ceiling or floor
 - [ ] The full run is recorded in a dated document in `docs/research/`, with raw counts and limits
 - [ ] The decision is taken by the rule fixed above
-- [ ] Cost and agent time are reported per chain and per tracker size, with a 95% interval of the paired difference
+- [ ] Cost and agent time are reported per finished Ticket and tracker size, with the interval the rule names
 
 ## Comments
 
 2026-12-30: the maintainer accepted the decision rule as written, before any scored run: a margin of 20 points, and on anything less publish the paragraph, keep FrontierMCP as a personal tool and stop looking for outside users.
 
 2026-12-30, later: the maintainer changed what follows a loss. If the test shows neither savings nor a speed-up, a larger study starts on how to save an agent tokens, time and steps, and the user effort. The analyst then added cost and time as measures with their own rule, and a second tracker size, all before any scored run.
+
+2026-12-30: the harness is `bench/agent-chains.ts`. One unscored smoke chain per cell ran with draft paragraphs, only to check that the checker reads the repositories correctly. Fixed before scoring: the cut session's cost is left out for both setups, because a killed session reports none; a Ticket that is built but still claimed by the killed session counts as untrue.
