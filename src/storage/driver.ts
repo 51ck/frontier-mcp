@@ -251,8 +251,8 @@ export interface TicketWriteResult {
    */
   readonly unchanged?: true;
   /**
-   * True when the edit's `answer` replaced other text the Ticket held as its
-   * answer, which the store then no longer has. Left out, nothing is said.
+   * True when the edit's `answer` replaced a stored answer that differed from
+   * it, one it extends included. Left out, nothing is said.
    */
   readonly replacedAnswer?: true;
   /** The workspace the `settle` pass read, when one ran. */

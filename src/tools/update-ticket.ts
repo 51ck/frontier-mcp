@@ -559,28 +559,31 @@ export function claimTextUnread(reason: string): string {
 
 /**
  * What a resolve or a drop says when `read`, the Ticket as the write found it,
- * was closed already: the Status it had, and the stored text this call replaced,
- * which the file no longer holds. Nobody can be named, since closing a Ticket
- * clears its holder. Nothing when the call left the Status and that text as they
- * were, because agents repeat calls. A gist under a drop, or a reason under a
- * resolve, stays in the file and in the fields above, so it is not repeated.
+ * was closed already: the Status it had, and the stored text this call replaced.
+ * Judged by what the call set, never by the Ticket read back after the write,
+ * which another process may have moved on by then. Nobody can be named, since
+ * closing a Ticket clears its holder. Nothing when the call left the Status and
+ * that text as they were, because agents repeat calls. A gist under a drop, or a
+ * reason under a resolve, stays in the file, so it is not repeated.
  */
 function alreadyClosed(
   read: TicketSummary,
-  written: TicketSummary,
+  { resolve, drop }: Pick<UpdateRequest, 'resolve' | 'drop'>,
   replacedAnswer: boolean,
 ): string | undefined {
   if (read.status !== 'resolved' && read.status !== 'dropped') return undefined;
-  const [key, before, after] =
-    written.status === 'resolved'
-      ? ['answer_gist', read.answerGist, written.answerGist]
-      : ['dropped_reason', read.droppedReason, written.droppedReason];
-  if (read.status === written.status && before === after && !replacedAnswer) return undefined;
+  const [status, key, before, set] =
+    resolve === undefined
+      ? ['dropped', 'dropped_reason', read.droppedReason, drop?.reason]
+      : ['resolved', 'answer_gist', read.answerGist, resolve.answer_gist];
+  // A stored field is read trimmed, so what was set is compared trimmed.
+  const same = before === set?.trim();
+  if (read.status === status && same && !replacedAnswer) return undefined;
 
   const replaced = [
     replacedAnswer ? 'the text under ## Answer' : undefined,
     // Last, so nothing it holds can read as more of the line.
-    before === undefined || before === after ? undefined : `${key}=${proseOnOneLine(before)}`,
+    before === undefined || same ? undefined : `${key}=${proseOnOneLine(before)}`,
   ].filter(part => part !== undefined);
   return `already ${read.status}${replaced.length === 0 ? '' : `; this replaced ${replaced.join(' and ')}`}`;
 }
@@ -590,10 +593,11 @@ export function closeEffect(
   scan: readonly TicketSummary[],
   read: TicketSummary,
   written: TicketSummary,
+  request: Pick<UpdateRequest, 'resolve' | 'drop'>,
   replacedAnswer: boolean,
 ): string | undefined {
   const lines = [
-    alreadyClosed(read, written, replacedAnswer),
+    alreadyClosed(read, request, replacedAnswer),
     graphEffect(scan, read, written),
   ].filter(line => line !== undefined);
   return lines.length === 0 ? undefined : lines.join('\n');

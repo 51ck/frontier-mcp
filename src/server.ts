@@ -546,7 +546,13 @@ function buildServer(
       let effect: string | undefined;
       if (claim !== undefined) effect = claimEffect(against, ticket, written.ticket);
       else if (resolve !== undefined || drop !== undefined) {
-        effect = closeEffect(tickets, ticket, written.ticket, written.replacedAnswer === true);
+        effect = closeEffect(
+          tickets,
+          ticket,
+          written.ticket,
+          request,
+          written.replacedAnswer === true,
+        );
       }
 
       const result = withWorkspace(

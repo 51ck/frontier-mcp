@@ -280,12 +280,13 @@ closes a closed Ticket succeeds and adds a line with the Status it had and the s
 already resolved; this replaced the text under ## Answer and answer_gist=Took the first option.
 ```
 
-**If this session did not close it before, another one did**, and what the line names is no longer in the
-file. Compare the two: if the earlier answer should have stayed, put it back with another `resolve`. The
-line gives the old gist whole but not the old text under `## Answer`, which is in git only if it was
-committed. It cannot say whose answer it was. A `drop` shows a replaced `dropped_reason` the same way. The
-line ends after the Status when no stored text was replaced, and is left out when the call changed neither
-the Status nor the stored gist, reason or answer.
+**If this session did not close it before, another one did**, and your call replaced what the line names.
+Unless your text extends the earlier one, that is gone from the file. Compare the two: if the earlier
+answer should have stayed, put it back with another `resolve`. The line gives the old gist whole but not
+the old text under `## Answer`, which is in git only if it was committed. It cannot say whose answer it
+was. A `drop` shows a replaced `dropped_reason` the same way. The line ends after the Status when no stored
+text was replaced, and is left out when the call changed neither the Status nor the stored gist, reason or
+answer.
 
 If your session started another one and saw it end for good, release the claim it left:
 

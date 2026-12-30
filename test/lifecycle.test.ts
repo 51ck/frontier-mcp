@@ -227,6 +227,67 @@ describe('closing a Ticket that is closed already', () => {
     expect(text.split('\n')).toHaveLength(3);
   });
 
+  it('is silent on an answer repeated in LF over the CRLF one of a mixed file', async () => {
+    const mixed = ticket('T1', 'Work', {
+      ...RESOLVED,
+      body: 'Problem.\n\n## Answer\n\nOne.\nTwo.',
+    }).replace('One.\nTwo.\n', 'One.\r\nTwo.\r\n');
+    const root = await makeFixtureTree({ [FILE]: mixed });
+    const frontier = await connectFrontier({ cwd: root, env: {} });
+    const resolve = (answer: string) =>
+      frontier.call('update_ticket', {
+        id: 'T1',
+        resolve: { answer_gist: RESOLVED.answer_gist, answer },
+      });
+
+    expect((await resolve('One.\nTwo.')).split('\n')).toHaveLength(3);
+    expect(await resolve('One.\nThree.')).toContain(
+      '\nalready resolved; this replaced the text under ## Answer',
+    );
+  });
+
+  it('compares a gist as the file gives it back, without the spaces around it', async () => {
+    const { said } = await closedTicket(RESOLVED);
+    expect(await said({ resolve: { answer_gist: ` ${RESOLVED.answer_gist}\n` } })).toEqual([]);
+  });
+
+  it.each([
+    ['reopened', { reopen: { reason: 'Not done.' } }],
+    ['dropped', { drop: { reason: 'Not needed.' } }],
+  ])('names what the call replaced when another process %s it at once', async (_, meanwhile) => {
+    const root = await makeFixtureTree({
+      [FILE]: ticket('T1', 'Work', { ...RESOLVED, dropped_reason: 'Too big.' }),
+    });
+    // The other write lands after this one's rename and before what it reads back.
+    const frontier = await connectFrontier({
+      cwd: root,
+      env: {},
+      createDriver: driverRoot => {
+        const driver = createMarkdownDriver(driverRoot);
+        return {
+          ...driver,
+          async updateTicket(...args) {
+            const result = await driver.updateTicket(...args);
+            // Connected only now, so its scan is of the file this write left.
+            const other = await connectFrontier({ cwd: root, env: {} });
+            await other.call('update_ticket', { id: 'T1', ...meanwhile });
+            const [moved] = (await driver.readTickets(['T1'])).all;
+            return moved === undefined ? result : { ...result, ticket: moved };
+          },
+        };
+      },
+    });
+
+    const text = await frontier.call('update_ticket', {
+      id: 'T1',
+      resolve: { answer_gist: 'Took the second.' },
+    });
+    expect(text).not.toContain('status=resolved');
+    expect(text.split('\n').slice(3)).toEqual([
+      'already resolved; this replaced answer_gist=Took the first option.',
+    ]);
+  });
+
   it('says a Ticket was resolved already when it had no gist to show', async () => {
     const { said } = await closedTicket({ status: 'resolved' });
     expect(await said({ resolve: { answer_gist: 'Done.' } })).toEqual(['already resolved']);
