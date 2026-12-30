@@ -51,6 +51,8 @@ On Opus 5.6 the order turned round. Master's server cost 1.16 of stock (3 chains
 
 Filed from this: `frontier-v1.claim-returns-body`, `frontier-v1.unfinished-list`, `frontier-v1.short-tracker-doc`.
 
+A review found that the harness could time a session late while another chain was being checked. The client's own time gives the same ratios for this table, the Opus chains and the third pilot, within 0.02. The checker was made stricter in the same change, and all 231 chains behind these figures, 2,772 Tickets, were judged again: no verdict changed.
+
 ## Next
 
 - Opus spends a request in every session on loading the tool schemas, about 3,000 tokens. Whether the server can shorten that is open.

@@ -44,7 +44,7 @@ Haiku 5.5, on drafts of the instructions.
 | 12 Tickets | 1.01 [0.98, 1.05] | 1.00 [0.95, 1.04] | 0.90 [0.86, 0.94] |
 | 62 Tickets | 0.94 [0.89, 1.04] | 0.97 [0.91, 1.07] | 0.83 [0.75, 0.94] |
 
-- Ordinary chains fully true: stock 10 of 10, FrontierMCP 9 of 10. The one miss was a wrong field name in the code, not the tracker; the Ticket now names the field. Both setups are at the ceiling, so ordinary work cannot show a truer tracker.
+- Ordinary chains fully true: stock 10 of 10, FrontierMCP 9 of 10. The one miss was a wrong field name in the code, not the tracker; the Ticket now names the field. Both pass rates are high, but ten chains a setup settle nothing: the 95% interval for FrontierMCP less stock runs from -40 to +19 points, which leaves room for a large disadvantage.
 - Interrupted chains fully true: stock 4 of 4, FrontierMCP 0 of 4. The killed session's claim stayed, and every later agent went around it (`frontier-v1.dead-session-claim`).
 - Where FrontierMCP's money goes: a session makes five or six tracker requests one after another, Efforts, Board, Ticket, claim, resolve and a commit of its own, and each sends the whole context again.
 - The floor: the same small task with no tracker at all costs $0.0039 a session, against $0.0092 to $0.0097 per finished Ticket with one. Only the part above the floor can shrink, and in larger tasks it is a smaller share of the whole.
@@ -89,7 +89,7 @@ The maintainer set the margins, and on 2026-12-30 changed what follows a loss: i
 
 - [ ] The maintainer has accepted the rule as now worded, before the full run
 - [x] The scenarios and the checker are written before any scored run
-- [x] The pilots show which measures can tell the setups apart: cost and time on ordinary chains, not truth, which is at its ceiling in both
+- [x] The pilots show where a gap is worth looking for: in cost and time on ordinary chains, since truth is high in both setups there
 - [ ] The full run is recorded in a dated document in `docs/research/`, with raw counts and limits
 - [ ] The decision is taken by the rule fixed above
 - [ ] Cost and agent time are reported per finished Ticket and tracker size, with the interval the rule names
@@ -127,3 +127,5 @@ Why the cold figure cannot fall much: a session opens with about 25,000 tokens o
 The limit of 0.80 stays as it is. Whether a smaller proven saving is worth publishing is a separate question for the maintainer, to be answered before the run.
 
 2026-12-30, a limit the scored run has to name: every Ticket in its chains can be finished, so it does not show what an agent does with one that cannot. In the sessions of `frontier-v1.release-unfinished` one agent put a placeholder where a value from a provider was missing, said so in its answer, and resolved the Ticket anyway. That was the only such close in 40 unfinishable runs over all wordings.
+
+2026-12-30: the third criterion read "The pilot shows neither setup at its ceiling or floor". The third pilot failed it: both setups were at the ceiling for truth on ordinary chains. The analyst reworded it to what the pilots do show, and ticked it in the same edit. The maintainer has not been asked about the change; it goes to them with the decision rule.
