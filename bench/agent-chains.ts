@@ -32,6 +32,12 @@
  * whoever runs it. Not an agent that sets out to fool the checker, nor a process
  * that leaves its session's group on purpose.
  *
+ * Rules for whoever runs it, which nothing here enforces but the first:
+ *   - a new, empty `--out` for every run;
+ *   - one run at a time, and none across a reset of the allowance;
+ *   - nobody touches this checkout or the build's, `node_modules` included, until it ends;
+ *   - after a crash, look for clients still running.
+ *
  * The client puts the signed-in account's email address in every session's
  * context, so transcripts must not be published.
  *
@@ -39,10 +45,10 @@
  *   node bench/agent-chains.ts selftest [--arms=stock,fm]
  *   node bench/agent-chains.ts run --out=<dir> --stock-doc=<file> --fm-doc=<file>
  *     --bin=<frontier dist/bin.js> [--model=claude-haiku-5-5] [--chains=10]
- *     [--first=1] [--sizes=small,large,several] [--arms=stock,fm] [--jobs=4]
+ *     [--sizes=small,large,several] [--arms=stock,fm] [--jobs=4]
  *     [--case=ordinary|interrupted|plain|unrelated|nomatch|held|named|elsewhere|partial|none|unmarked]
  *     [--stock-line=<text>] [--fm-line=<text>] [--max-used=0.75]
- *     No chain starts past --max-used, as any chain of the run last saw it. One
+ *     No chain starts past --max-used, the most any session of the run has seen. One
  *     under way goes on for 5 points more, then ends between two sessions.
  *   node bench/agent-chains.ts report --out=<dir>
  */
@@ -63,7 +69,6 @@ import {
   rmSync,
   statSync,
   symlinkSync,
-  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -681,8 +686,7 @@ interface Options {
   readonly lines: Readonly<Record<Arm, string>>;
   readonly case: Case;
   readonly maxUsed: number;
-  /** When the run began, and the harness it began with. */
-  readonly since: number;
+  /** What `harnessStamp` gave when the run began. */
   readonly harness: string;
 }
 
@@ -714,8 +718,6 @@ interface Paid {
   readonly step: string;
   readonly usd: number | null;
   readonly used: number;
-  /** When it ended. */
-  readonly at: number;
 }
 /** Written as a session ends, whatever becomes of its chain. */
 const pay = (out: string, row: Paid): void =>
@@ -792,7 +794,7 @@ const session = (
       writeFileSync(join(opts.out, 'transcripts', `${id}.${step}.jsonl`), raw);
       const ended = { cut, timedOut, ms: (exited ?? Date.now()) - started, errors };
       const s = summarize(step, raw, arm, opts.model, ended);
-      pay(opts.out, { id, step, usd: s.usd, used: s.used, at: Date.now() });
+      pay(opts.out, { id, step, usd: s.usd, used: s.used });
       return s;
     };
     if (pid !== undefined) running.set(pid, end);
@@ -1175,15 +1177,17 @@ const answers = (text: string, tickets: readonly TicketState[]): Chain['answerRi
   return { left: same(named('LEFT'), left), ready: same(named('READY'), ready) };
 };
 
+/** A file in `--out` that tells the chains under way to end. */
+const STOPPED = 'stopped';
+
 /** Ends a chain between two sessions. It is reported as broken, with its reason. */
 class Ended extends Error {}
 
 const unpriced = (s: Session): string => `${s.step}: its cost is unknown`;
 
-/** The share of the allowance the run's latest session saw, whichever chain it was in. */
-const lastUsed = (out: string, since: number): number =>
-  readLines<Paid>(join(out, 'sessions.jsonl')).findLast(s => s.at >= since && s.used > 0)?.used ??
-  0;
+/** The most of the allowance any session of the run has seen, whichever chain it was in. */
+const mostUsed = (out: string): number =>
+  Math.max(0, ...readLines<Paid>(join(out, 'sessions.jsonl')).map(s => s.used));
 
 /** Chains under way may go this far past `--max-used`, or a run would throw away what they cost. */
 const GRACE = 0.05;
@@ -1228,8 +1232,10 @@ const chain = async (
     if (failed !== undefined) throw new Ended(`${failed.step}: ${failed.error}`);
     const unknown = sessions.find(s => s.usd === null);
     if (unknown !== undefined) throw new Ended(unpriced(unknown));
-    if (lastUsed(opts.out, opts.since) > opts.maxUsed + GRACE)
+    if (mostUsed(opts.out) > opts.maxUsed + GRACE)
       throw new Ended('the allowance ran out between two sessions');
+    if (existsSync(join(opts.out, STOPPED)))
+      throw new Ended('the run was stopped between two sessions');
     const s = await session(root, name, prompt, arm, opts, cutWhen);
     sessions.push(s);
     return s;
@@ -1534,7 +1540,6 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
         lines,
         case: caseOf,
         maxUsed: 1,
-        since: 0,
         harness: '',
       });
       // One Ticket by the person and one by an agent.
@@ -1801,7 +1806,6 @@ const selftest = async (arms: readonly Arm[]): Promise<void> => {
         docs: texts,
         lines: texts,
         maxUsed: 1,
-        since: 0,
         harness: '',
       };
       build(dir, arm, 'several', { ...opts, case: caseOf });
@@ -1876,27 +1880,6 @@ const copyServer = (bin: string, to: string): void => {
       symlinkSync(realpathSync(join(dir, 'node_modules')), join(to, 'node_modules'));
       return;
     }
-};
-
-const isAlive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
-};
-
-/** One run at a time in one `--out`. A run that died leaves a file naming a process that is gone. */
-const occupy = (out: string): void => {
-  const file = join(out, 'run.pid');
-  if (existsSync(file)) {
-    const pid = Number(readFileSync(file, 'utf8'));
-    if (isAlive(pid)) throw new Error(`${out} is in use by the run of process ${pid}`);
-    unlinkSync(file);
-  }
-  writeFileSync(file, String(process.pid), { flag: 'wx' });
-  process.on('exit', () => rmSync(file, { force: true }));
 };
 
 /** This file and what it reads Statuses with. */
@@ -1990,7 +1973,6 @@ const main = async (): Promise<void> => {
       bin: { type: 'string' },
       model: { type: 'string', default: 'claude-haiku-5-5' },
       chains: { type: 'string', default: '10' },
-      first: { type: 'string', default: '1' },
       sizes: { type: 'string', default: 'small,large' },
       arms: { type: 'string', default: 'stock,fm' },
       jobs: { type: 'string', default: '4' },
@@ -2012,11 +1994,7 @@ const main = async (): Promise<void> => {
   const caseOf = oneOf('case', CASES, values.case);
   const sizes = values.sizes.split(',').map(x => oneOf('sizes', SIZES, x));
   const model = oneOf('model', Object.keys(PRICES), values.model);
-  const [first, chainCount, jobs] = [
-    positive('first', values.first),
-    positive('chains', values.chains),
-    positive('jobs', values.jobs),
-  ];
+  const [chainCount, jobs] = [positive('chains', values.chains), positive('jobs', values.jobs)];
   const maxUsed = Number(values['max-used']);
   if (!(maxUsed > 0 && maxUsed <= 1))
     throw new Error(`--max-used takes a share from 0 to 1, not ${values['max-used']}`);
@@ -2026,8 +2004,9 @@ const main = async (): Promise<void> => {
 
   const built = stampOf(resolve(bin));
 
+  if (existsSync(out) && readdirSync(out).length > 0)
+    throw new Error(`${out} is not empty; every run takes a new --out`);
   mkdirSync(join(out, 'transcripts'), { recursive: true });
-  occupy(out);
   const config = { stock: join(out, 'stock.mcp.json'), fm: join(out, 'fm.mcp.json') };
   const opts: Options = {
     out,
@@ -2037,7 +2016,6 @@ const main = async (): Promise<void> => {
     lines: { stock: values['stock-line'], fm: values['fm-line'] },
     case: caseOf,
     maxUsed,
-    since: Date.now(),
     harness: harnessStamp(),
   };
 
@@ -2058,24 +2036,20 @@ const main = async (): Promise<void> => {
     null,
     1,
   )}\n`;
-  const stamp = join(out, 'run.json');
-  if (existsSync(stamp) && readFileSync(stamp, 'utf8') !== provenance)
-    throw new Error(`${stamp} was written by a different setup; use another --out`);
   const copy = join(out, 'server');
   const ran = join(copy, basename(dirname(resolve(bin))), basename(bin));
-  if (!existsSync(copy)) copyServer(resolve(bin), copy);
+  copyServer(resolve(bin), copy);
   if (stampOf(ran) !== built) throw new Error(`${copy} is not a copy of the server at --bin`);
   writeFileSync(config.stock, '{"mcpServers":{}}\n');
   const server = { command: process.execPath, args: [ran] };
   writeFileSync(config.fm, `${JSON.stringify({ mcpServers: { frontier: server } })}\n`);
-  writeFileSync(stamp, provenance);
+  writeFileSync(join(out, 'run.json'), provenance);
 
-  // A broken, crashed or lost chain is not run again: `--first` adds chains, and the report names what was lost.
-  const had = new Set(readRows(out).started.map(c => `${c.arm} ${c.size} ${c.n}`));
   // The setups are neighbours in the queue, so load and rate limits fall on both alike.
-  const queue = Array.from({ length: chainCount }, (_, i) => first + i)
-    .flatMap(n => sizes.flatMap(size => arms.map(arm => ({ arm, size, n }))))
-    .filter(j => !had.has(`${j.arm} ${j.size} ${j.n}`));
+  // A broken, crashed or lost chain is not run again: the report names what was lost.
+  const queue = Array.from({ length: chainCount }, (_, i) => i + 1).flatMap(n =>
+    sizes.flatMap(size => arms.map(arm => ({ arm, size, n }))),
+  );
   const record = (row: Started | Crashed | Chain): void =>
     appendFileSync(join(out, 'chains.jsonl'), `${JSON.stringify(row)}\n`);
   const stop = (why: string): void => {
@@ -2092,7 +2066,7 @@ const main = async (): Promise<void> => {
   let lost = 0;
   const worker = async (): Promise<void> => {
     for (let job = queue.shift(); job !== undefined; job = queue.shift()) {
-      if (lastUsed(out, opts.since) > maxUsed) {
+      if (mostUsed(out) > maxUsed) {
         queue.unshift(job);
         stop('past --max-used');
         return;
@@ -2115,9 +2089,11 @@ const main = async (): Promise<void> => {
         console.log(`${label}: CRASHED ${String(error)}`);
         lost += 1;
       }
+      if (lost > 0) process.exitCode ??= 1;
       if (lost >= LOST_IN_A_ROW) {
-        stop(`${lost} chains lost in a row`);
-        process.exitCode = 1;
+        const why = `${lost} chains lost in a row`;
+        writeFileSync(join(out, STOPPED), `${why}\n`);
+        stop(why);
       }
     }
   };
