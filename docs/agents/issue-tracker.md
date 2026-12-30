@@ -212,20 +212,34 @@ caller's edit.
 
 A claim is compare-and-set: a Ticket another holder has is refused, and of two sessions claiming at
 once one wins. The holder is the `by` string and nothing else, because the server cannot tell two
-sessions apart. **Pass a `by` no other session uses**, such as `claude-7f3a`: the agent's name and a
-few random characters, chosen once and kept for the whole session. A bare `claude` or `codex-ship`
-is the same holder in every session that passes it.
+sessions apart. **Pass a `by` no other session uses**, and keep it for the whole session. A bare
+`claude` or `codex-ship` is the same holder in every session that passes it.
+
+The instructions the server sends when your session starts give the form:
+`<agent name>-<6 characters>-<4 random characters>`. The server draws the six once per process. Copy
+them as given and add the last four yourself.
+
+If you see no such instructions, because your client does not pass them on or the server is not
+loaded, use `<agent name>-<8 characters>` and take the eight from a command such as
+`openssl rand -hex 4`. Do not make them up: models asked for random characters often write the same
+ones. If you cannot run a command, ask the user for a suffix. Without the server, the same string
+goes in `claimed_by`.
 
 A claim of a Ticket already `claimed` by the same `by` succeeds and adds a line, giving the time it
 had until then:
 
 ```
-already held by claude-7f3a since 2026-11-30T10:00:00.000Z
+already held by claude-f0413a-k7q2 since 2026-11-30T10:00:00.000Z
 ```
 
-If you did not claim it earlier in this session, another session passing the same `by` may be
-working on it: check before you start. The time is left out when the stored `claimed_at` is missing
-or is not a date. A fresh claim has no such line.
+**If this session did not make that claim, stop at this line.** Another session passes the same `by`
+and may be working on the Ticket, and your call has just renewed its claim. Do not start, and do not
+`release` it: that would drop the other session's claim. Take another Ticket under a new `by`, or
+ask. Conversations that a client runs through one server process get the same six characters, so
+only the four each one adds tell them apart, and those can match.
+
+The time is left out when the stored `claimed_at` is missing or is not a date. A fresh claim has no
+such line.
 
 A re-claim sets `claimed_at` to now, and is the only thing that renews a claim: a comment or a tick
 does not. A Board flags a claim older than 24 hours as stale and never releases it, so re-claim a
@@ -422,8 +436,8 @@ Used by `/wayfinder`. The **Map** is a file with one **child** file per Ticket.
   `type:` recording which wayfinder type it is.
 - **Blocking**: the `blocked_by` list. A Ticket is unblocked when every Ticket it lists is `resolved`.
 - **Frontier**: Tickets that are `open`, unblocked, and unclaimed. A Board lists blockers first.
-- **Claim**: set `status: claimed` with a `claimed_by` no other session uses and `claimed_at`, and
-  save, before any work.
+- **Claim**: set `status: claimed` with a `claimed_by` no other session uses (see
+  [Claims](#claims)) and `claimed_at`, and save, before any work.
 - **Resolve**: append the answer under `## Answer`, set `status: resolved` and a one-line
   `answer_gist`, then add the pointer line to the Map's Decisions-so-far.
 - **Rule out of scope**: set `status: dropped` with a `dropped_reason`, and add the line to the Map's

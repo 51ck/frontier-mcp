@@ -378,6 +378,19 @@ describe('the cost of the server version', () => {
   });
 });
 
+describe('the cost of the server instructions', () => {
+  it('is paid by every session, tools used or not, and stays under 200 tokens', async () => {
+    const root = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
+    const { client } = await connectFrontier({ cwd: root, env: {} });
+
+    // Bytes over four, as everywhere here. A Claude Code session was observed to
+    // pay about 345 tokens for it, wrapping included: see AGENTS.md, Local Contracts.
+    const cost = tokens(client.getInstructions() ?? '');
+    expect(cost).toBeLessThanOrEqual(200);
+    expect(cost).toBe(199);
+  });
+});
+
 describe('reads', () => {
   it('never modify a file, so querying the tracker is not a source of git noise', async () => {
     const root = await makeMarkedWorkspace({

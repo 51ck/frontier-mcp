@@ -261,6 +261,24 @@ Design decisions settled and binding until an ADR revises them:
 - **Eight tools, permanently.** Every tool schema is context in every session, against a project
   whose whole purpose is token cost. A ninth tool is not a trade-off to weigh; an optional argument
   on an existing tool is the answer. The eight are named in the spec's Tool surface table.
+- **The handshake tells an agent when to use the tools.** MCP `instructions` (`serverInstructions` in
+  `src/server.ts`) say, in this order: call these tools instead of reading `.scratch/`; the first
+  call for each kind of question, with its arguments, because a model may call a deferred tool
+  without loading its schema; read the files only when the tools show no Tickets or not the one asked
+  for, since unmarked files are not served; pass `root` in another checkout; claim before work under a
+  holder no other session uses, and leave a Ticket another holder has; tick and resolve when it is
+  done. Claude Code shows an agent this text while the tool schemas are still deferred.
+  - The holder carries six hex characters drawn once per server process, because models told to
+    invent random characters invent the same ones. A client that serves several conversations from
+    one process gives them all the same six, and only the four characters the agent adds tell those
+    apart: weakly.
+  - Every session pays for it. 200 tokens is the ceiling by this repository's measure, bytes over
+    four: it costs 199, pinned in `test/read-path-cost.test.ts`. **What a session pays is more:
+    about 345 tokens** in Claude Code 2.1.358, the client's own wrapping included, observed as the
+    difference in first-request input between matched sessions with and without the text. Quote
+    that one as the cost to a user.
+  - The wording is pinned in `test/ship.test.ts` because its effect was measured on that wording:
+    change it only with the sessions of `frontier-v1.server-instructions` run again.
 - **Scope stops at `.scratch/`.** `CONTEXT.md` and `docs/adr/` are out — they have no graph and low
   volume. Tickets reference ADRs as plain links.
 - **Never fork the engineering skills.** They update upstream. Adapt them through
@@ -435,7 +453,7 @@ Source layout:
 | `src/workspace.ts` | Workspace resolution — the only module above the driver that reads a *served* repository, and only to locate its root. `.scratch` is a marker only as a directory; `.git` counts as a file too, so a worktree or submodule resolves to itself rather than to the repository enclosing it. `workspaceDirectory` names the directory a root reaches — `realpathSync.native`, so a symlink is followed and case folds exactly where the volume folds it, measured: the JavaScript `realpathSync` keeps the given case on a case-insensitive APFS volume — and a path that does not exist yet is its nearest existing ancestor's real path with the rest as given, so a write creating it does not move it to a second driver. |
 | `src/driver-registry.ts` | One driver per workspace directory, keyed on and built with `workspaceDirectory`'s answer, which it is handed rather than importing `node:fs`, and the `closeAll()` that shuts them. Built with the directory rather than the first spelling, so a link repointed later cannot carry a driver away from its key. A lookup, not a layer: it hands back the driver itself, so no read or write passes through it. |
 | `src/tools/` | One module per tool: its input schema, its description, and how its result renders. `workspace-line.ts`, `diagnostics.ts`, `unread.ts`, `tags.ts` and `extra.ts` are the exceptions — the single renderings of which repository a call served, shared by `list_efforts` and every write, of Diagnostics, shared by the Board, `list_efforts`, `get_tickets` and `update_ticket`, of the unread line, shared by the Board, `list_efforts` and `check_tracker`, of tags, whose input rule `create_tickets` and `update_ticket` share, and of the `extra` input with its reserved-key refusals, likewise shared. |
-| `src/server.ts` | Wires the above into an `McpServer`. |
+| `src/server.ts` | Wires the above into an `McpServer`, and holds the `instructions` its handshake sends. |
 | `src/tracker-doc.ts` | Loads the shipped tracker configuration document for the `tracker-doc` MCP resource, from beside `dist/` in the installed package rather than from the working directory. |
 | `src/index.ts` | The package's library surface. Deliberately narrow — below-seam modules are not exported. |
 | `src/bin.ts` | The stdio entry point. Owns process lifecycle: it exits on client disconnect — the transport closing, stdin EOF, `SIGTERM`, `SIGINT` — so every driver's watcher gets released rather than orphaning the process (T95). |

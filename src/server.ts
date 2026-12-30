@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,6 +96,29 @@ function readPackageVersion(): string {
   return version;
 }
 
+/**
+ * What a client puts in front of its agent at session start. Claude Code shows
+ * it while the tool schemas are still deferred, so it is the one place that can
+ * tie a question about Tickets to these tools before the agent opens the files.
+ * Every session pays for it: 200 tokens, as bytes over four, is the ceiling,
+ * and a client's wrapping comes on top.
+ *
+ * It names arguments because a model may call a deferred tool without loading
+ * its schema first. `session` is random per server process, because models told
+ * to invent random characters were measured inventing the same ones, and two
+ * sessions sharing a `by` are one holder. The agent adds characters of its own
+ * for a client that serves several conversations from one process.
+ */
+function serverInstructions(session: string): string {
+  return `These tools serve the Tickets in a repository's \`.scratch/\`. Asked about a Ticket, a Ticket id, or what to work on next, call them first. Do not list, search or read \`.scratch/\` yourself:
+- By id or name: \`get_tickets { ids: [...] }\`.
+- By topic, or what is next: \`list_efforts\`, then \`get_board { effort }\`; \`>\` marks what is takeable.
+Only if they show no Tickets, or not the one asked for, read the files: unmarked ones are not served.
+In a checkout the session did not start in, pass its path as \`root\` on every call.
+Before work, \`update_ticket { id, claim: { by } }\`, \`by\` being \`<agent name>-${session}-<4 random characters>\` all session. If another holds it, do not start: take another or ask.
+When done, before reporting, \`update_ticket\`: \`tick\` each criterion you verified, and \`resolve\`.`;
+}
+
 export interface CreateServerOptions {
   /** The server process's working directory. */
   readonly cwd?: string;
@@ -181,7 +205,10 @@ export function createFrontierMCP(options: CreateServerOptions = {}): FrontierMC
     // resource is static packaged configuration and the tool set is fixed at
     // build time, so advertising either would invite a client to wait for an
     // update that never comes.
-    { capabilities: { tools: { listChanged: false }, resources: { listChanged: false } } },
+    {
+      capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
+      instructions: serverInstructions(randomBytes(3).toString('hex')),
+    },
   );
 
   // Every tool registers here, so a filesystem error none of them expects
