@@ -58,24 +58,25 @@ Cursor:
 Open a repository in your client and type these three lines, with your own work in the first one:
 
 ```text
-Break this into Tickets: a command-line expense log in Node that adds an expense, lists them and totals them by month, saved in expenses.json in the current folder.
+Break this into Tickets and create them with FrontierMCP: a command-line expense log in Node that adds an expense, lists them and totals them by month, saved in expenses.json in the current folder.
 ```
 
 The agent writes one markdown file per Ticket and records which Tickets block which. Together they are
-an *Effort*, one directory under `.scratch/`. Nothing needs setting up first.
+an *Effort*, one directory under `.scratch/`. Nothing needs setting up first. If the agent only lists the
+Tickets in the chat, answer "Create them with FrontierMCP."
 
 ```text
 What can I work on next?
 ```
 
-The agent asks the server for the Effort's *Board*, which has one line per Ticket, and answers from it.
-This Board is from a Claude Code session given exactly these lines:
+The server's answer to this is the Effort's *Board*, one line per Ticket. This one is from a Claude Code
+session given exactly these lines:
 
 ```
 effort: expense-log
 frontier: 1 marked >
 
-> add-expense  Add an expense and save it to expenses.json  build/open  triage=ready-for-agent
+> add-expense  Add an expense from the command line  build/open  triage=ready-for-agent
 list-expenses  List saved expenses  build/open  triage=ready-for-agent  blocked_by=add-expense
 monthly-totals  Total expenses by month  build/open  triage=ready-for-agent  blocked_by=add-expense
 ```
@@ -105,11 +106,15 @@ does not show. Replace that file, or create it, with this:
 Tickets for this repository are served by FrontierMCP, the MCP server `frontier`. Use its tools. Do
 not write Ticket files yourself, even where a skill gives a file template.
 
-- Publish Tickets: `create_tickets`, all in one call, blockers in `blocked_by`.
-- Publish a spec: `spec`.
+- Publish Tickets: `create_tickets`, all in one call. Name each Ticket's blockers in its `blocked_by`
+  argument: a "Blocked by" line in the body blocks nothing.
+- Publish a spec: `spec`. A Spec has no label and no status. Write neither, even where a skill asks for
+  `ready-for-agent`.
 - Find what to work on: `list_efforts`, then `get_board`.
 - Fetch a Ticket: `get_tickets`.
-- Claim, comment, triage or resolve: `update_ticket`.
+- Claim a Ticket before you start: `update_ticket` with `claim`, its `by` a name no other session uses.
+  Take your agent name and the output of `openssl rand -hex 4`.
+- Comment, triage or resolve: `update_ticket`.
 - Wayfinding operations: `edit_map` for the map, `create_tickets` with `kind: decision` for its
   tickets.
 
@@ -125,12 +130,11 @@ the same way: `[x]`, `status: resolved` with a one-line `answer_gist`, `## Comme
 what changed under `.scratch/` with the work, unless git ignores it.
 ```
 
-Then point to it from `CLAUDE.md`, or from `AGENTS.md` if that is the file your repository has. If it
-already has an `### Issue tracker` section, replace that section:
+Then point to it from `AGENTS.md`. Codex reads that file and not `CLAUDE.md`. Claude Code reads it only
+while the repository has no `CLAUDE.md`; if there is one, put the lines there too. Replace the
+`### Issue tracker` section if the file has one, else add this under an `## Agent skills` heading:
 
 ```markdown
-## Agent skills
-
 ### Issue tracker
 
 Tickets are in FrontierMCP, the MCP server `frontier`. Read `docs/agents/issue-tracker.md` before you
@@ -247,7 +251,7 @@ Eight tools: `list_efforts`, `get_board`, `get_tickets`, `create_tickets`, `upda
 `edit_map`, `spec`, `check_tracker`. An agent calls `list_efforts` to see whether `.scratch/` exists
 yet, `get_board` on an Effort to see its takeable Tickets, then `get_tickets` only for the ones it works.
 
-The tracker configuration document says when to use each. An agent reads it once, as the MCP resource
+The tracker configuration document says when to use each. An agent can read it as the MCP resource
 `frontier://tracker-doc` or, in a repository that vendors it, as
 [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md). Nothing updates a vendored copy; compare
 its revision number with the resource's.

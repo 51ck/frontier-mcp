@@ -1,7 +1,7 @@
 # Upgrading
 
-What to do with the Tickets you already have. `CHANGELOG.md` records every breaking change of every
-release; read it before moving the pin.
+What to do with the Tickets you already have when you come from 1.x or 2.x. Read the
+[changelog](https://github.com/51ck/frontier-mcp/blob/master/CHANGELOG.md) before moving the pin.
 
 ## Upgrading from 2.x
 

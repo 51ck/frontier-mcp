@@ -27,8 +27,8 @@ to avoid.
    `auto` is the default and derives the bump from the conventional commits since the last release —
    `feat:` gives a minor, `fix:` a patch. Pick an explicit one to override it. If nothing since the
    last tag is releasable, `auto` exits green having shipped nothing, so confirm a new tag appeared.
-3. The workflow runs checks + tests, bumps `package.json`, updates `CHANGELOG.md`, tags
-   `v*`, creates a GitHub Release, and publishes to npm with `pnpm`.
+3. The workflow runs checks + tests, bumps `package.json`, updates `CHANGELOG.md`, publishes to npm
+   with `pnpm`, and only then commits, tags `v*`, pushes, and creates a GitHub Release.
 4. Move the pins by hand once the new version is on npm. A version is pinned in:
    - `README.md`: every command and JSON entry under Install and Setup script, the Node ranges under
      Install and Requirements, and the schema size under Token cost, which needs a new measurement.
@@ -51,7 +51,8 @@ to avoid.
      (measured in `frontier-v1.server-instructions`). They are paid even where schemas are deferred,
      which the section's last sentences do not say.
    - First use: the advice to claim under a name no other session uses. The instructions now tell the
-     agent to do that, so it can go.
+     agent to do that, so it can go. Keep the first typed line as it is unless a new wording is run:
+     without FrontierMCP named in it, an agent on 4.1.0 sometimes only listed the Tickets.
    - Trade-offs: a tracker without the marker still shows 0 Tickets, and the server now also counts the
      files it did not read. Add that if it stays short: the first screen was measured in
      `frontier-v1.readme-first-screen`.

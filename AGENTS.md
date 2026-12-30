@@ -1056,9 +1056,14 @@ wording or the place is unmeasured until it is counted again.
 
 The README's `With the engineering skills` section carries that section word for word, pinned in
 `test/ship.test.ts`, inside a short tracker file for other repositories. That file stays short and names
-tools, never the schema: a copy has no update path (T39). The three typed lines under `First use`, that
-file and its `CLAUDE.md` lines were run as written, on this build and on published 4.1.0; the counts are in
-`frontier-v1.readme-quick-start`, and changed wording is unmeasured.
+tools, never the schema: a copy has no update path (T39). So it tells an agent without the server to
+create no Tickets, where the served doc describes publishing by hand: that agent can reach neither the
+schema nor the served doc, and would write the skills' own format, which the server does not show. The three
+typed lines under `First use` were run as written on this build and on published 4.1.0, the version the
+README installs; that file and the lines pointing to it, on 4.1.0. The counts are in
+`frontier-v1.readme-quick-start`, and changed wording is unmeasured. Two wordings failed there: a first
+line without FrontierMCP in it, and a file that did not say a "Blocked by" line in the body blocks
+nothing.
 
 `test/read-path-cost.test.ts` asserts the spec's token measurements on `legacy/`, what a Board costs
 on `marked/`, and what a Board of named Tickets costs against the same Board rendered in ids. They are the argument for the project
