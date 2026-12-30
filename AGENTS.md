@@ -295,7 +295,7 @@ Structure served:
 ```
 
 A Ticket is a marked file in `issues/`; any other file or directory there, or beside the Header docs,
-is ignored or diagnosed, never an error, and never read below that level.
+is ignored, counted or diagnosed, never an error, and never read below that level.
 
 ## Work Guidance
 

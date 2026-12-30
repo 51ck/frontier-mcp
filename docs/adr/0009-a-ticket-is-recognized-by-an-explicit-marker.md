@@ -72,8 +72,10 @@ while an Effort holds no Ticket, `list_efforts`, `get_board` and `check_tracker`
 many unmarked `.md` files its `issues/` holds, that FrontierMCP does not read them, and that the agent
 should read them itself. The count leaves out the files a diagnostic already reports; where one of
 those lacks the marker line too, the line says "other `.md` files". It also leaves out a `.md` in
-`issues/` that is a symbolic link, which is neither followed nor diagnosed. No such file is named or quoted, it still has no diagnostic, and it is still never a Ticket. Beside a
-Ticket the same files stay unmentioned: there they are a README or notes.
+`issues/` that is a symbolic link, which is neither followed nor diagnosed. No such file is named or
+quoted, it still has no diagnostic, and it is still never a Ticket. Beside a Ticket the same files
+stay unmentioned, taken for a README or notes. One that is not is still reachable: the server's
+instructions send an agent to the files when the tools do not show the Ticket it was asked for.
 
 **Nothing is auto-modified.** No file is normalized, migrated, marked or moved by the server.
 `create_tickets` writes the marker as the first frontmatter line. `migrate_effort`, which wrote

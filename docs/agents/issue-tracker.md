@@ -255,9 +255,11 @@ claimed while blocked by: T9 (open), cache? (no such Ticket), beta.auth (dropped
 A blocker shows as on a Board, `T9@beta` or `beta.auth` from another Effort; `duplicated` marks a
 name several files have, which holds until all of them are resolved. The line names ten and counts
 the rest. A re-claim shows it too, below the `already held` line, and a claim of a takeable Ticket
-has neither. Unless the claim was deliberate, `release` it and take a Ticket from the Frontier. The
-line is computed from the server's cached view of the other Tickets, or from a fresh read when the
-same call changes Edges, which are then judged as the call left them.
+has neither. If the claim is this session's own and was not deliberate, `release` it and take a
+Ticket from the Frontier. Below an `already held` line for a claim this session did not make, stop
+as described above and release nothing. The line is computed from the server's cached view of the
+other Tickets, or from a fresh read when the same call changes Edges, which are then judged as the
+call left them.
 
 ## Diagnostics
 
