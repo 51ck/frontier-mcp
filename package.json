@@ -1,7 +1,7 @@
 {
   "name": "frontier-mcp",
   "version": "4.1.0",
-  "description": "An MCP server exposing the markdown issue tracker under a repo's .scratch/ as a queryable graph",
+  "description": "An in-repo markdown issue tracker, served to coding agents over MCP as a queryable graph.",
   "license": "MIT",
   "repository": {
     "type": "git",
