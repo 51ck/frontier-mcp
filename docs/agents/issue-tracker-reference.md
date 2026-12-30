@@ -296,11 +296,12 @@ repairs, marks or moves one. Any other unmarked Markdown — a README, notes —
 
 While an Effort holds no Ticket, `list_efforts`, `get_board` and `check_tracker` count those other
 unmarked `.md` files in its `issues/` on one `unread` line: regular files the server could open, not
-links. Over several Efforts it is one line with the total; `list_efforts` puts each Effort's own count
-beside it as `unread=N`, and `check_tracker` without `effort` names each with its count. FrontierMCP
-does not read these files, so its answer about that Effort may be incomplete: read them directly. Once
-the Effort holds a Ticket, whatever its Status, nothing is said of them. The contract below lists them
-under `ignored, no diagnostic` either way: the count is not a diagnostic.
+links. Over several Efforts it is one line with the total; `list_efforts` puts each Effort's own
+count beside it as `unread=N`, and `check_tracker` without `effort` names each with its count.
+FrontierMCP opens these files only to tell that they are not Tickets, and shows nothing of them but
+the number, so its answer about that Effort may be incomplete: read them directly. Once the Effort
+holds a Ticket, whatever its Status, nothing is said of them. The contract below lists them under
+`ignored, no diagnostic` either way: the count is not a diagnostic.
 
 An Effort directory that is a symbolic link is not an Effort: nothing reads or writes through it,
 and every Board names it in one `symlinked-effort` warning line.

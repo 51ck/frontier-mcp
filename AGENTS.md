@@ -520,7 +520,7 @@ Rendering rules that are load-bearing, not cosmetic:
   and a marked file outside `issues/` as for an exclusion; `update_ticket` refuses with them and writes nothing.
   `check_tracker` is the itemized listing, one line per Diagnostic, the Board's linked Header docs
   included.
-- **An Effort with no Ticket says what it did not read** (`frontier-v1.unmarked-files-line`).
+- **An Effort with no Ticket counts the files it does not show** (`frontier-v1.unmarked-files-line`).
   `unread (N): .md files in issues/ without the line frontier: ticket, which FrontierMCP does not
   read; for this Effort, read them yourself` stands under a Board's `(no tickets)` and last in
   `check_tracker`, which names each such Effort with its count when no `effort` narrows it.
