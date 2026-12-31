@@ -2,6 +2,18 @@
 
 Package release notes for `frontier-mcp` (npm). Not part of the `.scratch/` issue tracker.
 
+## [4.3.0](https://github.com/51ck/frontier-mcp/compare/v4.2.0...v4.3.0) (2026-12-31)
+
+### Features
+
+* **instructions:** an Opus session loads two schemas, and closes and commits in one message ([#86](https://github.com/51ck/frontier-mcp/issues/86)) ([044cc15](https://github.com/51ck/frontier-mcp/commit/044cc15fc3a3e776d4c7e0df97cc0eafab00e146))
+* **setup:** the doctor reads a project's Codex config ([#88](https://github.com/51ck/frontier-mcp/issues/88)) ([95c7f61](https://github.com/51ck/frontier-mcp/commit/95c7f6158a432139eea9be734e4b71bba29dcf3e))
+* **update_ticket:** a resolve that replaces a stored answer says so ([#83](https://github.com/51ck/frontier-mcp/issues/83)) ([e86a95b](https://github.com/51ck/frontier-mcp/commit/e86a95b45c4378f52bafd08332990922b7bdc91c))
+
+### Bug Fixes
+
+* **map:** a GENERATED marker in a Ticket's text no longer corrupts the Map ([#89](https://github.com/51ck/frontier-mcp/issues/89)) ([05a486a](https://github.com/51ck/frontier-mcp/commit/05a486a2840d462db0c85c262db6315b18b9d5ee))
+
 ## [4.2.0](https://github.com/51ck/frontier-mcp/compare/v4.1.0...v4.2.0) (2026-12-30)
 
 ### Features
