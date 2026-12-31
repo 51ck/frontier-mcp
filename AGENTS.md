@@ -1143,13 +1143,20 @@ rather than depending on workflow step order. Add a fourth only for something th
 process for one of these two reasons — genuine concurrency, or a defect below the in-process seam
 entirely — not merely because a test would be more convenient to write out-of-process.
 
-`vitest.config.ts` runs the suite in three groups, one after another: every in-process test, then
-the two cross-process files and `test/create-mid-batch.test.ts` (a 1,502-Ticket batch held open as
-a race window), then `test/exit-on-disconnect.test.ts` alone. Test timeouts are wall-clock, and
-`taskpolicy -b pnpm test` puts the default pool (one worker per core, less one) on the efficiency
-cores alone, where spawned processes or that batch starved their neighbours past 5s. A new test that spawns processes
-or holds a race window open with volume joins the second group; one that bounds a process's
-startup or exit in time joins the third. `taskpolicy -b pnpm test` must pass.
+`vitest.config.ts` runs the suite in three groups, one after another: every in-process test, two
+files at a time, then the two cross-process files and `test/create-mid-batch.test.ts` (a 1,502-Ticket
+batch held open as a race window) one at a time, then `test/exit-on-disconnect.test.ts` alone. A new
+test that spawns processes or holds a race window open with volume joins the second group; one that
+bounds a process's startup or exit in time joins the third.
+
+`taskpolicy -b pnpm test` must pass. Test timeouts are wall-clock, and macOS runs that whole suite on
+the efficiency cores, which its own background jobs share: of four such cores, probe processes got
+about 2.6 beside one malware scan process (`XProtectRemediator`) and 1.5 beside two, however many
+probes ran. The load average does not show it. So the in-process group is held to two workers: on 11 files of it, 11
+workers took 40s and timed a test out at 5.7s, and two took 23s with none past 0.71s. Ordinary cores
+lose nothing, since `test/watcher.test.ts` alone takes 14s there and every other in-process file
+together 7s. Before raising a timeout or the worker count, compare a test's time alone with its time
+in the suite (`vitest run --reporter=json`).
 
 `test/fixtures/legacy/` holds two Efforts copied **verbatim** out of sobrina and tag-customizer.
 Never tidy them, and refresh them by re-copying rather than editing. Every file in them is fenceless,
