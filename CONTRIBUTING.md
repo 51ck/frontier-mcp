@@ -49,10 +49,6 @@ to avoid.
    pins in the Bun and Deno recipes and in `scripts/`: they name the versions those were verified
    with. The npm page shows the README as it was when the version was published, so it keeps the
    previous pin until the next release.
-5. With the first release after 4.3.0, drop what is said of 4.3.0 beside the later releases, together with
-   the pins, then delete this step: in `README.md` under Token cost, and in `docs/installation.md` under
-   "Tools Claude Code loads at session start", where "Releases after 4.3.0 ask it" becomes "The server
-   asks it".
 
 The workflow is dispatchable from any branch but refuses to run off `master`: release-it commits,
 tags and pushes as part of the run, so a release from a feature branch would rewrite that branch.
