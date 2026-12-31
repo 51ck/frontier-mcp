@@ -260,9 +260,10 @@ Design decisions settled and binding until an ADR revises them:
   Schema says `additionalProperties: false` on each. `extra` alone stays open. The 14 declarations
   cost 101 tokens across the eight tool entries, paid every session. Pinned in `test/ship.test.ts`
   and `test/unknown-arguments.test.ts`.
-- **Eight tools, permanently.** Every tool schema is context in every session, against a project
-  whose whole purpose is token cost. A ninth tool is not a trade-off to weigh; an optional argument
-  on an existing tool is the answer. The eight are named in the spec's Tool surface table.
+- **Eight tools, permanently.** Every tool schema is context in every session, except where the client
+  defers it until its first use, against a project whose whole purpose is token cost. A ninth tool is
+  not a trade-off to weigh; an optional argument on an existing tool is the answer. The eight are named
+  in the spec's Tool surface table.
 - **The handshake tells an agent when to use the tools.** MCP `instructions` (`serverInstructions` in
   `src/server.ts`) say, in this order: call these tools instead of reading `.scratch/`; the first
   call for each kind of question, with its arguments, because a model may call a deferred tool
@@ -298,11 +299,12 @@ Design decisions settled and binding until an ADR revises them:
     four find, read, change and publish Tickets; no smaller set was tried. The other four stay deferred.
     - **A session pays 3,127 input tokens for it** in Claude Code 2.1.358, on Haiku 5.5 and Opus 5.6
       alike, one that never touches the tracker included, and reads them again with every request. By
-      bytes over four the four entries were 2,145 then and are 2,258 with `edit_text`, pinned in
-      `test/read-path-cost.test.ts`. What the client pays with it was not measured.
+      bytes over four the four entries were 2,145 then and are 2,355 with `edit_text` and the commit
+      sentences below, pinned in `test/read-path-cost.test.ts`. The 3,127 are from before both; what the
+      client pays with them was not measured.
     - `"alwaysLoad": false` on the server's entry in the user's configuration defers all eight again
       (Claude Code 2.1.287+), checked on 2.1.358: that first request is as long as one without the key.
-    - Claude Code cuts the description of a tool loaded so at 4,096 characters; the longest is 558.
+    - Claude Code cuts the description of a tool loaded so at 4,096 characters; the longest is 752.
     - To MCP the key is metadata. Codex 0.180.0 and the Cursor CLI 2026.11.19 listed all eight tools
       with it, and Codex ran one; no model session was run in either.
   - **One sentence saves Opus 5.6 a request**: send the resolve and the commit in one message
@@ -312,6 +314,25 @@ Design decisions settled and binding until an ADR revises them:
     once, and the 4.2.0 wording before it came back, whose chains are in `frontier-v1.unfinished-list`.
     That wording with the commit sentence and the loaded tools was then run in 91 sessions of one request
     each, none wrong; the counts are in `frontier-v1.load-main-tools`.
+  - **The descriptions of `update_ticket` and `create_tickets` end with a sentence of the same kind**
+    (`frontier-v1.commit-sentence`): send `git commit` in the message of the write, after it. Where a
+    repository commits its tracker, Opus otherwise spends a request on the commit after each write, not after
+    a resolve alone. The agent runs git, because the maintainer did not accept a server that does.
+    - The token comparison was measured with an older ending, "no output means it went in", which was false
+      after a refused write and for a file git ignores. It was not repeated: the present ending was compared
+      with that one by requests, 13.0 a session against 12.8 on Opus and 15.3 against 16.0 on Haiku.
+    - All tokens against the same build without it: 0.89 (0.83 to 0.97) on Opus 5.6, 8 chains, and no clear
+      difference on Haiku 5.5, 1.02 (0.93 to 1.11), 4 chains. On Opus that is 1.21 times the tokens of
+      stock files.
+    - It costs 48 and 49 tokens, one description each, in every session that loads the schema. A refused
+      write leaves the commit beside it without the Ticket's change: once in 194 messages, and the agent
+      wrote again and committed the file.
+    - `git status --short` lists what the commit left out. An empty output does not say that the write was
+      accepted, which the tool result beside it tells, nor that git tracks the file.
+    - "If you are going to commit" is there so that nobody commits unasked: 0 of 60 sessions did, and 0
+      of 12 with the present ending. The wording is pinned in `test/read-path-cost.test.ts`: change it only
+      with the chains of `frontier-v1.self-commit` run again. Those also tried it in the handshake, which
+      gained nothing clear.
   - A refused resolve no longer stops the commit beside it, which then holds the Ticket as `claimed`. In
     six such sessions the agent resolved again: the three that had not pushed, two on Opus and one on
     Haiku, amended; the three that had, all on Opus, pushed a second commit without force and said so.
@@ -327,7 +348,8 @@ Design decisions settled and binding until an ADR revises them:
     Code 2.1.358, the client's own wrapping included, observed as the difference in first-request input
     between matched sessions with and without the text. The second is the same on Haiku 5.5 and Opus 5.6,
     and 536 with the 4.3.0 text; the first was not measured again, its text being unchanged. Quote those
-    as the cost to a user, and the 3,127 above with the second.
+    as the cost to a user, and with the second the 3,127 above, which hold for 4.4.0 only: the four
+    schemas have grown since, and what they cost is measured again before the next release.
   - The passage also costs a look at the tracker. A small request to change code that no Ticket
     describes cost 7% more on Haiku 5.5 than without the passage, on the analyst's prototype
     (`frontier-v1.unfinished-list`). With the older wording, which sent the agent to the Board, it was
@@ -700,7 +722,7 @@ Rendering rules that are load-bearing, not cosmetic:
   `renderDiagnostic`, or that the read did not find it, by `proseOnOneLine`. A refused claim and
   every other write return no body. An agent that read first pays for the text twice: a median of 663
   tokens, p90 1518, over this repository's 44 unfinished Tickets on 2026-12-30. The description says so
-  in 11 tokens. That and a claim whose text is 368 tokens are pinned in `test/read-path-cost.test.ts`.
+  in 12 tokens. That and a claim whose text is 368 tokens are pinned in `test/read-path-cost.test.ts`.
 - **A `create_tickets` result lists each Ticket by full name**, `<effort>.<name>`, with its Edges as
   the Board renders them, so a dangling one shows as `name?` at once. It carries no warning: the
   ignored-`frontier.yml` line belongs to Boards.

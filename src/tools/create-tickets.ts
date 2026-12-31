@@ -57,7 +57,9 @@ export const createTicketsInputSchema = z.strictObject({
 export const createTicketsDescription =
   'Publish a whole breakdown in one call. You name each Ticket; Edges may name a sibling from the ' +
   'same call. All are written or none — a partial failure creates nothing. Cycles are refused. ' +
-  'An unknown Effort needs create.';
+  'An unknown Effort needs create. ' +
+  'If you are going to commit the files and your calls run in order, send `git commit` in the same message, ' +
+  'after this call, and end it with `git status --short <files>`: what it lists was left out.';
 
 export interface DraftRequest {
   readonly name: string;

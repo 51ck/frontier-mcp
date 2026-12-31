@@ -494,12 +494,12 @@ describe('the cost of the server instructions', () => {
     const { client } = await connectFrontier({ cwd, env: {} });
     const { tools } = await client.listTools();
     const loaded = tools.filter(({ _meta: meta }) => meta?.['anthropic/alwaysLoad'] === true);
-    // Measured: 2,258 for the four entries, 38 of them the mark itself, and 2,145
-    // before edit_text, when Claude Code was observed to pay 3,127: see AGENTS.md,
-    // Local Contracts.
+    // Measured: 2,355 for the four entries, 38 of them the mark itself; 2,258
+    // before the commit sentences, and 2,145 before edit_text, when Claude Code
+    // was observed to pay 3,127: see AGENTS.md, Local Contracts.
     const cost = loaded.reduce((sum, tool) => sum + tokens(JSON.stringify(tool)), 0);
     expect(loaded).toHaveLength(4);
-    expect(cost).toBeCloseTo(2258, -1.5);
+    expect(cost).toBeCloseTo(2355, -1.5);
   });
 });
 
@@ -537,9 +537,9 @@ describe('the cost of extra', () => {
     // Declaring no additional properties took them to 540 and 1075; update_ticket
     // add_criteria took it to 1115, +40; add_blocked_by and remove_blocked_by
     // to 1209, +94; saying that a claim returns the text from 1207 to 1218, +11;
-    // edit_text to 1331, +113.
-    expect(entry('create_tickets')).toBeCloseTo(540, -1.5);
-    expect(entry('update_ticket')).toBeCloseTo(1331, -1.5);
+    // edit_text to 1331, +113; the commit sentences to 589 and 1380, +49 each.
+    expect(entry('create_tickets')).toBeCloseTo(589, -1.5);
+    expect(entry('update_ticket')).toBeCloseTo(1380, -1.5);
   });
 });
 
@@ -601,6 +601,33 @@ describe('the cost of correcting the text', () => {
   });
 });
 
+describe('the cost of telling an agent to send a write and its commit together', () => {
+  it('is one sentence at the end of two tool descriptions', async () => {
+    const root = await makeMarkedWorkspace({ telegram: 'sobrina-telegram' });
+    const frontier = await connectFrontier({ cwd: root, env: {} });
+    const { tools } = await frontier.client.listTools();
+
+    // Word for word, because its effect was measured on the wording: see AGENTS.md,
+    // Local Contracts. Paid in every session that loads the schema.
+    const sentences = {
+      update_ticket:
+        'If you are going to commit the file and your calls run in order, send `git commit` in the ' +
+        'same message, after this call, and end it with `git status --short <file>`: what it ' +
+        'lists was left out.',
+      create_tickets:
+        'If you are going to commit the files and your calls run in order, send `git commit` in the ' +
+        'same message, after this call, and end it with `git status --short <files>`: what it ' +
+        'lists was left out.',
+    };
+    for (const [name, sentence] of Object.entries(sentences)) {
+      const description = tools.find(tool => tool.name === name)?.description ?? '';
+      expect(description.endsWith(`. ${sentence}`)).toBe(true);
+    }
+    expect(tokens(sentences.update_ticket)).toBe(48);
+    expect(tokens(sentences.create_tickets)).toBe(49);
+  });
+});
+
 /** A claim's result above the Ticket's text, which every claim ends with and is priced apart. */
 function own(claimed: string): string {
   return claimed.split('\n\n')[0] ?? '';
@@ -641,7 +668,7 @@ describe('the cost of what a claim says', () => {
     expect(tokens(`\n${ten}`)).toBe(71);
   });
 
-  it('is then the text get_tickets returns and a blank line, said in eleven tokens', async () => {
+  it('is then the text get_tickets returns and a blank line, said in twelve tokens', async () => {
     const root = await makeMarkedWorkspace({ telegram: 'sobrina-telegram' });
     const frontier = await connectFrontier({ cwd: root, env: {} });
     // The fixture's Tickets are all resolved, and only an open one can be claimed.
@@ -664,7 +691,7 @@ describe('the cost of what a claim says', () => {
     const entry = JSON.stringify(tools.find(tool => tool.name === 'update_ticket'));
     const says = ' (returns the full text; no get_tickets first)';
     expect(entry).toContain(says);
-    expect(tokens(entry) - tokens(entry.replace(says, ''))).toBe(11);
+    expect(tokens(entry) - tokens(entry.replace(says, ''))).toBe(12);
   });
 });
 

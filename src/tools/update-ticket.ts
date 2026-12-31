@@ -171,7 +171,9 @@ export const updateTicketDescription =
   'with a one-line gist, drop with a reason, reopen with a reason, or release a claim — at most one of those per call. Graph: replace the Edges, ' +
   'or add and remove some, refused if they close a cycle. Identity: title, kind, and type. Annotations: triage role, tags, a ' +
   'comment, correcting the text, adding or ticking acceptance criteria, setting extra keys or dropping them; these touch no part of the graph. Any of the four groups ' +
-  'may accompany the others or stand alone.';
+  'may accompany the others or stand alone. ' +
+  'If you are going to commit the file and your calls run in order, send `git commit` in the same message, ' +
+  'after this call, and end it with `git status --short <file>`: what it lists was left out.';
 
 export interface UpdateRequest {
   readonly claim?: { by: string } | undefined;
