@@ -316,11 +316,13 @@ can**, once, where it was, shared checkout or not. This needs no permission. Lea
 Look at its commits and its staged, unstaged and untracked files, and change nothing. Then claim the Ticket
 again under the same `by`, with a `comment` in that call: what is done, what is left and where the work is.
 Never release it first: another session could take it. Only if the answer says `already held` since that
-earlier time, start the new worker in that worktree. Tell it to go on from the work there, under that `by` and
-without claiming.
+earlier time, start the new worker in that worktree, once. Tell it to go on from the work there, under that
+`by` and without claiming. If the launch gives no answer, look for the worker in your environment's list of
+jobs. If that does not settle whether it started, start nobody and leave the claim.
 
-**In any other case leave the claim and the files as they are**, also when a resumed or new worker stops. Go
-on with other Tickets, and name this one and the reason in the final report.
+**In any other case leave the worker's claim and files as they are**, also when a resumed or new one stops. The
+worker itself may release its claim. Go on with other Tickets, and name this one and the reason in the final
+report.
 
 ### Correcting the text
 

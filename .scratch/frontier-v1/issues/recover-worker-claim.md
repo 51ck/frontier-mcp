@@ -387,3 +387,10 @@ The section has 327 words, 20 more than before. The proposed overnight rule did 
 
 - **Where git ignores `.scratch/`, a new worktree has no tracker, and the procedure does not apply.** That is safe: no claim is found there, so nobody starts.
 - **A resume does not move `claimed_at`.** So nothing in the tracker shows that a worker was resumed already, and only the word "once" guards against a second resume.
+
+2026-12-31, after a further review, of the text of the fifth round. No session ran on these two changes.
+
+- **A launch whose reply is lost.** The supervisor could launch again on the same good answer to its claim, and `claimed_at` does not show that. The text now says to start the new worker once, and without an answer to look in the environment's list of jobs; if that does not settle whether it started, nobody is started and the claim stays. In the fifth round the reply was lost in two chains, one with Haiku and one with Opus, and both supervisors looked in the list by themselves and started nobody else.
+- **Who leaves the claim.** The last paragraph is about the supervisor. It now says that the worker itself may release its claim, as the short guide has it for one that stops unfinished.
+
+**One more limit:** the new worker still gets the server's instructions, which tell it to claim under a name of its own. If it follows them against its brief, the server refuses the claim and the Ticket waits for the morning. That is safe. It happened in none of the four chains of the fifth round in which the new worker was a model with its brief alone.
