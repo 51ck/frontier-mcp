@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 35. To check a vendored copy of this text, compare this number with the one in
+Tracker doc revision 36. To check a vendored copy of this text, compare this number with the one in
 the `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale. The short `issue-tracker.md` a session opens has no revision line and is not a copy of this.
 
@@ -291,18 +291,33 @@ was. A `drop` shows a replaced `dropped_reason` the same way. The line ends afte
 text was replaced, and is left out when the call changed neither the Status nor the stored gist, reason or
 answer.
 
-If your session started another one and saw it end for good, release the claim it left:
+`release` does not check whose claim it clears. Ask the user before you release one that is not your own.
 
-1. Read the Ticket. Go on only if it is `claimed` and `claimed_by` is the name that session used. Note
-   `claimed_at`.
-2. Look at the half-done work.
-3. Read the Ticket again right before you release. If it is no longer `claimed`, or `claimed_by` or
-   `claimed_at` has changed, release nothing: somebody else has dealt with it.
-4. Call `update_ticket` once with `release` and a `comment` that says what is left and where the work is.
+### Replacing a stopped worker
 
-`release` does not check whose claim it clears, so a claim taken between that last read and the release
-is lost. A session that is paused or can be resumed has not ended. Anyone else asks the user before
-releasing a claim that is not their own.
+For a session that starts others as workers. Give each one a `by` and a worktree of its own, and pass that
+worktree as `root` on every call about its Ticket. The claim shows only there. Your own checkout shows the
+Ticket as open until the work is merged: do not hand it out again.
+
+When a worker stops early, **resume it if you can**, once, in any checkout, while it still holds the claim.
+This needs no permission. Leave a queued resume alone.
+
+**Start a new worker under its claim** only if all of this is so:
+
+- The user allowed it for this run.
+- No session was kept, or the resume was refused because the session is gone.
+- Your environment reports that the job ended and nothing of it runs. Silence or an old claim is no report.
+- The worktree was made for this worker alone, and you know of no change there by anybody else.
+- With that `root`, the Ticket is `claimed` under the worker's `by`.
+
+Look at its commits and its staged, unstaged and untracked files, and change nothing. Then claim the Ticket
+again under the same `by`, with a `comment` in that call: what is done, what is left and where the work is.
+Expect an `already held` line. Do not release first, or another session could take the Ticket in between. If
+the call is refused, start nothing. Otherwise start the new worker in that worktree under that `by`, and tell
+it that the claim is made and to go on from the work there.
+
+**In any other case leave the claim and the files as they are**, also when a resumed or new worker stops. Go
+on with other Tickets, and name this one and the reason in the final report.
 
 ### Correcting the text
 
