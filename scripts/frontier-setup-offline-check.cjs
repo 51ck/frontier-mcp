@@ -594,6 +594,15 @@ async function codexProjectCheck(temporary) {
   // Ordinary values before the entry do not unsettle it.
   const ordinary = `a = "x\\"y" # c\nb = 'x'\nc = 1_000\nd = -1.5e3\ne = true\nf = 2026-12-31 01:02:03Z\ng = [1, "]", { h = 'x' }]\n`;
   assert.match(await run(root, `${ordinary}${level(real)}`), counted);
+  for (const text of [
+    '"""Say "hello""""',
+    '"""two"""""',
+    "'''Say 'hello''''",
+    '"""\nSay "hello""""',
+  ]) {
+    // oxlint-disable-next-line no-await-in-loop -- one user file, rewritten per case
+    assert.match(await run(root, `a = ${text}\n${level(real)}`), counted, text);
+  }
 
   // Only a string starts a server.
   for (const source of [
@@ -601,6 +610,8 @@ async function codexProjectCheck(temporary) {
     '[mcp_servers.frontier]\nurl = true\n',
     '[mcp_servers]\nfrontier = { command = ["npx"] }\n',
     '[mcp_servers.frontier]\ncommand = 3\nurl = "http://x"\n',
+    '[mcp_servers.frontier]\nurl = "http://x"\n[mcp_servers.frontier.command]\n',
+    '[mcp_servers.frontier]\nurl = "http://x"\n[[mcp_servers.frontier.command]]\n',
   ]) {
     // oxlint-disable-next-line no-await-in-loop -- one project file, rewritten per case
     await declare(root, source);
@@ -681,6 +692,9 @@ async function codexProjectCheck(temporary) {
     ignored(path.join(worktree, '.codex', 'config.toml'), realTree),
   );
 
+  // The registration must name the worktree's .git itself.
+  await writeFile(registered, `${path.join(realTree, 'wrong-name')}\n`);
+  assert.match(await run(worktree, level(real)), waiting);
   // One moved without git shares nothing until it is repaired.
   await writeFile(registered, `${path.join(base, 'worktree before', '.git')}\n`);
   assert.match(await run(worktree, level(real)), waiting);

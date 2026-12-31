@@ -85,7 +85,7 @@ These scripts provide runtime probes and setup helpers for T88–T91.
   (a file, or a directory holding `HEAD`), or in the start directory alone outside git, and each file
   only once trusted. The first `trust_level` in the user file decides, looked up by real path: the
   file's own directory, then that top directory, then a linked worktree's main checkout, the last
-  only while git's registration still names the place the worktree stands. The repository's file is
+  only while git's registration names the worktree's own `.git`. The repository's file is
   always listed, the others when present; only a trusted one counts in the summary. The user file is
   `$CODEX_HOME/config.toml`, a relative one taken from the start directory, else
   `~/.codex/config.toml`. Trust is `not determined`, never guessed, when the scan lost any part of the

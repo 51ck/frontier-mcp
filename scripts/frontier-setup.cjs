@@ -1922,7 +1922,7 @@ async function codexMainCheckout({ directory, gitdir, common }) {
   try {
     const registered = (await readFile(path.join(gitdir, 'gitdir'), 'utf8')).trim();
     const checkout = await realpath(path.dirname(path.resolve(gitdir, registered)));
-    return checkout === (await realpath(directory))
+    return path.basename(registered) === '.git' && checkout === (await realpath(directory))
       ? path.resolve(gitdir, '..', '..', '..')
       : undefined;
   } catch {
@@ -2318,7 +2318,7 @@ function scanToml(source) {
       } else {
         // An array of tables holds nothing looked for here.
         table = array ? ['[[', ...key.parts] : key.parts;
-        headers.push(table);
+        headers.push(key.parts);
       }
       continue;
     }
@@ -2341,7 +2341,11 @@ function scanToml(source) {
 // string `command` or `url`. Codex refuses an entry where either is no string.
 function codexFrontier(source) {
   const { headers, entries, complete } = scanToml(source);
-  const found = new Set(entries.map(({ parts, value }) => codexEntry(parts, value)));
+  // A table under `frontier` counts too: one named `command` or `url` is no string.
+  const tables = headers.filter(parts => parts.length > 2).map(parts => ({ parts, value: '' }));
+  const found = new Set(
+    [...entries, ...tables].map(({ parts, value }) => codexEntry(parts, value)),
+  );
   if (!complete) return UNCERTAIN;
   if (found.has('invalid')) return 'frontier entry has no command';
   if (found.has('declares')) return 'declares';
@@ -2438,11 +2442,8 @@ function tomlStringEnd(text, start) {
   const quote = text[start];
   const triple = quote.repeat(3);
   if (text.startsWith(triple, start)) {
-    const close = multiLineStringClose(text, start + 3, triple);
-    if (close === -1) return text.length + 1;
-    let end = close + 3;
-    while (end < close + 5 && text[end] === quote) end += 1;
-    return end;
+    const end = multiLineStringEnd(text, start + 3, triple);
+    return end === -1 ? text.length + 1 : end;
   }
   for (let index = start + 1; index < text.length; index += 1) {
     if (quote === '"' && text[index] === '\\') index += 1;
@@ -2456,9 +2457,8 @@ function skipToml(text, state) {
   let index = 0;
   while (index < text.length) {
     if (state.string !== undefined) {
-      const close = multiLineStringClose(text, index, state.string);
-      if (close === -1) return;
-      index = close + 3;
+      index = multiLineStringEnd(text, index, state.string);
+      if (index === -1) return;
       state.string = undefined;
       continue;
     }
@@ -2480,10 +2480,15 @@ function skipToml(text, state) {
   }
 }
 
-function multiLineStringClose(text, start, delimiter) {
+// Up to two quotes may stand right before the closing three.
+function multiLineStringEnd(text, start, delimiter) {
   for (let index = start; index < text.length; index += 1) {
     if (delimiter === '"""' && text[index] === '\\') index += 1;
-    else if (text.startsWith(delimiter, index)) return index;
+    else if (text.startsWith(delimiter, index)) {
+      let end = index + 3;
+      while (end < index + 5 && text[end] === delimiter[0]) end += 1;
+      return end;
+    }
   }
   return -1;
 }
