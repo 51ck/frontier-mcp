@@ -2,11 +2,10 @@
 frontier: ticket
 title: An Opus session loads the two tools it needs, and closes and commits in one step
 kind: build
-status: claimed
+status: resolved
 triage: ready-for-agent
 blocked_by: [release-unfinished]
-claimed_by: builder-leaner-opus-7k2q
-claimed_at: 2026-12-30T23:15:28.717Z
+answer_gist: "Two sentences in the instructions, for 42 tokens a session: Opus closes a Ticket for 4% less, Haiku shows no change"
 ---
 
 Evidence: ten Opus 5.6 chains of 2026-12-30, five per setup, recorded in `short-tracker-doc`. Every kind of session was cheaper than with stock files except a plain request that names no Ticket: $0.220 against $0.186.
@@ -59,6 +58,14 @@ Arithmetic from the recorded sessions, not a measurement: about $0.012 less per 
 - [x] Ten Haiku chains per tracker size are fully true, or each untrue one is explained here
 - [x] Counted from the transcripts and recorded here: sessions that loaded a tool they did not use, and sessions that committed in the same message as the resolve
 - [x] In every session that did so, the commit holds the closed Ticket; a refused resolve is tried once on purpose, and what the agent did next is recorded
+
+## Answer
+
+Where a Ticket is unfinished, the instructions now say to load only `list_efforts` and `update_ticket` for building, and to send the resolve and the commit in one message if calls run in order. The ceiling for that text went from 311 to 341 tokens; the text for other workspaces is unchanged.
+
+In five Opus 5.6 chains on 62 Tickets a finished Ticket cost $0.2107 against $0.2191 before the change, 0.961 [0.94, 0.98]. Beside stock files run the same night that is 0.847 warm and 0.896 cold. Agent time did not change. 2 of 25 working sessions loaded a tool they did not use, was 25 of 25; 17 of 25 sent the commit beside the resolve, was 0. On Haiku 5.5, ten chains a size, nothing visible changed. All 50 chains were fully true.
+
+What it does not do: a plain request that names no Ticket still costs 19% more on Opus than with stock files, and where a Ticket rests on another one's answer the saving was gone in the builder's sessions. The comments have both, and what follows a refused resolve.
 
 ## Comments
 

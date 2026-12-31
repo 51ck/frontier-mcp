@@ -304,8 +304,9 @@ Design decisions settled and binding until an ADR revises them:
   - Every session pays for it. By this repository's measure, bytes over four, the ceiling is 200
     tokens without the four parts and 341 with them; it costs 199 and 341, pinned in
     `test/read-path-cost.test.ts`. The ceiling was 311 before the two sentences above, which take 30.
-    The trade: about 42 tokens in every session against a request and the unused schemas for each Ticket
-    Opus closes, about $0.012 by the arithmetic in that Ticket. On Haiku 5.5 they are so far only a cost.
+    The trade: about 42 tokens in every session against about $0.008 less for each Ticket Opus closes, 4%,
+    in five chains against the five before the change. Agent time did not change, and on Haiku 5.5 nothing
+    visible did, cost included.
     **What a session pays is more: about 345 and 540 tokens** in Claude Code 2.1.358, the client's own
     wrapping included, observed as the difference in first-request input between matched sessions. The
     second is 495, measured on Haiku 5.5 and Opus 5.6 alike before the two sentences, plus about 42 for
@@ -1069,8 +1070,9 @@ then commits, tags, pushes, and opens a GitHub Release. **Publishing genuinely c
 commit** — release-it runs its plugins in the order `['npm', 'git', 'github', …]` — which is why the
 tree is dirty at publish time and why `--no-git-checks` is needed; see the release-it bullet in Work
 Guidance. Do not treat that changelog as tracker vocabulary — see `CONTEXT.md`. Version
-pins stay manual after each release; step 4 of the Releasing section in
-[CONTRIBUTING.md](./CONTRIBUTING.md) is the one list of where they are.
+pins stay manual after each release; steps 4 and 5 of the Releasing section
+in [CONTRIBUTING.md](./CONTRIBUTING.md) are the one list of where they are and of what else the README
+must then say.
 
 The dispatch takes an increment of `auto`, `patch`, `minor` or `major`, defaulting to `auto`. `auto`
 passes **no** `--increment`, which is what hands the decision to `@release-it/conventional-changelog`
