@@ -16,29 +16,57 @@ const HEADING = /^##[ \t]/;
  * quoting ```code``` stays prose.
  */
 export function fencedLines(lines: readonly string[]): boolean[] {
+  return scanFences(lines).fenced;
+}
+
+/**
+ * {@link fencedLines}, and whether the fences pair up. They do not when one is
+ * still open at the end, or when a line that opens a fence of the same kind
+ * stands inside another, whose own close is then the one missing.
+ */
+function scanFences(lines: readonly string[]): { fenced: boolean[]; paired: boolean } {
   let open: { readonly char: string; readonly length: number } | undefined;
-  return lines.map(line => {
+  let paired = true;
+  const fenced = lines.map(line => {
+    const opening = openingRun(line);
     if (open === undefined) {
-      const match = FENCE_OPEN.exec(line);
-      const run = match?.[1];
-      if (run === undefined || (run.startsWith('`') && (match?.[2] ?? '').includes('`'))) {
-        return false;
-      }
-      open = { char: run.charAt(0), length: run.length };
+      if (opening === undefined) return false;
+      open = { char: opening.charAt(0), length: opening.length };
       return true;
     }
-    const close = FENCE_CLOSE.exec(line)?.[1];
-    if (close !== undefined && close.startsWith(open.char) && close.length >= open.length) {
-      open = undefined;
-    }
+    const outruns = (run: string | undefined, { char, length }: NonNullable<typeof open>) =>
+      run !== undefined && run.startsWith(char) && run.length >= length;
+    if (outruns(FENCE_CLOSE.exec(line)?.[1], open)) open = undefined;
+    else if (outruns(opening, open)) paired = false;
     return true;
   });
+  return { fenced, paired: paired && open === undefined };
+}
+
+function openingRun(line: string): string | undefined {
+  const match = FENCE_OPEN.exec(line);
+  const run = match?.[1];
+  return run?.startsWith('`') === true && (match?.[2] ?? '').includes('`') ? undefined : run;
 }
 
 /** For each line, whether it opens a `##` section; a `##` line inside a code fence does not. */
 export function sectionStarts(lines: readonly string[]): boolean[] {
   const fenced = fencedLines(lines);
   return lines.map((line, index) => fenced[index] !== true && HEADING.test(line));
+}
+
+/**
+ * The `##` lines a write takes for the headings of the Answer and the comment
+ * log: {@link sectionStarts}, unless the body's fences do not pair up. A fence
+ * left open hides every heading below it, the comment log's included, so then
+ * each `##` line counts, wherever it stands.
+ */
+export function sectionStartsForWrite(lines: readonly string[]): boolean[] {
+  return fencesPair(lines) ? sectionStarts(lines) : lines.map(line => HEADING.test(line));
+}
+
+export function fencesPair(lines: readonly string[]): boolean {
+  return scanFences(lines).paired;
 }
 
 export interface BodySection {

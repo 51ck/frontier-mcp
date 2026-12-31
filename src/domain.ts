@@ -178,6 +178,13 @@ export interface TicketEdit {
    * line endings of the body it joins. Nothing is added around it.
    */
   readonly comment?: string;
+  /**
+   * Move the stored answer out of the Ticket's answer and into {@link comment},
+   * below this text, which is what that comment opens with. A Ticket with no
+   * answer gets the comment alone. A driver that does not do this leaves the
+   * answer where it is.
+   */
+  readonly moveAnswerBelow?: string;
   /** Acceptance criteria to tick, addressed by their text. */
   readonly tick?: readonly string[];
   /** Acceptance criteria to append unticked, one line each. Applied before {@link tick}. */

@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 30. To check a vendored copy of this text, compare this number with the one in
+Tracker doc revision 31. To check a vendored copy of this text, compare this number with the one in
 the `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale. The short `issue-tracker.md` a session opens has no revision line and is not a copy of this.
 
@@ -103,7 +103,7 @@ takes keys of your choosing.
 | claim before work | `update_ticket` with `claim` |
 | resolve with an answer | `update_ticket` with `resolve` |
 | rule out of scope | `update_ticket` with `drop`, then `edit_map` `rule_out` if needed |
-| reopen closed work | `update_ticket` with `reopen` |
+| reopen closed work | `update_ticket` with `reopen`; the old answer moves into the comment log |
 | release a stale claim | `update_ticket` with `{ release: true }` |
 | edit the Map | `edit_map` |
 | publish, write or read a Spec | `spec`. A Spec has no label and no status. Write neither, even where a skill asks for `ready-for-agent` |
@@ -463,6 +463,23 @@ section. A value spanning lines, or one matching a checkbox already there or ano
 A comment is stored as written and an answer less the blank lines around it, with one exception: in a
 body written in CRLF, or one with no line ending under a CRLF fence, every line ending in the value
 is written as CRLF.
+
+`reopen` writes a comment with the reason and what closed the Ticket. On a `resolved` one it also moves
+the text under `## Answer`, up to the next `##` line outside a code fence, into that comment and takes the
+section away:
+
+```markdown
+Reopened: The second request still misses the cache.
+Previous answer_gist: Tokens are cached in memory.
+Previous answer:
+
+> Each token is kept until it expires.
+```
+
+Every line of the old answer opens with `> `, or `>` when it is empty, and is otherwise as it was. So
+nothing in it counts as a heading or a criterion, and a later `resolve` does not replace it. Reopening a
+`dropped` Ticket records the `dropped_reason` and leaves any text under `## Answer` where it is, for the
+next `resolve` with an `answer` to replace. By hand, move the old answer the same way.
 
 ### Status
 

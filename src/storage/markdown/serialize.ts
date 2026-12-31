@@ -16,7 +16,7 @@ import {
 
 import type { TicketEdit } from '../../domain.ts';
 import { proseOnOneLine, quoted } from '../../one-line.ts';
-import { fencedLines, sectionStarts } from '../../sections.ts';
+import { fencedLines, fencesPair, sectionStarts, sectionStartsForWrite } from '../../sections.ts';
 import {
   AliasedValue,
   ExtraDoesNotReadBack,
@@ -44,6 +44,8 @@ import { FIELD_ORDER, MARKER_KEY, MARKER_VALUE, SCHEMA_KEYS } from './schema.ts'
 const ANSWER_HEADING = '## Answer';
 const COMMENTS_HEADING = '## Comments';
 const CRITERIA_HEADING = '## Acceptance criteria';
+/** Stands above the answer a reopen moved into the comment log. */
+const ARCHIVED_ANSWER = 'Previous answer:';
 /** Any `##` heading, so replacing the answer stops at the next section. */
 const NEXT_SECTION = /^##[ \t]/m;
 
@@ -140,7 +142,14 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
     // The answer goes in before the comment log so the log stays at the bottom,
     // which is where the skills append and where a reader looks for it.
     body = withAnswer(body, asEdited(edit.answer));
-    body = withComment(body, asEdited(edit.comment));
+    const comment = asEdited(edit.comment);
+    const above = asEdited(edit.moveAnswerBelow);
+    if (above === undefined || comment === undefined) body = withComment(body, comment);
+    else {
+      const taken = withoutAnswer(body);
+      const moved = taken.answer === '' ? '' : `\n${ARCHIVED_ANSWER}\n\n${taken.answer}`;
+      body = withComment(taken.body, above + moved + comment.slice(above.length));
+    }
     if (crlf) body = body.replaceAll('\n', '\r\n');
   }
 
@@ -948,8 +957,9 @@ function withAddedCriteria(
   return head === '' ? `${block}\n\n${rest}` : `${head}\n\n${block}\n\n${rest}`;
 }
 
-const ANSWER_SECTION = /^##[ \t]+Answer[ \t]*$/m;
-const COMMENTS_SECTION = /^##[ \t]+Comments[ \t]*$/m;
+/** Each is asked of one line, which in a body edited as it stands may end in a `\r`. */
+const ANSWER_SECTION = /^##[ \t]+Answer[ \t]*\r*$/;
+const COMMENTS_SECTION = /^##[ \t]+Comments[ \t]*\r*$/;
 const CRITERIA_SECTION = /^##[ \t]+Acceptance criteria[ \t]*$/im;
 
 /**
@@ -1011,15 +1021,14 @@ function quoteCriteria(criteria: readonly Criterion[]): string {
 function withComment(body: string, comment: string | undefined): string {
   if (comment === undefined) return body;
 
-  const heading = /^##[ \t]+Comments[ \t]*$/m.exec(body);
-  if (heading === null) return below(body, `${COMMENTS_HEADING}\n\n${comment}`);
+  const [log] = sectionsHeaded(body, COMMENTS_SECTION);
+  if (log === undefined) return below(body, `${COMMENTS_HEADING}\n\n${comment}`);
 
   // At the end of the Comments section, not the end of the body — a Ticket
   // whose log is followed by another section would otherwise take the comment
   // into whichever section happens to come last.
-  const end = endOfSection(body, heading.index + heading[0].length);
-  const before = body.slice(0, end).replace(/\n+$/, '');
-  const rest = body.slice(end);
+  const before = body.slice(0, log.end).replace(/\n+$/, '');
+  const rest = body.slice(log.end);
 
   return rest === '' ? `${before}\n\n${comment}` : `${before}\n\n${comment}\n\n${rest}`;
 }
@@ -1140,16 +1149,16 @@ function withAnswer(body: string, answer: string | undefined): string {
   if (answer === undefined) return body;
 
   const section = `${ANSWER_HEADING}\n\n${withoutOuterBlankLines(answer)}`;
-  const start = findAnswerHeading(body);
+  const start = sectionsHeaded(body, ANSWER_SECTION)[0]?.start;
 
-  if (start === -1) {
+  if (start === undefined) {
     // No Answer section yet. It goes above the comment log if there is one, so
     // the log stays at the bottom where it is appended and read.
-    const comments = /^##[ \t]+Comments[ \t]*$/m.exec(body);
-    if (comments === null) return below(body, section);
+    const [log] = sectionsHeaded(body, COMMENTS_SECTION);
+    if (log === undefined) return below(body, section);
 
-    const head = body.slice(0, comments.index).replace(/\n+$/, '');
-    return `${below(head, section)}\n\n${body.slice(comments.index)}`;
+    const head = body.slice(0, log.start).replace(/\n+$/, '');
+    return `${below(head, section)}\n\n${body.slice(log.start)}`;
   }
 
   const end = endOfSection(body, start + ANSWER_HEADING.length);
@@ -1170,14 +1179,65 @@ function below(head: string, section: string): string {
  */
 export function answerText(contents: string): string {
   const body = splitFrontmatter(contents).body.replaceAll('\r\n', '\n');
-  const start = findAnswerHeading(body);
-  if (start === -1) return '';
+  const start = sectionsHeaded(body, ANSWER_SECTION)[0]?.start;
+  if (start === undefined) return '';
   const section = body.slice(start, endOfSection(body, start + ANSWER_HEADING.length));
   return withoutOuterBlankLines(section.replace(/^.*/, ''));
 }
 
-/** `## Answer` at the start of a line, and not the start of `## Answerable`. */
-function findAnswerHeading(body: string): number {
-  const match = /^##[ \t]+Answer[ \t]*$/m.exec(body);
-  return match?.index ?? -1;
+/**
+ * The body with every Answer section that holds text cut out, and that text as
+ * a Markdown quote. The quote is what keeps it whole in the comment log: a `>`
+ * opens each of its lines, so none is a heading, a fence or a checkbox to
+ * anything that reads the body, whatever the answer or the log around it holds.
+ * Taking one `> `, or a lone `>`, off each line gives the text back. Only the
+ * blank lines around it are left behind.
+ *
+ * A second Answer section goes too, or the next resolve would replace it. Not
+ * when the fences do not pair up: it may then be an example in a comment.
+ */
+function withoutAnswer(body: string): { readonly body: string; readonly answer: string } {
+  let kept = '';
+  let from = 0;
+  const answers: string[] = [];
+  const sections = sectionsHeaded(body, ANSWER_SECTION);
+  for (const { start, end } of fencesPair(body.split('\n')) ? sections : sections.slice(0, 1)) {
+    const lines = body.slice(start, end).split('\n').slice(1);
+    if (!lines.some(isText)) continue;
+    const text = lines.slice(lines.findIndex(isText), lines.findLastIndex(isText) + 1);
+    answers.push(text.map(line => (/^\r*$/.test(line) ? `>${line}` : `> ${line}`)).join('\n'));
+    kept += body.slice(from, start);
+    from = end;
+  }
+  if (answers.length === 0) return { body, answer: '' };
+  // The line above a section that ended the body keeps a `\r` it ends in.
+  return {
+    body: (kept + body.slice(from)).replace(/\n(?:\r?\n)*$/, ''),
+    answer: answers.join('\n\n'),
+  };
+}
+
+function isText(line: string): boolean {
+  return line.trim() !== '';
+}
+
+/** Where each `##` section under this heading starts and ends in the body, in file order. */
+function sectionsHeaded(
+  body: string,
+  heading: RegExp,
+): ReadonlyArray<{ readonly start: number; readonly end: number }> {
+  const lines = body.split('\n');
+  const starts = sectionStartsForWrite(lines);
+  const sections: Array<{ start: number; end: number }> = [];
+  let at = 0;
+  let open: { start: number; end: number } | undefined;
+  for (const [index, line] of lines.entries()) {
+    if (starts[index] === true) {
+      if (open !== undefined) open.end = at;
+      open = heading.test(line) ? { start: at, end: body.length } : undefined;
+      if (open !== undefined) sections.push(open);
+    }
+    at += line.length + 1;
+  }
+  return sections;
 }

@@ -457,7 +457,10 @@ function claimEdit(ticket: TicketSummary, by: string, now: string): TicketEdit {
 
 /**
  * Reopening archives what closed the Ticket in a server-authored comment, then
- * clears the fields that made it closed so the Frontier can take it again.
+ * clears the fields that made it closed so the Frontier can take it again. A
+ * resolved Ticket's answer goes with its gist, or the next resolve would
+ * replace it and say nothing. The body does not reach this layer, so the driver
+ * moves it.
  */
 function reopenEdit(ticket: TicketSummary, reason: string): TicketEdit {
   if (ticket.status !== 'resolved' && ticket.status !== 'dropped') {
@@ -475,13 +478,15 @@ function reopenEdit(ticket: TicketSummary, reason: string): TicketEdit {
     archive.push(`Previous dropped_reason: ${ticket.droppedReason}`);
   }
 
+  const comment = archive.join('\n');
   return {
     status: 'open',
     answerGist: null,
     droppedReason: null,
     claimedBy: null,
     claimedAt: null,
-    comment: archive.join('\n'),
+    comment,
+    ...(ticket.status === 'resolved' ? { moveAnswerBelow: comment } : {}),
   };
 }
 
