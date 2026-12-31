@@ -2,6 +2,16 @@
 
 Package release notes for `frontier-mcp` (npm). Not part of the `.scratch/` issue tracker.
 
+## [4.4.0](https://github.com/51ck/frontier-mcp/compare/v4.3.0...v4.4.0) (2026-12-31)
+
+### Features
+
+* **server:** long sessions cost fewer tokens, and lists show only the blockers that still hold ([#93](https://github.com/51ck/frontier-mcp/issues/93)) ([11acb4a](https://github.com/51ck/frontier-mcp/commit/11acb4a0f96288b7f7d435dc79d173579e73c2dd))
+
+### Bug Fixes
+
+* **update_ticket:** a reopen keeps the old answer in the comment log ([#92](https://github.com/51ck/frontier-mcp/issues/92)) ([ca766b3](https://github.com/51ck/frontier-mcp/commit/ca766b30b5361a2a47395c0b9bb5bd78a9ecd0a9))
+
 ## [4.3.0](https://github.com/51ck/frontier-mcp/compare/v4.2.0...v4.3.0) (2026-12-31)
 
 ### Features

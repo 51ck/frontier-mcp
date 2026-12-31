@@ -1,6 +1,6 @@
 {
   "name": "frontier-mcp",
-  "version": "4.3.0",
+  "version": "4.4.0",
   "description": "An in-repo markdown issue tracker, served to coding agents over MCP as a queryable graph.",
   "license": "MIT",
   "repository": {
