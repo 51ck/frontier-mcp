@@ -3,7 +3,7 @@
     "frontier": {
       "type": "stdio",
       "command": "pnpm",
-      "args": ["dlx", "frontier-mcp@4.1.0"]
+      "args": ["dlx", "frontier-mcp@4.2.0"]
     }
   }
 }
