@@ -43,7 +43,7 @@ This section applies with tool search on, which is Claude Code's default. With i
 Claude Code loads an MCP tool's schema only when the agent looks the tool up. The server asks it
 to load four of the eight at session start instead, `list_efforts`, `get_tickets`, `update_ticket` and
 `create_tickets`, where a Ticket is open or claimed by then. That saves requests while an agent works on
-Tickets, and adds about 3,100 input tokens to the first request of every session that starts so. To keep
+Tickets, and adds about 3,400 input tokens to the first request of every session that starts so. To keep
 all eight deferred, add `"alwaysLoad": false` to the `frontier` entry in the file Claude Code reads. This
 needs Claude Code 2.1.287 or later:
 

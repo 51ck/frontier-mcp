@@ -98,3 +98,15 @@ The changed handshake text is still **not measured** in working sessions. Nothin
 | README request: the tracker not called | 10 of 10 | not run |
 
 The small request no Ticket describes cost Haiku 154,196 tokens, against 144,439 in 10 sessions on `ca766b3`: 7% more, which is the price of the loaded schemas.
+
+2026-12-31, the cost measured again by the analyst, because the four schemas grew after 4.4.0 with `edit_text` and the commit sentences. Claude Code 2.1.358, input tokens of the first request, sessions that ask for one word in a repository with an open Ticket. "Deferred" is the same build with `"alwaysLoad": false` in the client.
+
+| Build | Model | Loaded | Deferred | Difference |
+| --- | --- | --- | --- | --- |
+| `146a6f4` | Haiku 5.5 | 37,688 / 37,689 / 37,694 | 34,283 | 3,405 to 3,411 |
+| `146a6f4` | Opus 5.6 | 37,145 | 33,743 | 3,402 |
+| `11acb4a`, the code of 4.4.0 | Haiku 5.5 | 37,418 | 34,284 | 3,134 |
+
+The last row checks the method: 3,127 is recorded above for that code. Sessions of one setup differ by up to 6 tokens, so the figure to quote is **about 3,400**. The totals are higher than in the answer because the environment was fuller, in both columns alike.
+
+The handshake text is unchanged to the byte, so its 508 stands. AGENTS.md, the README and `docs/installation.md` now say about 3,400.

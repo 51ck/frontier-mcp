@@ -297,11 +297,10 @@ Design decisions settled and binding until an ADR revises them:
     of the tokens of the build before them on Opus 5.6 and 0.93 on Haiku 5.5, 8 chains each. **On Opus that
     is still 1.40 times the tokens of stock files**, 1.72 before; on Haiku 0.95, no clear difference. These
     four find, read, change and publish Tickets; no smaller set was tried. The other four stay deferred.
-    - **A session pays 3,127 input tokens for it** in Claude Code 2.1.358, on Haiku 5.5 and Opus 5.6
-      alike, one that never touches the tracker included, and reads them again with every request. By
-      bytes over four the four entries were 2,145 then and are 2,355 with `edit_text` and the commit
-      sentences below, pinned in `test/read-path-cost.test.ts`. The 3,127 are from before both; what the
-      client pays with them was not measured.
+    - **A session pays about 3,400 input tokens for it** in Claude Code 2.1.358, on Haiku 5.5 and
+      Opus 5.6 alike, one that never touches the tracker included, and reads them again with every
+      request; with 4.4.0 it was 3,127. By bytes over four the four entries are 2,355, pinned in
+      `test/read-path-cost.test.ts`.
     - `"alwaysLoad": false` on the server's entry in the user's configuration defers all eight again
       (Claude Code 2.1.287+), checked on 2.1.358: that first request is as long as one without the key.
     - Claude Code cuts the description of a tool loaded so at 4,096 characters; the longest is 752.
@@ -348,8 +347,7 @@ Design decisions settled and binding until an ADR revises them:
     Code 2.1.358, the client's own wrapping included, observed as the difference in first-request input
     between matched sessions with and without the text. The second is the same on Haiku 5.5 and Opus 5.6,
     and 536 with the 4.3.0 text; the first was not measured again, its text being unchanged. Quote those
-    as the cost to a user, and with the second the 3,127 above, which hold for 4.4.0 only: the four
-    schemas have grown since, and what they cost is measured again before the next release.
+    as the cost to a user, and add to the second what the four schemas cost, about 3,400.
   - The passage also costs a look at the tracker. A small request to change code that no Ticket
     describes cost 7% more on Haiku 5.5 than without the passage, on the analyst's prototype
     (`frontier-v1.unfinished-list`). With the older wording, which sent the agent to the Board, it was

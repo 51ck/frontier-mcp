@@ -494,9 +494,8 @@ describe('the cost of the server instructions', () => {
     const { client } = await connectFrontier({ cwd, env: {} });
     const { tools } = await client.listTools();
     const loaded = tools.filter(({ _meta: meta }) => meta?.['anthropic/alwaysLoad'] === true);
-    // Measured: 2,355 for the four entries, 38 of them the mark itself; 2,258
-    // before the commit sentences, and 2,145 before edit_text, when Claude Code
-    // was observed to pay 3,127: see AGENTS.md, Local Contracts.
+    // Measured: 2,355 for the four entries, 38 of them the mark itself. Claude
+    // Code was observed to pay about 3,400: see AGENTS.md, Local Contracts.
     const cost = loaded.reduce((sum, tool) => sum + tokens(JSON.stringify(tool)), 0);
     expect(loaded).toHaveLength(4);
     expect(cost).toBeCloseTo(2355, -1.5);
