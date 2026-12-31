@@ -35,6 +35,12 @@ async function instructionLines(cwd: string, env: Record<string, string> = {}): 
   return (client.getInstructions() ?? '').replace(/-[0-9a-f]{6}-/, '-SESSION-').split('\n');
 }
 
+/** The `tools/list` entries of a server started in a workspace of these files. */
+async function listedTools(tree: FixtureTree) {
+  const { client } = await connectFrontier({ cwd: await makeFixtureTree(tree), env: {} });
+  return (await client.listTools()).tools;
+}
+
 /**
  * Every object schema reachable from `node`, by path, with what it says of
  * additional properties. A union branch reads `path(anyOf 0)`, a tuple entry
@@ -117,8 +123,7 @@ describe('the shipped surface', () => {
     // Word for word, for the reason the test above gives.
     const withPassage = [
       ...without.slice(0, 2),
-      '- What is next, or by topic: `list_efforts` shows the unfinished ones, `>` what is takeable.',
-      '- To build or fix, load just `list_efforts` and `update_ticket`, not `get_tickets`: the claim returns the text.',
+      '- What is next, or by topic: `list_efforts` shows the unfinished ones, `>` what is takeable. Claim it unread: the claim returns its text.',
       '- What was done or decided: `get_board { effort }`.',
       String(without[3]),
       'Before you add or fix program behaviour, not docs, call `list_efforts`, even if nobody named a Ticket: if an open one describes the work, claim it. If none does, just build; if another session holds it, ask first. Do only what was asked: if the Ticket wants more, never `resolve`; `comment` what is left with `release: true`.',
@@ -140,6 +145,33 @@ describe('the shipped surface', () => {
       cases.map(async ([tree]) => instructionLines(await makeFixtureTree(tree))),
     );
     expect(sent).toEqual(cases.map(([, expected]) => expected));
+  });
+
+  it('marks four tools to load at session start, only where a Ticket is unfinished', async () => {
+    const path = '.scratch/checkout/issues/coupon-codes.md';
+    const bare = await listedTools({ '.git/HEAD': 'ref: refs/heads/main\n' });
+    expect(bare).toHaveLength(8);
+    expect(bare.filter(({ _meta: meta }) => meta !== undefined)).toEqual([]);
+
+    // Every session pays for a marked tool. See AGENTS.md, Local Contracts.
+    const four = new Set(['list_efforts', 'get_tickets', 'update_ticket', 'create_tickets']);
+    const marked = bare.map(tool =>
+      four.has(tool.name) ? { ...tool, _meta: { 'anthropic/alwaysLoad': true } } : tool,
+    );
+    const cases: [FixtureTree, typeof bare][] = [
+      [{ [path]: ticket('T1', 'Coupon codes') }, marked],
+      [{ [path]: ticket('T1', 'Coupon codes', { status: 'claimed' }) }, marked],
+      [{ [path]: ticket('T1', 'Coupon codes', { status: 'resolved' }) }, bare],
+      [{ [path]: ticket('T1', 'Coupon codes', { status: 'dropped' }) }, bare],
+      [{ [path]: '# 01: Coupon codes\n\n**Status:** ready-for-agent\n' }, bare],
+      [{ [path]: ticket('T1', 'Coupon codes').replace('frontier: ticket\n', '') }, bare],
+    ];
+    const listed = await Promise.all(cases.map(([tree]) => listedTools(tree)));
+    expect(listed).toEqual(cases.map(([, expected]) => expected));
+
+    // Claude Code cuts the description of a tool loaded at the start at 4,096 characters.
+    const lengths = marked.map(tool => tool.description?.length ?? 0);
+    expect(Math.max(...lengths)).toBeLessThan(4096);
   });
 
   it('gives each server process its own part of a claim holder', async () => {

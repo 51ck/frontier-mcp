@@ -2,9 +2,10 @@
 frontier: ticket
 title: The tools most used are loaded at once instead of searched for
 kind: build
-status: open
+status: resolved
 triage: ready-for-agent
 blocked_by: [held-edges-only]
+answer_gist: Where a Ticket is open or claimed, list_efforts, get_tickets, update_ticket and create_tickets load at session start in Claude Code, for 3,127 input tokens a session; the user can switch it off
 ---
 
 Claude Code defers an MCP server's tools. Each one needed for the first time costs a request, `ToolSearch`, and in a long session every request reads the whole context again. A server can exempt a tool: `_meta: { 'anthropic/alwaysLoad': true }` in its `tools/list` entry (https://code.claude.com/docs/en/mcp.md, per-tool alwaysLoad).
@@ -22,6 +23,47 @@ The four entries are about 2,100 tokens by this repository's measure, and a sess
 
 ## Acceptance criteria
 
-- [ ] The four tools carry the key only in a workspace that holds an `open` or `claimed` Ticket
-- [ ] What a session pays for it is measured in Claude Code and written down
-- [ ] A client that does not know the key behaves as before
+- [x] The four tools carry the key only in a workspace that holds an `open` or `claimed` Ticket
+- [x] What a session pays for it is measured in Claude Code and written down
+- [x] A client that does not know the key behaves as before
+
+## Answer
+
+`list_efforts`, `get_tickets`, `update_ticket` and `create_tickets` carry `_meta: { "anthropic/alwaysLoad": true }` in `tools/list` where the workspace holds an `open` or `claimed` Ticket. The warm-up scan decides it once, with the condition the instructions already use. Everywhere else `tools/list` is as before.
+
+### The instructions
+
+The bullet `To build or fix, load just list_efforts and update_ticket, not get_tickets: the claim returns the text.` does not fit tools that are loaded already, so it is gone. The bullet before it has its 4.2.0 wording again and ends `Claim it unread: the claim returns its text.` Every other byte stayed. By bytes over four the text is 325 tokens, was 341.
+
+The measurements of that wording belong to `unfinished-list`. Its combination with the sentence on resolving and committing in one message, and with loaded tools, is **not measured yet**.
+
+### What a session pays
+
+Input tokens of the first request, Claude Code 2.1.358:
+
+| Setup | Haiku 5.5, three sessions | Opus 5.6, one session |
+| --- | --- | --- |
+| No instructions, no key | 19,354 each | 18,808 |
+| Old text, no key | 19,890 each | 19,344 |
+| New text, no key | 19,862 each | 19,316 |
+| **New text and the key** | **22,989 each** | **22,443** |
+| The same, `"alwaysLoad": false` in the client | 19,862, one session | not run |
+
+So on both models the key costs 3,127 tokens and the text 508, was 536. A session that never touches the tracker pays them too, and reads them again with every request. By bytes over four the four entries are 2,145, so that measure is a third too low here.
+
+Method: `claude -p` with one prompt that asks for one word and no tool, one turn, project settings only, `--strict-mcp-config`, a disposable repository with one open Ticket. Input is `input_tokens` plus both cache counts of the first answer. All sessions listed the same number of tools. The setups are copies of the compiled server with the key or the text taken out, and the random part of the holder was the same in all, so sessions of one setup agree to the token. 17 sessions, $0.34. The text for a workspace without an unfinished Ticket did not change, and its 345 was not measured again.
+
+### Switching it off
+
+`"alwaysLoad": false` on the server's entry in the client's configuration, Claude Code 2.1.287 or later. It is in `docs/installation.md`. The README describes the published 4.3.0, so its cost section changes with the next release: step 5 under Releasing in `CONTRIBUTING.md`.
+
+Claude Code cuts the description of a tool loaded this way at 4,096 characters. The longest of the eight is 537.
+
+### Clients that do not know the key
+
+- The MCP specification, 2025-11-25, has `_meta` for additional metadata and leaves prefixed names like this one free. It has no sentence that tells a client to ignore a key it does not know.
+- Codex 0.180.0, asked through `codex app-server` with an empty home: the same eight tools with and without the key, and `list_efforts` returned the same text.
+- Cursor CLI 2026.11.19, `cursor-agent mcp list-tools` with an empty home: identical output with and without the key.
+- No file of either installation contains the key's name.
+
+Not run: a session with a model in Codex or Cursor, the Cursor editor, any other client. The effect on whole sessions of this build is not measured either; the table at the top is the prototype's.

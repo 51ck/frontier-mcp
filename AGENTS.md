@@ -267,12 +267,11 @@ Design decisions settled and binding until an ADR revises them:
   without loading its schema; read the files only when the tools show no Tickets or not the one asked
   for, since unmarked files are not served; pass `root` in another checkout; claim before work under a
   holder no other session uses, and leave a Ticket another holder has; tick and resolve when it is
-  done. Claude Code shows an agent this text while the tool schemas are still deferred.
-  - Four parts are sent only where the workspace holds an `open` or `claimed` Ticket. For what is next
-    or by topic, `list_efforts` shows the unfinished Tickets, with `get_board` left for what was done or
-    decided; to build or fix, only the schemas of `list_efforts` and `update_ticket` are loaded. Every
-    other workspace keeps the older line, `list_efforts` then `get_board`, because its `list_efforts`
-    lists no Ticket. A passage before the `root` line covers work
+  done. Claude Code shows an agent this text at session start, while it still defers most tool schemas.
+  - Three parts are sent only where the workspace holds an `open` or `claimed` Ticket. For what is next
+    or by topic, `list_efforts` shows the unfinished Tickets and one is claimed unread, with `get_board`
+    left for what was done or decided. Every other workspace keeps the older line, `list_efforts` then
+    `get_board`, because its `list_efforts` lists no Ticket. A passage before the `root` line covers work
     asked for with no Ticket named: call `list_efforts`, claim an open Ticket that describes the work,
     build only what was asked, and `comment` and `release` instead of `resolve` when the Ticket wants
     more. The last line adds: commit the Ticket's file with the code, in one message with the resolve if
@@ -286,12 +285,28 @@ Design decisions settled and binding until an ADR revises them:
     docs" because without that an agent looked in the tracker for a README request too.
   - **A held Ticket wins over "just build".** Asked in plain words for work whose Ticket another session
     holds, an agent asks before it builds, and the passage says so.
-  - **Two sentences save Opus 5.6 a request and the schemas it never calls**
-    (`frontier-v1.leaner-opus-session`). The first names `get_tickets` because Opus told only which two
-    to load took it all the same, in 2 of 2 sessions with one wording and 2 of 4 with another. Where the
-    Ticket rests on another one's answer, Opus loaded `get_tickets` after the claim and read it in 5 of 5
-    sessions; that extra request used up the saving. "If your calls run in order" is there for a client
+  - **Four tools load at session start under the same condition** (`frontier-v1.load-main-tools`).
+    `list_efforts`, `get_tickets`, `update_ticket` and `create_tickets` carry
+    `_meta: { "anthropic/alwaysLoad": true }` in `tools/list` (`LOADED_AT_START` in `src/server.ts`);
+    Claude Code defers every other MCP tool, and the first use of one costs a request that reads the
+    whole context again. In the pilot, in sessions that open with about 90,000 tokens, Opus 5.6 went from
+    1.48 to 1.23 times the tokens of stock files and Haiku 5.5 from 0.94 to 0.89; that prototype also had
+    the change of `frontier-v1.held-edges-only`. These four find, read, change and publish Tickets, and
+    are the set the pilot ran; no smaller one was tried. The other four stay deferred.
+    - **A session pays 3,127 input tokens for it** in Claude Code 2.1.358, on Haiku 5.5 and Opus 5.6
+      alike, one that never touches the tracker included, and reads them again with every request. By
+      bytes over four the four entries are 2,145, pinned in `test/read-path-cost.test.ts`.
+    - `"alwaysLoad": false` on the server's entry in the user's configuration defers all eight again
+      (Claude Code 2.1.287+), checked on 2.1.358: that first request is as long as one without the key.
+    - Claude Code cuts the description of a tool loaded so at 4,096 characters; the longest is 537.
+    - To MCP the key is metadata. Codex 0.180.0 and the Cursor CLI 2026.11.19 listed all eight tools
+      with it, and Codex ran one; no model session was run in either.
+  - **One sentence saves Opus 5.6 a request**: send the resolve and the commit in one message
+    (`frontier-v1.leaner-opus-session`). "If your calls run in order" is there for a client
     that runs the calls of one message side by side, where the commit could miss the closed Ticket.
+    A second sentence of that Ticket, which two schemas to load, went when the four tools began to load at
+    once, and the 4.2.0 wording before it came back, whose chains are in `frontier-v1.unfinished-list`.
+    That wording together with the commit sentence and the loaded tools is not measured yet.
   - A refused resolve no longer stops the commit beside it, which then holds the Ticket as `claimed`. In
     six such sessions the agent resolved again: the three that had not pushed, two on Opus and one on
     Haiku, amended; the three that had, all on Opus, pushed a second commit without force and said so.
@@ -302,22 +317,19 @@ Design decisions settled and binding until an ADR revises them:
     one process gives them all the same six, and only the four characters the agent adds tell those
     apart: weakly.
   - Every session pays for it. By this repository's measure, bytes over four, the ceiling is 200
-    tokens without the four parts and 341 with them; it costs 199 and 341, pinned in
-    `test/read-path-cost.test.ts`. The ceiling was 311 before the two sentences above, which take 30.
-    The trade: about 42 tokens in every session against about $0.008 less for each Ticket Opus closes, 4%,
-    in five chains against the five before the change. Agent time did not change, and on Haiku 5.5 nothing
-    visible did, cost included.
-    **What a session pays is more: about 345 and 540 tokens** in Claude Code 2.1.358, the client's own
-    wrapping included, observed as the difference in first-request input between matched sessions. The
-    second is 495, measured on Haiku 5.5 and Opus 5.6 alike before the two sentences, plus about 42 for
-    them on Opus. Quote those as the cost to a user.
+    tokens without the three parts and 325 with them; it costs 199 and 325, pinned in
+    `test/read-path-cost.test.ts`. **What a session pays is more: about 345 and 508 tokens** in Claude
+    Code 2.1.358, the client's own wrapping included, observed as the difference in first-request input
+    between matched sessions with and without the text. The second is the same on Haiku 5.5 and Opus 5.6,
+    and 536 with the 4.3.0 text; the first was not measured again, its text being unchanged. Quote those
+    as the cost to a user, and the 3,127 above with the second.
   - The passage also costs a look at the tracker. A small request to change code that no Ticket
     describes cost 7% more on Haiku 5.5 than without the passage, on the analyst's prototype
     (`frontier-v1.unfinished-list`). With the older wording, which sent the agent to the Board, it was
     29% on Haiku and 37% on Opus 5.6 (`frontier-v1.plain-request-board`); Opus is not measured on the
     present one. Past 40 unfinished Tickets the agent may still open a Board.
   - The wording is pinned in `test/ship.test.ts` because its effect was measured on that wording:
-    change it only with the sessions of `frontier-v1.server-instructions` run again, and the four parts
+    change it only with the sessions of `frontier-v1.server-instructions` run again, and the three parts
     with the chains of `frontier-v1.unfinished-list`: a near variant left the asked-for Ticket open in 5
     of 24.
 - **Scope stops at `.scratch/`.** `CONTEXT.md` and `docs/adr/` are out — they have no graph and low

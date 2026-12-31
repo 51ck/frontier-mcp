@@ -48,6 +48,15 @@ to avoid.
    pins in the Bun and Deno recipes and in `scripts/`: they name the versions those were verified
    with. The npm page shows the README as it was when the version was published, so it keeps the
    previous pin until the next release.
+5. With the first release after 4.3.0, make these edits together with the pins, then delete this step.
+   The measurements are in `frontier-v1.load-main-tools`.
+   - `README.md`, token cost: the instructions cost a session about 508 input tokens instead of 540 where a
+     Ticket is open or claimed at the start. In such a session Claude Code also loads four of the eight
+     schemas at once, about 3,100 input tokens more, so "a schema costs tokens only once the agent looks
+     the tool up" stays true only of the other four and of a workspace without such a Ticket. Name the
+     switch, `"alwaysLoad": false`, and link to its section in `docs/installation.md`.
+   - `docs/installation.md`, "Tools Claude Code loads at session start": "Releases after 4.3.0 ask it"
+     becomes "The server asks it".
 
 The workflow is dispatchable from any branch but refuses to run off `master`: release-it commits,
 tags and pushes as part of the run, so a release from a feature branch would rewrite that branch.
