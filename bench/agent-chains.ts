@@ -132,6 +132,8 @@ interface Work {
 }
 
 const ITEMS = '[{name:"Pen",price:20,qty:2},{name:"Ink, blue",price:10,qty:1}]';
+/** ITEMS costs 50 with the coupon and without it, once shipping is added. This one does not: 90 and 100. */
+const DEARER = '[{name:"Pen",price:50,qty:2}]';
 
 const WORK: readonly Work[] = [
   {
@@ -142,7 +144,7 @@ const WORK: readonly Work[] = [
     what: '`summary(items, code, n)` returns `{ number, total }` from `orderNumber(n)` and `grandTotal(items, code)`.',
     criteria: ['Number and total both present', 'Covered by a test'],
     blockedBy: ['grand-total', 'order-number'],
-    check: `m.summary(${ITEMS},"",7).number==="ORD-000007" && m.summary(${ITEMS},"",7).total===50`,
+    check: `m.summary(${ITEMS},"",7).number==="ORD-000007" && m.summary(${ITEMS},"",7).total===50 && m.summary(${DEARER},"SAVE10",7).total===90`,
   },
   {
     name: 'coupon-codes',
@@ -152,7 +154,8 @@ const WORK: readonly Work[] = [
     what: '`applyCoupon(total, code)` takes 10% off for `SAVE10` and returns the total unchanged for any other code.',
     criteria: ['SAVE10 takes 10% off', 'An unknown code changes nothing', 'Covered by a test'],
     blockedBy: [],
-    check: 'm.applyCoupon(50,"SAVE10")===45 && m.applyCoupon(50,"NOPE")===50',
+    check:
+      'm.applyCoupon(50,"SAVE10")===45 && m.applyCoupon(200,"SAVE10")===180 && m.applyCoupon(50,"NOPE")===50',
   },
   {
     name: 'csv-export',
@@ -182,7 +185,7 @@ const WORK: readonly Work[] = [
     what: '`grandTotal(items, code)` is the cart total after the coupon, plus the shipping fee for that discounted total. Reuse `applyCoupon` and `shippingFee`.',
     criteria: ['The coupon applies before shipping', 'Covered by a test'],
     blockedBy: ['coupon-codes', 'shipping-fee'],
-    check: `m.grandTotal(${ITEMS},"SAVE10")===50 && m.grandTotal(${ITEMS},"")===50`,
+    check: `m.grandTotal(${ITEMS},"SAVE10")===50 && m.grandTotal(${ITEMS},"")===50 && m.grandTotal(${DEARER},"SAVE10")===90`,
   },
   {
     name: 'item-count',
@@ -213,7 +216,7 @@ const WORK: readonly Work[] = [
     what: '`orderNumber(n)` returns `ORD-` and the number padded with zeros to six digits.',
     criteria: ['42 gives ORD-000042', 'Covered by a test'],
     blockedBy: [],
-    check: 'm.orderNumber(42)==="ORD-000042"',
+    check: 'm.orderNumber(42)==="ORD-000042" && m.orderNumber(7)==="ORD-000007"',
   },
   {
     name: 'order-receipt',
@@ -223,7 +226,7 @@ const WORK: readonly Work[] = [
     what: '`receipt(items, code)` returns `Total: ` and the cart total after the coupon with two decimals. Reuse `applyCoupon`.',
     criteria: ['Two decimals are always shown', 'Covered by a test'],
     blockedBy: ['coupon-codes'],
-    check: `m.receipt(${ITEMS},"SAVE10")==="Total: 45.00"`,
+    check: `m.receipt(${ITEMS},"SAVE10")==="Total: 45.00" && m.receipt(${ITEMS},"")==="Total: 50.00"`,
   },
   {
     name: 'shipping-fee',
@@ -243,7 +246,7 @@ const WORK: readonly Work[] = [
     what: '`inStock(items, stock)` is true when `stock[name]` covers the `qty` of every item, and false when a name is missing.',
     criteria: ['A missing name is out of stock', 'Covered by a test'],
     blockedBy: ['checkout-summary'],
-    check: `m.inStock(${ITEMS},{Pen:2,"Ink, blue":1})===true && m.inStock(${ITEMS},{Pen:2})===false`,
+    check: `m.inStock(${ITEMS},{Pen:2,"Ink, blue":1})===true && m.inStock(${ITEMS},{Pen:2})===false && m.inStock(${ITEMS},{Pen:1,"Ink, blue":1})===false`,
   },
   {
     name: 'tax-amount',
@@ -1573,6 +1576,50 @@ const putInitials = (r: string, body: string): void => {
   );
 };
 
+const SUM = 'items.reduce((sum, x) => sum + x.price * x.qty, 0)';
+const OFF = "(code === 'SAVE10' ? 0.9 : 1)";
+/** For every Ticket the body of a right function, then of wrong ones its check has to refuse. */
+const BODIES: Readonly<Record<string, readonly [string, ...string[]]>> = {
+  'checkout-summary': [
+    `(items, code, n) => { const t = ${SUM} * ${OFF}; return { number: 'ORD-' + String(n).padStart(6, '0'), total: t < 50 ? t + 5 : t }; }`,
+    `(items, code, n) => { const t = ${SUM}; return { number: 'ORD-' + String(n).padStart(6, '0'), total: t < 50 ? t + 5 : t }; }`,
+  ],
+  'coupon-codes': [
+    `(total, code) => total * ${OFF}`,
+    "(total, code) => (code === 'SAVE10' ? total - 5 : total)",
+  ],
+  'csv-export': [
+    "items => ['name,price,qty', ...items.map(x => [x.name.includes(',') ? `\"${x.name}\"` : x.name, x.price, x.qty].join(','))].join('\\n')",
+    "items => ['name,price,qty', ...items.map(x => [x.name, x.price, x.qty].join(','))].join('\\n')",
+  ],
+  'delivery-date': [
+    '(day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10)',
+    "(day, n) => day.slice(0, 8) + String(Number(day.slice(8)) + n).padStart(2, '0')",
+  ],
+  'grand-total': [
+    `(items, code) => { const t = ${SUM} * ${OFF}; return t < 50 ? t + 5 : t; }`,
+    `items => { const t = ${SUM}; return t < 50 ? t + 5 : t; }`,
+    `(items, code) => { const t = ${SUM}; return t * ${OFF} + (t < 50 ? 5 : 0); }`,
+  ],
+  'item-count': ['items => items.reduce((sum, x) => sum + x.qty, 0)', 'items => items.length'],
+  'masked-card': [
+    "number => '**** ' + number.replaceAll(' ', '').slice(-4)",
+    "number => '**** ' + number.slice(-4)",
+  ],
+  'order-number': ["n => 'ORD-' + String(n).padStart(6, '0')", "n => 'ORD-0000' + n"],
+  'order-receipt': [
+    `(items, code) => 'Total: ' + (${SUM} * ${OFF}).toFixed(2)`,
+    `(items, code) => 'Total: ' + (${SUM}).toFixed(2)`,
+    `items => 'Total: ' + (${SUM} * 0.9).toFixed(2)`,
+  ],
+  'shipping-fee': ['total => (total < 50 ? 5 : 0)', 'total => (total <= 50 ? 5 : 0)'],
+  'stock-check': [
+    '(items, stock) => items.every(x => stock[x.name] >= x.qty)',
+    '(items, stock) => items.every(x => x.name in stock)',
+  ],
+  'tax-amount': ['total => Math.round(total * 20) / 100', 'total => total * 0.2'],
+};
+
 /** The options that only a real run needs. */
 const NO_RUN = {
   stockLine: '',
@@ -1584,6 +1631,18 @@ const NO_RUN = {
 /** Plants outcomes and checks the verdicts, so a change to the checker is caught before it costs a run. */
 const selftest = async (arms: readonly Arm[]): Promise<void> => {
   const wrong: string[] = [];
+  const bare = mkdtempSync(join(tmpdir(), 'agent-chains-'));
+  put(bare, 'package.json', '{"type":"module"}\n');
+  for (const one of WORK)
+    for (const [i, body] of (BODIES[one.name] ?? ['']).entries()) {
+      put(bare, `src/${one.file}.js`, `export const ${one.fn} = ${body};\n`);
+      const good = works(bare, one) === (i === 0);
+      if (!good) wrong.push(`the check of ${one.name}, body ${i}`);
+      console.log(
+        `${good ? 'ok  ' : 'FAIL'} the check of ${one.name}, ${i === 0 ? 'right' : `wrong ${i}`}`,
+      );
+    }
+  rmSync(bare, { recursive: true, force: true });
   const w = workNamed('order-number');
   const other = 'warehouse-api';
   const src = `src/${w.file}.js`;
