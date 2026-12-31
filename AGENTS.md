@@ -297,9 +297,9 @@ Design decisions settled and binding until an ADR revises them:
     of the tokens of the build before them on Opus 5.6 and 0.93 on Haiku 5.5, 8 chains each. **On Opus that
     is still 1.40 times the tokens of stock files**, 1.72 before; on Haiku 0.95, no clear difference. These
     four find, read, change and publish Tickets; no smaller set was tried. The other four stay deferred.
-    - **A session pays about 3,400 input tokens for it** in Claude Code 2.1.358, on Haiku 5.5 and
-      Opus 5.6 alike, one that never touches the tracker included, and reads them again with every
-      request; with 4.4.0 it was 3,127. By bytes over four the four entries are 2,355, pinned in
+    - **It adds about 3,400 input tokens to the first request of every session that starts so**, one
+      that never touches the tracker included, in Claude Code 2.1.358, on Haiku 5.5 and Opus 5.6 alike;
+      4.4.0 added 3,127. Every later request reads them again. By bytes over four the four entries are 2,355, pinned in
       `test/read-path-cost.test.ts`.
     - `"alwaysLoad": false` on the server's entry in the user's configuration defers all eight again
       (Claude Code 2.1.287+), checked on 2.1.358: that first request is as long as one without the key.
