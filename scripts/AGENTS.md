@@ -54,7 +54,7 @@ These scripts provide runtime probes and setup helpers for T88–T91.
 - `--doctor` needs no version and never writes. It resolves the repository like the launcher, lists
   Claude Code `.mcp.json` at the repository root and every other `.mcp.json` present in the start
   directory's real path or above it (the same walk the preview uses) / `~/.claude.json` (user and local), Cursor `.cursor/mcp.json` /
-  `~/.cursor/mcp.json`, Codex `~/.codex/config.toml`, and `.agents/mcp.json`, and reports for each
+  `~/.cursor/mcp.json`, Codex `.codex/config.toml` (below) and its user file, and `.agents/mcp.json`, and reports for each
   whether it declares `frontier` (an object with a string `command` or `url`; a null or empty entry
   is reported as having no command), is absent, a broken symlink, unreadable or invalid JSON, and any
   other key that runs `frontier-mcp`. Local scope is looked up at the key Claude Code 2.1 writes and
@@ -65,19 +65,54 @@ These scripts provide runtime probes and setup helpers for T88–T91.
   subdirectory and a symlinked path; a worktree; a bare repository's worktree; a submodule; a
   submodule's worktree; and a non-git directory. Any other layout is unmeasured. The Windows form is
   read from the 2.1.329 binary's source and was never run, because no CI leg has Claude Code.
-  Codex's `~/.codex/config.toml` declares `frontier` once a `command` or `url` sits under
+  A Codex `config.toml` declares `frontier` once a string `command` or `url` sits under
   `mcp_servers.frontier`, by table header, dotted keys, or inline tables at any level (top-level
   `mcp_servers = { frontier = { ... } }` included); a frontier table without either is reported as
   having no command. It is a line scan, not a TOML parser: it skips multi-line strings and
-  multi-line arrays, and reads a multi-line inline table only on its first line. When no
+  multi-line arrays, and reads a multi-line inline table only on its first line. Where it loses the
+  file (an unreadable line, header, key escape or plain value, an unclosed string or bracket) or an
+  inline table on the way to `frontier` does not close on its line, it says `not determined`. When no
   `.mcp.json` it checks declares `frontier`, it names each `enabledMcpjsonServers` that lists it:
   `.claude/settings.json` and `settings.local.json` at the start directory and the repository,
   `~/.claude/settings.json`, and local scope. Failures are judged per client: an installed Claude Code or
   Cursor with no declaration it reads fails when a repository file declares frontier or when one of
   its own locations fails to read, and the latter is named as that file and that client. It never
-  says the repository expects frontier when the repository declares nothing. Codex is reported, never judged: only its user scope is verified, so its
-  project-scope reading is stated as unverified. Only locations the clients document belong in
+  says the repository expects frontier when the repository declares nothing. Codex is reported, never judged: no Codex file, trusted or not, changes
+  the exit code or counts as the repository declaring frontier. Only locations the clients document belong in
   that list.
+- Codex project scope in `--doctor`: `codexLocations` and `codexTrustOf`. Codex reads
+  `.codex/config.toml` in the start directory and each directory above it up to the nearest `.git`
+  (a file, or a directory holding `HEAD`), or in the start directory alone outside git, and each file
+  only once trusted. The first `trust_level` in the user file decides, looked up by real path: the
+  file's own directory, then that top directory, then a linked worktree's main checkout, the last
+  only while git's registration names the worktree's own `.git`. The repository's file is
+  always listed, the others when present; only a trusted one counts in the summary. The user file is
+  `$CODEX_HOME/config.toml`, a relative one taken from the start directory, else
+  `~/.codex/config.toml`. Trust is `not determined`, never guessed, when the scan lost any part of the
+  user file, a project or `trust_level` is in a form it does not read, or the file sets
+  `project_root_markers`. The scan does not validate TOML, so a user file Codex refuses for another
+  reason, such as a wrong type, can still read as trusting.
+  - Measured on 2026-12-31, macOS arm64, Codex CLI 0.180.0, `codex mcp list` with a temporary
+    `CODEX_HOME`, no live session. Read: a trusted repository from its root, a subdirectory, a
+    symlinked path and a directory below it with an empty `.git`; a linked worktree with itself or its
+    main checkout trusted, its own `untrusted` winning over the main checkout; a worktree of a bare
+    repository, a submodule, a submodule's worktree and a worktree moved without git, each only with
+    itself trusted; a file below the root under its own or the root's trust; a symlinked `.codex` or
+    `config.toml`. Not read: trust on a parent directory, the superproject, a bare or `.git/modules`
+    directory, or under a symlinked path, a trailing slash or another case; `.agents/mcp.json`
+    (2026-12-30).
+  - Codex refuses to start on a trusted file that is invalid TOML, holds a `command` or `url` that is
+    no string, or leaves `frontier` without either after merging with the user file, and on such a
+    user file; the doctor only reports the state.
+  - Windows is read from source and was never run there: `codex-rs/config/src/loader/mod.rs`
+    (`normalized_project_trust_keys`, `project_trust_for_lookup_key`) at tag `rust-v0.180.0`, and
+    `dunce` 1.0.5, which it canonicalizes with. The key is the real path, then the path as given, each
+    with ASCII case folded; a lower-case key wins, then the first in order. Codex walks up from the
+    working directory as given, links in it unresolved. Trust stays `not determined` for a path
+    `dunce` leaves in its `\\?\` form, which Node's `realpath` does not show: a network share, one too
+    long, or one with a name DOS reserves or that ends in a dot or a space.
+  - Not measured: Linux, a live session, and trust given outside the user file (system or managed
+    configuration, `-c`, profiles), which the doctor does not look at.
 - When its current Node is unsuitable and no explicit `--node` was supplied, `frontier-setup.cjs`
   queries installed versions from fnm, nvm, nvm-windows, Volta, asdf, and mise before falling back
   to their layouts when the command is missing, fails, or has unrecognized output. Queries run away
@@ -117,7 +152,8 @@ These scripts provide runtime probes and setup helpers for T88–T91.
   cases against temporary repositories, the Windows shim refusal, and Claude Code apply (refusal,
   restore after a failed `add-json`, a failed restore, a failed `remove`, no backup, plain add,
   replace, idempotence) against a stand-in `claude` that edits a temporary `~/.claude.json`, and
-  the preview's higher-precedence warnings, the local-scope key, Codex's TOML forms and the
+  the preview's higher-precedence warnings, the local-scope key, Codex's TOML forms, project file and
+  trust, and the
   `enabledMcpjsonServers` report against fixtures.
   Symlink and stand-in cases are POSIX-only and skipped on Windows. **Apply and restore never run on
   Windows in CI**, because the stand-in `claude` is a shell script; there only the printed command
