@@ -91,6 +91,11 @@ export function sectionsOf(body: string): readonly BodySection[] {
   return sections;
 }
 
+/** The name a section read gives a line taken for a `##` heading; undefined for any other line. */
+export function sectionName(line: string): string | undefined {
+  return HEADING.test(line) ? headingOf(line) : undefined;
+}
+
 /** CommonMark's heading text: a closing `#` run counts only after whitespace, so `C#` keeps its `#`. */
 function headingOf(line: string): string {
   return line

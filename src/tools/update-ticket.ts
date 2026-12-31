@@ -22,6 +22,8 @@ import { tagsInput } from './tags.ts';
 /** A lone half of a surrogate pair would match half a character, and is not text a file can hold. */
 const wellFormed = (value: string): boolean => value.isWellFormed();
 const UNPAIRED = 'must not hold an unpaired surrogate';
+/** A lone carriage return among them: Markdown ends a line there, and the server does not. */
+const NOT_TEXT = /[^\P{Cc}\t\n\r]|\r(?!\n)/u;
 
 const updateTicketFields = z.strictObject({
   id: z.string().describe('Ticket id or name; <effort>.<name> when several Efforts have the name.'),
@@ -105,7 +107,13 @@ const updateTicketFields = z.strictObject({
           .string()
           .refine(value => value !== '', 'must not be empty')
           .refine(wellFormed, UNPAIRED),
-        new: z.string().refine(wellFormed, UNPAIRED),
+        new: z
+          .string()
+          .refine(wellFormed, UNPAIRED)
+          .refine(
+            value => !NOT_TEXT.test(value),
+            'must not hold a control character other than a tab or a line break',
+          ),
       }),
     )
     .refine(edits => edits.length > 0, 'must hold an edit')

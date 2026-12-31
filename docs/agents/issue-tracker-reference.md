@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 33. To check a vendored copy of this text, compare this number with the one in
+Tracker doc revision 34. To check a vendored copy of this text, compare this number with the one in
 the `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale. The short `issue-tracker.md` a session opens has no revision line and is not a copy of this.
 
@@ -317,11 +317,15 @@ update_ticket { id: "order-numbers", edit_text: [{ old: "start with ORD-", new: 
 `old` is matched exactly, line breaks included, and must stand exactly once in the text above the first
 `## Answer` or `## Comments`; an empty `new` deletes it. In a body written in CRLF, line endings in
 both values stand for CRLF. Every `old` of a call is matched against the stored text, whatever their
-order, and two may not overlap. It works in every Status, and no other byte of the file changes.
+order. Two may not overlap, and the `old` of one may not stand in the `new` of another: make them one edit.
+It works in every Status, and no other byte of the file changes. `new` holds no control character but a tab
+and line breaks.
 
-It never changes the answer, the comment log or a checkbox. The wording of an unticked criterion may
-change, that of a ticked one may not. The old wording is not kept: put it in a `comment` of the same call
-if it matters.
+It never changes the answer, the comment log or a checkbox, as the server or a Markdown renderer reads
+them, and refuses where the two could differ. A checkbox is any list item with one, numbered and nested
+too; its marker and indentation stay. The wording of an unticked criterion may change, unless it becomes
+that of another one. A ticked one stays to the end of its paragraph, line breaks included. The old wording
+is not kept: put it in a `comment` of the same call if it matters.
 
 It is applied before the other arguments of the call, so `tick` names a criterion by its new wording. One
 refusal writes nothing of the call. It names the edit by its place, counted from 0, and the reason:
@@ -330,15 +334,19 @@ refusal writes nothing of the call. It names the edit by its place, counted from
 | --- | --- |
 | `is not in the text above ## Answer and ## Comments; it is matched exactly, line breaks included` | copy the passage as `get_tickets` returns it |
 | `… but its new stands there already, so this edit may have been made before` | read the Ticket; if it says what you meant, there is nothing left to do |
-| `stands … only inside its new, so this edit may have been made before` | the same; making it again would add the text twice |
+| `stands … only inside its new, so this edit may have been made before` | the same; making it again would add the text twice. If you did not make it before, pass a longer `old` |
 | `stands 2 times in …` | pass a longer passage |
 | `… but reaches into what is below, which edit_text never changes` | leave the answer and the log as they are; `comment` or `resolve` |
-| `overlaps edit_text.1.old` | pass the two as one edit |
+| `reaches into the part that "…" stands in or above` | that line opens a code fence or HTML that readers may end at different places; nothing from there on can change. `comment`, or fix the line by hand |
+| `overlaps edit_text.1.old`, `stands in edit_text.1.new` | pass the two as one edit |
 | `equals its new` | nothing to change |
 
-When the passage fits but the result would not do, the refusal opens with `replacing` and says that it `would
-add a ## Answer or ## Comments heading`, change where one of them or a heading below is found, add or
-remove a checkbox, change its state, or change the wording of a ticked criterion.
+When the passages fit but the result would not do, the refusal opens with `replacing`, or with `making` and
+the edits that are wrong together. It says that they `would add a ## Answer or ## Comments heading`, leave an
+open code fence or HTML that can hide what follows, change how the part below is read, add or remove a
+checkbox or change how it is read, change its state or the wording of a ticked criterion, or leave two
+criteria that `tick` cannot tell apart. Open and close a code fence at the same indentation. Put HTML in
+backticks.
 
 Without the server, correct the sentence in the file under the same rules.
 

@@ -507,7 +507,7 @@ Source layout:
 | `src/one-line.ts` | How stored text is shown on one line: `onOneLine` quotes, `proseOnOneLine` folds. Outside `src/tools/` because `names.ts`, `edges.ts` and the failures raised below the seam show the same text. |
 | `src/edges.ts` | Cycle detection over the Edge graph. Above the seam, because a cycle is a rule about the domain rather than about storage — the same reason the Status model is checked in the tool layer. |
 | `src/storage/driver.ts` | The ADR 0001 seam, its edit vocabulary, and its typed failures. A driver is the workspace cached and live, so `close()` sits here beside the reads and writes. |
-| `src/storage/markdown/` | The only driver, and the only place that knows the `.scratch/` layout, which it takes as a construction parameter — `frontmatter.ts` splits the fence, `ticket.ts` classifies a file as a Ticket, excluded, an unmarked look-alike or nothing, `header-doc.ts` reads and edits the Map's typed sections and regenerates Decisions-so-far / dropped Out-of-scope between GENERATED markers, `serialize.ts` applies an edit, `create.ts` writes a new batch at the paths its names imply, `schema.ts` is the one definition of the schema's keys, types and values, the marker, the Ticket locations and the layout contract `check_tracker` shows, `write.ts` renames it into place, `watcher.ts` tells the driver another process moved the workspace under it. |
+| `src/storage/markdown/` | The only driver, and the only place that knows the `.scratch/` layout, which it takes as a construction parameter — `frontmatter.ts` splits the fence, `ticket.ts` classifies a file as a Ticket, excluded, an unmarked look-alike or nothing, `header-doc.ts` reads and edits the Map's typed sections and regenerates Decisions-so-far / dropped Out-of-scope between GENERATED markers, `serialize.ts` applies an edit, `prose.ts` finds the text `edit_text` may change and the checkboxes in it, `create.ts` writes a new batch at the paths its names imply, `schema.ts` is the one definition of the schema's keys, types and values, the marker, the Ticket locations and the layout contract `check_tracker` shows, `write.ts` renames it into place, `watcher.ts` tells the driver another process moved the workspace under it. |
 | `src/workspace.ts` | Workspace resolution — the only module above the driver that reads a *served* repository, and only to locate its root. `.scratch` is a marker only as a directory; `.git` counts as a file too, so a worktree or submodule resolves to itself rather than to the repository enclosing it. `workspaceDirectory` names the directory a root reaches — `realpathSync.native`, so a symlink is followed and case folds exactly where the volume folds it, measured: the JavaScript `realpathSync` keeps the given case on a case-insensitive APFS volume — and a path that does not exist yet is its nearest existing ancestor's real path with the rest as given, so a write creating it does not move it to a second driver. |
 | `src/driver-registry.ts` | One driver per workspace directory, keyed on and built with `workspaceDirectory`'s answer, which it is handed rather than importing `node:fs`, and the `closeAll()` that shuts them. Built with the directory rather than the first spelling, so a link repointed later cannot carry a driver away from its key. A lookup, not a layer: it hands back the driver itself, so no read or write passes through it. |
 | `src/tools/` | One module per tool: its input schema, its description, and how its result renders. `workspace-line.ts`, `diagnostics.ts`, `unread.ts`, `tags.ts` and `extra.ts` are the exceptions — the single renderings of which repository a call served, shared by `list_efforts` and every write, of Diagnostics, shared by the Board, `list_efforts`, `get_tickets` and `update_ticket`, of the unread line, shared by the Board, `list_efforts` and `check_tracker`, of tags, whose input rule `create_tickets` and `update_ticket` share, and of the `extra` input with its reserved-key refusals, likewise shared. |
@@ -901,8 +901,15 @@ Write rules, equally load-bearing:
   `edit_text` alone, below.
 - **`update_ticket` `edit_text: [{ old, new }]` corrects a Ticket's prose** (`frontier-v1.edit-text`,
   decided in `frontier-v1.body-edit`). It exists because a comment left the wrong sentence standing above
-  it. It works in every Status, on the body above the first `## Answer` or `## Comments` heading, found
-  as every write finds them (`sectionStartsForWrite`).
+  it. It works in every Status, on the body above the first `## Answer` or `## Comments` heading.
+  - **It must not change what any reader takes for the Answer, the log or a checkbox**, a section read and
+    a Markdown renderer included, not only what a write finds. In doubt it refuses: a refusal costs one
+    request, a changed answer or a false tick costs trust. `readProse` in `src/storage/markdown/prose.ts`
+    is the one reading behind it, no Markdown parser but one that stops early where readers could part.
+    It ends at the first heading any of them takes for either name (`## answer`, `## Answer ###`,
+    `  ## Answer`, `Answer` above `---`), or before: at a code fence not opened and closed at one
+    indentation, HTML that can hide what follows it, or a lone `\r`. From there on nothing is editable, and
+    the refusal quotes the line. In this repository's Tickets on 2026-12-31 no text was lost so.
   - **Every `old` is matched against the stored text**, exactly, line breaks included, and must stand
     there once, overlapping occurrences counted. So the order of the edits means nothing, and two whose passages
     overlap are refused. In a CRLF body the line endings of both values are those of the body, as a
@@ -912,16 +919,22 @@ Write rules, equally load-bearing:
     do as two: a `tick` names a criterion by its new wording. One refusal, of an edit or of another
     argument, writes nothing.
   - **What it did is judged on the finished text**, never predicted from the values (`proseProblem` in
-    `serialize.ts`). Refused: an Answer or log heading above the old ones; any `##` heading from the
-    first of them on that a write no longer finds, or newly finds, at the same text, or that a section
-    read no longer finds; a checkbox added, removed or moved out of its passage; a changed tick; new
-    wording in a ticked criterion, whitespace aside, since its tick verified the old. Several edits are
-    judged together, so two may be right only together, and the refusal names the first one wrong by
-    itself. Which lines are criteria and their continuations is `findCriteria`, as for a tick. A fence
-    left open where no heading or checkbox stands below it is allowed, as `create_tickets` allows it.
+    `serialize.ts`): `readProse` must stop at the same text for the same reason, so a new Answer or log
+    heading, such HTML and a fence left open are refused, the last even with nothing below it. It must also
+    find the same checkboxes, in the same places, in the same state, with the same marker, indentation and
+    list. A checkbox is any item a renderer may show with one: `+`, numbered, quoted and nested items too.
+    A ticked one keeps every character to the end of its paragraph, unindented lines that run on in it
+    included, so not even its line breaks change. No two criteria may become alike to `tick`.
+  - **A refusal names the edits that do it** (`blamed`): one, or several that are wrong together. Two right
+    only together, such as the halves of a new fence, are allowed.
+  - **`new` holds no control character but a tab and line breaks**, refused at input. Markdown ends a line
+    at a lone `\r`, and the server does not.
   - **A repeated edit is refused, never reported as done**, because the server cannot tell it from one
     that never fitted. The refusal gives the fact: `old` is gone and `new` stands there already; or `old`
-    stands only inside a `new` already there, which would otherwise add the rest a second time.
+    stands only inside a `new` already there, which would otherwise add the rest a second time; where that
+    text stands for another reason, a longer `old` tells the two apart. So that every repeat is refused, a
+    call is too when one edit's `old` stands in another's `new`, which could undo it, or when all its
+    edits would fit the text they leave.
   - A refusal reads `Nothing was written: edit_text.<n>.old "<text>" …`, giving the first 80 characters
     of `old` as `quoted` does.
   - It alone changes no other byte of the file, the blank lines at the body's edges included; beside
@@ -935,9 +948,11 @@ Write rules, equally load-bearing:
   - `StorageDriver.appliesTextEdits` says that a driver knows the edit. It is optional, as the package
     exports the interface; without it a call with `edit_text` is refused before anything is written, or
     a driver written before it would drop the edit and report success.
-  - `test/edit-text-keeps-bytes.test.ts` holds over 400 generated bodies and edits that nothing outside
-    the passage changes, that a refused edit changes nothing, and that a later tick, resolve and comment
-    find what they find in the unedited Ticket.
+  - `test/edit-text-keeps-bytes.test.ts` holds over 1,000 generated bodies and edits that nothing outside
+    the passage changes, that a refused or repeated edit changes nothing, that a section read, a later tick,
+    resolve and comment find what they find in the unedited Ticket, and that a renderer shows the same
+    Answer, log and ticks. That renderer is `test/support/rendered.ts`, written apart from the server's
+    reading and checked once against micromark, which is no dependency.
 - **A reopen archives whatever closed the Ticket, and the resolve after it deletes nothing**
   (`frontier-v1.reopen-loses-answer`). For any body, reason and gist, no non-blank line of the body, the
   reason, the gist or the `dropped_reason` is gone after a reopen and a resolve with a new answer; it may
