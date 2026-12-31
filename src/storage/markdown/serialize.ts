@@ -16,7 +16,7 @@ import {
 
 import type { TicketEdit } from '../../domain.ts';
 import { proseOnOneLine, quoted } from '../../one-line.ts';
-import { fencedLines, fencesPair, sectionStarts, sectionStartsForWrite } from '../../sections.ts';
+import { fencedLines, quoteLines, sectionStarts, sectionStartsForWrite } from '../../sections.ts';
 import {
   AliasedValue,
   ExtraDoesNotReadBack,
@@ -142,13 +142,13 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
     // The answer goes in before the comment log so the log stays at the bottom,
     // which is where the skills append and where a reader looks for it.
     body = withAnswer(body, asEdited(edit.answer));
-    const comment = asEdited(edit.comment);
-    const above = asEdited(edit.moveAnswerBelow);
-    if (above === undefined || comment === undefined) body = withComment(body, comment);
+    const above = edit.moveAnswerBelow;
+    if (above === undefined) body = withComment(body, asEdited(edit.comment));
     else {
       const taken = withoutAnswer(body);
       const moved = taken.answer === '' ? '' : `\n${ARCHIVED_ANSWER}\n\n${taken.answer}`;
-      body = withComment(taken.body, above + moved + comment.slice(above.length));
+      const words = asEdited(edit.comment?.slice(above.length)) ?? '';
+      body = withComment(taken.body, (asEdited(above) ?? '') + moved + words);
     }
     if (crlf) body = body.replaceAll('\n', '\r\n');
   }
@@ -1186,35 +1186,27 @@ export function answerText(contents: string): string {
 }
 
 /**
- * The body with every Answer section that holds text cut out, and that text as
- * a Markdown quote. The quote is what keeps it whole in the comment log: a `>`
- * opens each of its lines, so none is a heading, a fence or a checkbox to
- * anything that reads the body, whatever the answer or the log around it holds.
- * Taking one `> `, or a lone `>`, off each line gives the text back. Only the
- * blank lines around it are left behind.
- *
- * A second Answer section goes too, or the next resolve would replace it. Not
- * when the fences do not pair up: it may then be an example in a comment.
+ * The body with every Answer section that holds text cut out, and that text
+ * quoted. It goes on until {@link withAnswer}, which finds its section the same
+ * way, has no text left to replace, asking again after each cut because a cut
+ * can take a fence line with it: so no resolve after a reopen deletes anything,
+ * however the fences stand. The first heading gives way to the label above the
+ * quote; any further one stays in it, as it may have been part of the answer.
  */
 function withoutAnswer(body: string): { readonly body: string; readonly answer: string } {
-  let kept = '';
-  let from = 0;
   const answers: string[] = [];
-  const sections = sectionsHeaded(body, ANSWER_SECTION);
-  for (const { start, end } of fencesPair(body.split('\n')) ? sections : sections.slice(0, 1)) {
-    const lines = body.slice(start, end).split('\n').slice(1);
-    if (!lines.some(isText)) continue;
-    const text = lines.slice(lines.findIndex(isText), lines.findLastIndex(isText) + 1);
-    answers.push(text.map(line => (/^\r*$/.test(line) ? `>${line}` : `> ${line}`)).join('\n'));
-    kept += body.slice(from, start);
-    from = end;
+  let rest = body;
+  for (;;) {
+    const section = sectionsHeaded(rest, ANSWER_SECTION)
+      .map(({ start, end }) => ({ start, end, lines: rest.slice(start, end).split('\n') }))
+      .find(({ lines }) => lines.slice(1).some(isText));
+    if (section === undefined) break;
+    const lines = answers.length === 0 ? section.lines.slice(1) : section.lines;
+    answers.push(quoteLines(lines.slice(lines.findIndex(isText), lines.findLastIndex(isText) + 1)));
+    // The line above a section that ended the body keeps a `\r` it ends in.
+    rest = (rest.slice(0, section.start) + rest.slice(section.end)).replace(/\n(?:\r?\n)*$/, '');
   }
-  if (answers.length === 0) return { body, answer: '' };
-  // The line above a section that ended the body keeps a `\r` it ends in.
-  return {
-    body: (kept + body.slice(from)).replace(/\n(?:\r?\n)*$/, ''),
-    answer: answers.join('\n\n'),
-  };
+  return { body: rest, answer: answers.join('\n\n') };
 }
 
 function isText(line: string): boolean {

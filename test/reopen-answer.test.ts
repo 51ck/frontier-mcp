@@ -73,9 +73,9 @@ describe('reopening a Ticket whose answer is in the body', () => {
     );
   });
 
-  it('moves a second Answer section too, which the next resolve would replace', async () => {
+  it('moves a second Answer section too, heading and all, which the next resolve would replace', async () => {
     const { reopen } = await oneTicket('## Answer\n\nOne.\n\n## Answer\n\nTwo.\n', RESOLVED);
-    expect(await reopen()).toBe(`## Comments\n\n${archived('One.')}\n\n> Two.\n`);
+    expect(await reopen()).toBe(`## Comments\n\n${archived('One.')}\n\n> ## Answer\n>\n> Two.\n`);
   });
 
   it('says nothing new in its result', async () => {
@@ -196,13 +196,32 @@ describe('an archived answer that looks like more than prose', () => {
     expect(await read()).toBe(`${once}\nAfter.\n`);
   });
 
-  it.each([
-    ['a fence with a language', '```js\nrun()\n```'],
-    ['a bare fence', '```\nrun()\n```'],
-  ])('is told from a log holding %s below that open fence', async (_name, code) => {
-    const log = `## Comments\n\nNoted:\n\n${code}\n`;
-    const { reopen } = await oneTicket(`## Answer\n\n\`\`\`\npnpm test\n\n${log}`, RESOLVED);
-    expect(await reopen()).toBe(`${log}\n${archived('```\npnpm test')}\n`);
+  it('takes the log along when a fence the answer leaves open hides where it ends', async () => {
+    const log = '## Comments\n\nNoted:\n\n```js\nrun()\n```';
+    const { reopen } = await oneTicket(`## Answer\n\n\`\`\`\npnpm test\n\n${log}\n`, RESOLVED);
+    expect(await reopen()).toBe(`## Comments\n\n${archived(`\`\`\`\npnpm test\n\n${log}`)}\n`);
+  });
+
+  it('is moved whole when a heading stands in a fence it leaves open', async () => {
+    const { update, read, reopen } = await oneTicket('Problem.\n\n## Comments\n\nNoted.\n');
+    await update({
+      resolve: { answer_gist: 'First.', answer: 'First part\n```md\n## Answer\nSecond part' },
+    });
+    const log = `## Comments\n\nNoted.\n\n${archived('First part\n```md')}\n\n> ## Answer\n> Second part\n`;
+    expect(await reopen()).toBe(`Problem.\n\n${log}`);
+    await update({ resolve: { answer_gist: 'Second.', answer: 'New.' } });
+    expect(await read()).toBe(`Problem.\n\n## Answer\n\nNew.\n\n${log}`);
+  });
+
+  it('is the one moved, not an example in a fence above it, when a later fence is left open', async () => {
+    const example = '```md\n## Answer\n\nSample.\n```\n';
+    const { reopen } = await oneTicket(
+      `${example}\n## Answer\n\nWhy.\n\n## Notes\n\n\`\`\`\nopen\n`,
+      RESOLVED,
+    );
+    expect(await reopen()).toBe(
+      `${example}\n## Notes\n\n\`\`\`\nopen\n\n## Comments\n\n${archived('Why.')}\n`,
+    );
   });
 
   it('ends at a ## line outside a fence, whose section stays in the body', async () => {
@@ -213,8 +232,7 @@ describe('an archived answer that looks like more than prose', () => {
   it('takes no example out of a comment when a fence is left open', async () => {
     const log = '## Comments\n\n~~~\n## Answer\n\nSample.\n~~~\n\n```\nopen\n';
     const { reopen } = await oneTicket(`## Answer\n\nWhy.\n\n${log}`, RESOLVED);
-    // With the fences unpaired the example's heading ends the log, as any ## line does.
-    expect(await reopen()).toBe(log.replace('~~~\n', `~~~\n\n${archived('Why.')}\n\n`));
+    expect(await reopen()).toBe(`${log}\n${archived('Why.')}\n`);
   });
 
   it('goes below a comment whose code fence holds a ## line', async () => {
@@ -240,16 +258,57 @@ describe('a reopen with no answer to move', () => {
     ['an empty one', 'Problem.\n\n## Answer\n\n## Notes\n\nKept.\n'],
     ['one only in a code fence', '```\n## Answer\n\nSample.\n```\n'],
     ['one named otherwise', '## Answerable\n\nKept.\n'],
+    ['one spelled otherwise', '## answer\n\nKept.\n\n## Answer ##\n\nKept.\n'],
   ])('writes the gist alone: %s', async (_name, body) => {
     const { reopen } = await oneTicket(body, RESOLVED);
     expect(await reopen()).toBe(`${body}\n## Comments\n\n${GIST}`);
   });
 
-  it('leaves the text under ## Answer of a dropped Ticket where it is', async () => {
-    const body = 'Problem.\n\n## Answer\n\nWhy.\n';
-    const { reopen } = await oneTicket(body, 'status: dropped\ndropped_reason: Too big.');
+  it('writes the reason alone for a dropped Ticket with neither answer nor gist', async () => {
+    const { reopen } = await oneTicket('Problem.\n', 'status: dropped\ndropped_reason: Too big.');
     expect(await reopen()).toBe(
-      `${body}\n## Comments\n\nReopened: Not done.\nPrevious dropped_reason: Too big.\n`,
+      'Problem.\n\n## Comments\n\nReopened: Not done.\nPrevious dropped_reason: Too big.\n',
+    );
+  });
+});
+
+describe('a Ticket resolved and then dropped', () => {
+  it('has everything that closed it archived by a reopen', async () => {
+    const { update, reopen } = await oneTicket('Problem.\n');
+    await update({ resolve: { answer_gist: 'First.', answer: 'Why.' } });
+    await update({ drop: { reason: 'Too big.' } });
+    expect(await reopen()).toBe(
+      'Problem.\n\n## Comments\n\nReopened: Not done.\nPrevious dropped_reason: Too big.\n' +
+        'Previous answer_gist: First.\nPrevious answer:\n\n> Why.\n',
+    );
+  });
+});
+
+describe('a reason or a gist of several lines', () => {
+  it('is quoted from its second line on, so it opens no section in the log', async () => {
+    const gist = 'First.\n## Answer\nGist detail';
+    const { update, read } = await oneTicket(
+      'Problem.\n\n## Answer\n\nWhy.\n',
+      `status: resolved\nanswer_gist: ${JSON.stringify(gist)}`,
+    );
+    await update({ reopen: { reason: 'Retry\n## Answer\n\nReason detail' } });
+    await update({ resolve: { answer_gist: 'Second.', answer: 'New.' } });
+    expect(await read()).toBe(
+      'Problem.\n\n## Answer\n\nNew.\n\n## Comments\n\n' +
+        'Reopened: Retry\n> ## Answer\n>\n> Reason detail\n' +
+        'Previous answer_gist: First.\n> ## Answer\n> Gist detail\n' +
+        'Previous answer:\n\n> Why.\n',
+    );
+  });
+
+  it('quotes the reason a dropped Ticket had in the same way', async () => {
+    const { reopen } = await oneTicket(
+      'Problem.\n',
+      'status: dropped\ndropped_reason: "Too big.\\n## Comments\\nMore"',
+    );
+    expect(await reopen()).toBe(
+      'Problem.\n\n## Comments\n\nReopened: Not done.\n' +
+        'Previous dropped_reason: Too big.\n> ## Comments\n> More\n',
     );
   });
 });

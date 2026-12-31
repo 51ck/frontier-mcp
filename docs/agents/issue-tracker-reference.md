@@ -464,9 +464,8 @@ A comment is stored as written and an answer less the blank lines around it, wit
 body written in CRLF, or one with no line ending under a CRLF fence, every line ending in the value
 is written as CRLF.
 
-`reopen` writes a comment with the reason and what closed the Ticket. On a `resolved` one it also moves
-the text under `## Answer`, up to the next `##` line outside a code fence, into that comment and takes the
-section away:
+`reopen` writes a comment with the reason and whatever closed the Ticket: the `dropped_reason`, the
+`answer_gist` and the text under `## Answer`, each if there is one. The answer moves, and its section goes:
 
 ```markdown
 Reopened: The second request still misses the cache.
@@ -476,10 +475,14 @@ Previous answer:
 > Each token is kept until it expires.
 ```
 
-Every line of the old answer opens with `> `, or `>` when it is empty, and is otherwise as it was. So
-nothing in it counts as a heading or a criterion, and a later `resolve` does not replace it. Reopening a
-`dropped` Ticket records the `dropped_reason` and leaves any text under `## Answer` where it is, for the
-next `resolve` with an `answer` to replace. By hand, move the old answer the same way.
+Every line of the old answer opens with `> `, or `>` when it is empty, and is otherwise as it was; so do
+the lines of a reason or a gist after its first. So nothing in them counts as a heading or a criterion,
+and the next `resolve` deletes none of it. By hand, move the old answer the same way.
+
+The answer is the text below a line `## Answer`, spelled so, up to the next `##` line; `## answer` or
+`## Answer ##` is a section `resolve` and `reopen` leave alone. A `##` line inside a code fence is neither.
+If a fence in the body is not closed properly, `reopen` may move more than the answer, never less than the
+next `resolve` would replace.
 
 ### Status
 
