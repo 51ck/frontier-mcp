@@ -1671,28 +1671,29 @@ async function canonicalGitRoot(directory) {
   return path.basename(git.common) === '.git' ? path.dirname(git.common) : git.common;
 }
 
-// The nearest directory holding .git, and for a linked worktree the common git
-// directory its .git file leads to.
-async function nearestGit(current) {
+// The nearest directory holding .git, and for a linked worktree its own and the
+// common git directory its .git file leads to.
+async function nearestGit(current, usable = () => true) {
   const marker = path.join(current, '.git');
   let info;
   try {
     info = await stat(marker);
   } catch {}
-  if (info !== undefined && info.isDirectory()) return { directory: current };
+  if (info !== undefined && info.isDirectory() && (await usable(marker)))
+    return { directory: current };
   if (info !== undefined && info.isFile())
-    return { directory: current, common: await commonGitDirectory(marker) };
+    return { directory: current, ...(await linkedGitDirectories(marker)) };
   const parent = path.dirname(current);
-  return parent === current ? undefined : nearestGit(parent);
+  return parent === current ? undefined : nearestGit(parent, usable);
 }
 
-async function commonGitDirectory(marker) {
+async function linkedGitDirectories(marker) {
   try {
     const match = /^gitdir:\s*(.+?)\s*$/m.exec(await readFile(marker, 'utf8'));
     if (match === null) return undefined;
     const gitdir = path.resolve(path.dirname(marker), match[1]);
     const common = (await readFile(path.join(gitdir, 'commondir'), 'utf8')).trim();
-    return await realpath(path.resolve(gitdir, common));
+    return { gitdir, common: await realpath(path.resolve(gitdir, common)) };
   } catch {
     return undefined;
   }
@@ -1856,31 +1857,53 @@ function clientConfigLocations(root, home, projectKey, codex) {
 // above it up to the one holding .git, or in the start directory alone outside
 // git. Each file counts only once trusted: the first `trust_level` among the
 // file's own directory, that top directory and a linked worktree's main
-// checkout decides, keyed by exact real path. Trust given to any other parent
-// does not count. Measured with Codex CLI 0.180.0 on macOS only.
-async function codexLocations(start, root, home, environment) {
-  const codexHome = environment.CODEX_HOME || path.join(home, '.codex');
-  const userFile = path.join(path.resolve(codexHome), 'config.toml');
+// checkout decides, each looked up by its real path, then by the path as
+// given. Trust given to any other parent does not count. Measured with Codex
+// CLI 0.180.0 on macOS; what holds for Windows alone is read from its source.
+async function codexLocations(start, root, home, environment, platform) {
+  const userFile = path.join(
+    path.resolve(start, environment.CODEX_HOME || path.join(home, '.codex')),
+    'config.toml',
+  );
   const userReal = await realpathOrUndefined(userFile);
-  const realStart = (await realpathOrUndefined(start)) ?? start;
-  const realRoot = (await realpathOrUndefined(root)) ?? root;
-  const git = await nearestGit(realStart);
-  const top = git === undefined ? realStart : git.directory;
-  const inherited =
-    git !== undefined && git.common !== undefined && path.basename(git.common) === '.git'
-      ? [top, path.dirname(git.common)]
-      : [top];
+  // A working directory reached through a link keeps that name on Windows only.
+  const place = async directory =>
+    platform === 'win32' ? directory : ((await realpathOrUndefined(directory)) ?? directory);
+  const placedStart = await place(start);
+  const placedRoot = await place(root);
+  // Codex passes over a .git directory that holds no HEAD.
+  const git = await nearestGit(placedStart, marker =>
+    stat(path.join(marker, 'HEAD')).then(
+      () => true,
+      () => false,
+    ),
+  );
+  const top = git === undefined ? placedStart : git.directory;
+  const checkout = git === undefined ? undefined : await codexMainCheckout(git);
   const read = [];
-  for (let current = realStart; ; current = path.dirname(current)) {
+  for (let current = placedStart; ; current = path.dirname(current)) {
     read.push(current);
     if (current === top) break;
   }
-  const projects = [
-    codexProject(root, read.includes(realRoot) ? [realRoot, ...inherited] : undefined),
+  const keys = async directory => [(await realpathOrUndefined(directory)) ?? directory, directory];
+  const topKeys = await keys(top);
+  const inherited = checkout === undefined ? topKeys : [...topKeys, ...(await keys(checkout))];
+  const project = async (shown, directory, chained) => ({
+    client: 'Codex',
+    command: 'codex',
+    scope: 'project',
+    file: path.join(shown, '.codex', 'config.toml'),
+    toml: true,
+    trustKeys: read.includes(directory) ? [...(await keys(directory)), ...inherited] : undefined,
+    top: topKeys[0],
+    chained,
+  });
+  const projects = await Promise.all([
+    project(root, placedRoot, false),
     ...read
-      .filter(directory => directory !== realRoot)
-      .map(directory => codexProject(directory, [directory, ...inherited], true)),
-  ];
+      .filter(directory => directory !== placedRoot)
+      .map(directory => project(directory, directory, true)),
+  ]);
   // In a repository that is the home directory, this is the user file itself.
   const reals = await Promise.all(projects.map(({ file }) => realpathOrUndefined(file)));
   return {
@@ -1891,30 +1914,61 @@ async function codexLocations(start, root, home, environment) {
   };
 }
 
-function codexProject(directory, trustKeys, chained = false) {
-  return {
-    client: 'Codex',
-    command: 'codex',
-    scope: 'project',
-    file: path.join(directory, '.codex', 'config.toml'),
-    toml: true,
-    trustKeys,
-    chained,
-  };
+// The main checkout whose trust a linked worktree shares. Codex wants the
+// worktree still registered where it stands, so a moved one shares nothing
+// until `git worktree repair`.
+async function codexMainCheckout({ directory, gitdir, common }) {
+  if (common === undefined || path.basename(common) !== '.git') return undefined;
+  try {
+    const registered = (await readFile(path.join(gitdir, 'gitdir'), 'utf8')).trim();
+    const checkout = await realpath(path.dirname(path.resolve(gitdir, registered)));
+    return checkout === (await realpath(directory))
+      ? path.resolve(gitdir, '..', '..', '..')
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 // 'trusted', 'untrusted', 'not determined', or 'not read' for a file Codex
 // does not look at from this start directory, and the directory that decided.
-function codexTrustOf({ trustKeys }, user, platform) {
+function codexTrustOf({ trustKeys, top }, user, platform) {
   if (trustKeys === undefined) return { trust: 'not read' };
   const levels = user.state === 'absent' ? new Map() : user.trust;
-  // How Codex writes a Windows path as the key was never measured.
-  if (levels === undefined || (platform === 'win32' && levels.size > 0))
+  if (levels === undefined) return { trust: 'not determined' };
+  if (platform === 'win32' && levels.size > 0 && trustKeys.some(isVerbatimOnWindows))
     return { trust: 'not determined' };
-  const key = trustKeys.find(candidate => levels.has(candidate));
-  return key === undefined
-    ? { trust: 'untrusted', trustKey: trustKeys[1] }
-    : { trust: levels.get(key), trustKey: key };
+  for (const directory of trustKeys) {
+    const key = codexTrustKey(levels, directory, platform);
+    if (key !== undefined) return { trust: levels.get(key), trustKey: directory };
+  }
+  return { trust: 'untrusted', trustKey: top };
+}
+
+// Windows folds ASCII case: the lower-case key wins, then the first in order.
+function codexTrustKey(levels, directory, platform) {
+  if (platform !== 'win32') return levels.has(directory) ? directory : undefined;
+  const folded = foldAscii(directory);
+  if (levels.has(folded)) return folded;
+  let first;
+  for (const key of levels.keys())
+    if (foldAscii(key) === folded && (first === undefined || key < first)) first = key;
+  return first;
+}
+
+function foldAscii(text) {
+  return text.replace(/[A-Z]/g, letter => letter.toLowerCase());
+}
+
+// Codex keys these by the \\?\ form Rust gives them, which Node does not show:
+// a network share, a path over 260 characters with that prefix, and a name DOS
+// reserves or that ends in a dot or a space.
+function isVerbatimOnWindows(directory) {
+  return (
+    directory.startsWith('\\\\') ||
+    directory.length > 256 ||
+    /[ .](?:\\|$)|\\(?:aux|con|nul|prn|com[1-9]|lpt[1-9])[ .]*(?:[.\\]|$)/i.test(directory)
+  );
 }
 
 function codexReach({ trust, trustKey }, client, start, userFile) {
@@ -1963,7 +2017,7 @@ async function doctor(start, environment = process.env, platform = process.platf
         chained: true,
       };
     });
-  const codex = await codexLocations(path.resolve(start), root, home, environment);
+  const codex = await codexLocations(path.resolve(start), root, home, environment, platform);
   const [rootMcpJson, ...others] = clientConfigLocations(root, home, projectKey, codex);
   const locations = [rootMcpJson, ...chained, ...others];
   const results = (
@@ -2207,9 +2261,13 @@ function enablesFrontier(config) {
 
 // A line scan of the TOML Codex reads, not a parser. Multi-line strings and
 // arrays are skipped, and a multi-line inline table is read only on its first
-// line. `complete` is false when a line, a key or the end of the file did not
-// read as expected, and an answer that would rest on it is 'not determined'.
+// line. `complete` is false when a line, a key, a plain value or the end of the
+// file did not read as expected, and the answer is then 'not determined'. It
+// does not validate the rest: Codex can refuse a file this scan reads.
 const TOML_KEY_PART = /\s*(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|([A-Za-z0-9_-]+))\s*/y;
+const TOML_PLAIN_VALUE =
+  /^\s*(?:"(?:[^"\\]|\\.)*"|'[^']*'|true|false|[+-]?(?:inf|nan|\d[\w.:+-]*(?: \d[\w.:+-]*)?))\s*(?:#.*)?$/;
+const TOML_OPENS = /^\s*(?:\[|\{|"""|''')/;
 const CODEX_TARGET = ['mcp_servers', SERVER];
 const UNCERTAIN = 'not determined; the line scan could not follow this file';
 
@@ -2242,7 +2300,7 @@ function scanToml(source) {
   const entries = [];
   let complete = true;
   let table = [];
-  const state = { depth: 0, string: undefined };
+  const state = { depth: 0, string: undefined, broken: false };
   for (const line of source.split(/\r?\n/)) {
     if (state.depth > 0 || state.string !== undefined) {
       skipToml(line, state);
@@ -2270,21 +2328,24 @@ function scanToml(source) {
       continue;
     }
     const value = key.rest.slice(1);
+    if (!TOML_OPENS.test(value) && !TOML_PLAIN_VALUE.test(value)) complete = false;
     if (key.parts.includes(undefined)) complete = false;
     else if (table !== undefined) entries.push({ parts: [...table, ...key.parts], value });
     skipToml(value, state);
   }
-  if (state.depth > 0 || state.string !== undefined) complete = false;
+  if (state.depth > 0 || state.string !== undefined || state.broken) complete = false;
   return { headers, entries, complete };
 }
 
 // Frontier is declared by a table, inline table or dotted keys once it has a
-// `command` or `url`.
+// string `command` or `url`. Codex refuses an entry where either is no string.
 function codexFrontier(source) {
   const { headers, entries, complete } = scanToml(source);
   const found = new Set(entries.map(({ parts, value }) => codexEntry(parts, value)));
+  if (!complete) return UNCERTAIN;
+  if (found.has('invalid')) return 'frontier entry has no command';
   if (found.has('declares')) return 'declares';
-  if (!complete || found.has('unknown')) return UNCERTAIN;
+  if (found.has('unknown')) return UNCERTAIN;
   const seen =
     found.has('seen') ||
     headers.some(parts => CODEX_TARGET.every((part, index) => parts[index] === part));
@@ -2295,14 +2356,15 @@ function codexEntry(parts, value) {
   const shared = Math.min(parts.length, CODEX_TARGET.length);
   if (!CODEX_TARGET.slice(0, shared).every((part, index) => parts[index] === part))
     return undefined;
-  if (parts.length > 2)
-    return parts.length === 3 && (parts[2] === 'command' || parts[2] === 'url')
-      ? 'declares'
-      : 'seen';
+  if (parts.length > 2) {
+    if (parts[2] !== 'command' && parts[2] !== 'url') return 'seen';
+    return parts.length === 3 && /^\s*["']/.test(value) ? 'declares' : 'invalid';
+  }
   const table = inlineTable(value);
   const found = new Set(
     table.entries.map(entry => codexEntry([...parts, ...entry.parts], entry.value)),
   );
+  if (found.has('invalid')) return 'invalid';
   if (found.has('declares')) return 'declares';
   if (!table.complete || found.has('unknown')) return 'unknown';
   return parts.length === 2 || found.has('seen') ? 'seen' : undefined;
@@ -2371,12 +2433,13 @@ function tomlValueEnd(text, start) {
   return index;
 }
 
+// Past the end of the text when the string does not close on this line.
 function tomlStringEnd(text, start) {
   const quote = text[start];
   const triple = quote.repeat(3);
   if (text.startsWith(triple, start)) {
     const close = multiLineStringClose(text, start + 3, triple);
-    if (close === -1) return text.length;
+    if (close === -1) return text.length + 1;
     let end = close + 3;
     while (end < close + 5 && text[end] === quote) end += 1;
     return end;
@@ -2385,7 +2448,7 @@ function tomlStringEnd(text, start) {
     if (quote === '"' && text[index] === '\\') index += 1;
     else if (text[index] === quote) return index + 1;
   }
-  return text.length;
+  return text.length + 1;
 }
 
 // Carries open brackets and an open multi-line string across lines.
@@ -2408,6 +2471,7 @@ function skipToml(text, state) {
     }
     if (character === '"' || character === "'") {
       index = tomlStringEnd(text, index);
+      if (index > text.length) state.broken = true;
       continue;
     }
     if (character === '[' || character === '{') state.depth += 1;

@@ -481,6 +481,7 @@ async function codexProjectCheck(temporary) {
   const inside = path.join(root, 'packages', 'ui');
   await mkdir(path.join(root, '.git', 'worktrees', 'wt'), { recursive: true });
   await writeFile(path.join(root, '.git', 'worktrees', 'wt', 'commondir'), '../..\n');
+  await writeFile(path.join(root, '.git', 'HEAD'), 'ref: refs/heads/main\n');
   await mkdir(inside, { recursive: true });
   const real = await realpath(root);
   const run = async (start, user, options = {}) => {
@@ -546,8 +547,31 @@ async function codexProjectCheck(temporary) {
     assert.match(text, waiting, user);
   }
 
-  // On Windows the form of the key is unmeasured, so any entry leaves it open.
-  assert.match(await run(root, level(real), { platform: 'win32' }), undetermined);
+  // Windows, from the source of Codex CLI 0.180.0 and never run there: the key
+  // is the path with ASCII case folded, and the lower-case spelling wins.
+  const windows = { platform: 'win32' };
+  const swapped = real.replace(/[a-z]/gi, letter =>
+    letter === letter.toLowerCase() ? letter.toUpperCase() : letter.toLowerCase(),
+  );
+  for (const user of [
+    level(real),
+    level(swapped),
+    `${level(real.toUpperCase(), 'untrusted')}${level(real.toLowerCase())}`,
+  ]) {
+    // oxlint-disable-next-line no-await-in-loop -- one user file, rewritten per case
+    const text = await run(root, user, windows);
+    assert.match(text, read(rootFile), user);
+    assert.match(text, counted, user);
+  }
+  assert.match(await run(root, level(path.dirname(real)), windows), waiting);
+  assert.match(await run(root, level(`${real}x`), windows), waiting);
+  // A path Rust leaves in its verbatim form is not one Node can spell.
+  const reserved = path.join(base, 'repo\\con');
+  if (POSIX) {
+    await declare(reserved);
+    assert.match(await run(reserved, level(reserved), windows), undetermined);
+  }
+
   // The scan cannot tell: say so.
   const unclear = [
     `${level(real)}broken\n`,
@@ -555,6 +579,11 @@ async function codexProjectCheck(temporary) {
     `[projects."\\U0000002fx"]\ntrust_level = "trusted"\n`,
     `[projects.'${real}']\ntrust_level = """trusted"""\n`,
     `project_root_markers = [".hg"]\n${level(real)}`,
+    // Codex refuses the whole file for a string or value that does not end.
+    `model = "unclosed\n${level(real)}`,
+    `model = 'unclosed\n${level(real)}`,
+    `args = ["unclosed\n]\n${level(real)}`,
+    `model =\n${level(real)}`,
   ];
   for (const user of unclear) {
     // oxlint-disable-next-line no-await-in-loop -- one user file, rewritten per case
@@ -562,6 +591,38 @@ async function codexProjectCheck(temporary) {
     assert.match(text, undetermined, user);
     assert.match(text, /declares it, but its trust was not determined\)/, user);
   }
+  // Ordinary values before the entry do not unsettle it.
+  const ordinary = `a = "x\\"y" # c\nb = 'x'\nc = 1_000\nd = -1.5e3\ne = true\nf = 2026-12-31 01:02:03Z\ng = [1, "]", { h = 'x' }]\n`;
+  assert.match(await run(root, `${ordinary}${level(real)}`), counted);
+
+  // Only a string starts a server.
+  for (const source of [
+    '[mcp_servers.frontier]\ncommand = 3\n',
+    '[mcp_servers.frontier]\nurl = true\n',
+    '[mcp_servers]\nfrontier = { command = ["npx"] }\n',
+    '[mcp_servers.frontier]\ncommand = 3\nurl = "http://x"\n',
+  ]) {
+    // oxlint-disable-next-line no-await-in-loop -- one project file, rewritten per case
+    await declare(root, source);
+    // oxlint-disable-next-line no-await-in-loop -- one project file, rewritten per case
+    const text = await run(root, level(real));
+    assert.match(text, new RegExp(`${listed(rootFile)}frontier entry has no command`), source);
+    assert.match(text, /Codex \(installed\): no file checked here declares frontier\n/, source);
+  }
+  await declare(root);
+
+  // A relative CODEX_HOME starts from the directory Codex starts in.
+  await mkdir(path.join(root, 'codex home'));
+  await writeFile(path.join(root, 'codex home', 'config.toml'), level(real));
+  assert.match(await run(root, '', { environment: { CODEX_HOME: 'codex home' } }), counted);
+
+  // Codex passes over a .git directory without HEAD.
+  const hollow = path.join(root, 'hollow');
+  await mkdir(path.join(hollow, '.git'), { recursive: true });
+  const above = await run(hollow, level(real));
+  assert.match(above, read(path.join(POSIX ? real : root, '.codex', 'config.toml')));
+  assert.match(above, counted);
+  await rm(hollow, { recursive: true });
   if (!POSIX) return;
 
   const trusted = [
@@ -611,12 +672,19 @@ async function codexProjectCheck(temporary) {
     `gitdir: ${path.join(root, '.git', 'worktrees', 'wt')}\n`,
   );
   const realTree = await realpath(worktree);
+  const registered = path.join(root, '.git', 'worktrees', 'wt', 'gitdir');
+  await writeFile(registered, `${path.join(realTree, '.git')}\n`);
   assert.match(await run(worktree, level(real)), counted);
   assert.match(await run(worktree, level(realTree)), counted);
   assert.match(
     await run(worktree, `${level(real)}${level(realTree, 'untrusted')}`),
     ignored(path.join(worktree, '.codex', 'config.toml'), realTree),
   );
+
+  // One moved without git shares nothing until it is repaired.
+  await writeFile(registered, `${path.join(base, 'worktree before', '.git')}\n`);
+  assert.match(await run(worktree, level(real)), waiting);
+  assert.match(await run(worktree, level(realTree)), counted);
 
   // A bare repository's directory does not stand for its worktrees.
   const bare = path.join(base, 'b.git');
