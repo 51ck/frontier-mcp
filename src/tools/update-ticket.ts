@@ -7,6 +7,7 @@ import { cycleThrough, renderCycle, type EdgesOf } from '../edges.ts';
 import { frontierOf, holding, type Hold } from '../frontier.ts';
 import { fullNameOf, indexNames, type Names } from '../names.ts';
 import { flat, onOneLine, onOneLineOrFlat, proseOnOneLine } from '../one-line.ts';
+import { quoteLines } from '../sections.ts';
 import {
   extraInput,
   extraProblems,
@@ -457,7 +458,11 @@ function claimEdit(ticket: TicketSummary, by: string, now: string): TicketEdit {
 
 /**
  * Reopening archives what closed the Ticket in a server-authored comment, then
- * clears the fields that made it closed so the Frontier can take it again.
+ * clears the fields that made it closed so the Frontier can take it again. Both
+ * are archived whichever Status it had, since a Ticket resolved and then
+ * dropped holds both and both are cleared. So is the answer, or the next
+ * resolve would replace it and say nothing; the body does not reach this layer,
+ * so the driver moves it.
  */
 function reopenEdit(ticket: TicketSummary, reason: string): TicketEdit {
   if (ticket.status !== 'resolved' && ticket.status !== 'dropped') {
@@ -467,22 +472,29 @@ function reopenEdit(ticket: TicketSummary, reason: string): TicketEdit {
     );
   }
 
-  const archive = [`Reopened: ${reason}`];
-  if (ticket.status === 'resolved' && ticket.answerGist !== undefined) {
-    archive.push(`Previous answer_gist: ${ticket.answerGist}`);
-  }
-  if (ticket.status === 'dropped' && ticket.droppedReason !== undefined) {
-    archive.push(`Previous dropped_reason: ${ticket.droppedReason}`);
-  }
-
+  const comment = [
+    archived('Reopened', reason),
+    archived('Previous dropped_reason', ticket.droppedReason),
+    archived('Previous answer_gist', ticket.answerGist),
+  ]
+    .filter(line => line !== undefined)
+    .join('\n');
   return {
     status: 'open',
     answerGist: null,
     droppedReason: null,
     claimedBy: null,
     claimedAt: null,
-    comment: archive.join('\n'),
+    comment,
+    moveAnswerBelow: comment,
   };
+}
+
+/** A text under its label. Lines after the first are quoted, or one could open a section in the log. */
+function archived(label: string, text: string | undefined): string | undefined {
+  if (text === undefined) return undefined;
+  const [first = '', ...more] = text.split('\n');
+  return `${label}: ${first}${more.length === 0 ? '' : `\n${quoteLines(more)}`}`;
 }
 
 /** Release clears a claim without touching what closed the Ticket, if anything did. */

@@ -16,15 +16,20 @@ const HEADING = /^##[ \t]/;
  * quoting ```code``` stays prose.
  */
 export function fencedLines(lines: readonly string[]): boolean[] {
-  let open: { readonly char: string; readonly length: number } | undefined;
-  return lines.map(line => {
+  return scanFences(lines).fenced;
+}
+
+/** {@link fencedLines}, and the line opening a fence that never closes, if one does. */
+function scanFences(lines: readonly string[]): { fenced: boolean[]; unclosed: number | undefined } {
+  let open: { readonly char: string; readonly length: number; readonly at: number } | undefined;
+  const fenced = lines.map((line, at) => {
     if (open === undefined) {
       const match = FENCE_OPEN.exec(line);
       const run = match?.[1];
       if (run === undefined || (run.startsWith('`') && (match?.[2] ?? '').includes('`'))) {
         return false;
       }
-      open = { char: run.charAt(0), length: run.length };
+      open = { char: run.charAt(0), length: run.length, at };
       return true;
     }
     const close = FENCE_CLOSE.exec(line)?.[1];
@@ -33,12 +38,33 @@ export function fencedLines(lines: readonly string[]): boolean[] {
     }
     return true;
   });
+  return { fenced, unclosed: open?.at };
 }
 
 /** For each line, whether it opens a `##` section; a `##` line inside a code fence does not. */
 export function sectionStarts(lines: readonly string[]): boolean[] {
   const fenced = fencedLines(lines);
   return lines.map((line, index) => fenced[index] !== true && HEADING.test(line));
+}
+
+/**
+ * The `##` lines a write takes for the headings of the Answer and the comment
+ * log: {@link sectionStarts}, except that a fence never closed hides nothing,
+ * or a write would not find the log below it.
+ */
+export function sectionStartsForWrite(lines: readonly string[]): boolean[] {
+  const { fenced, unclosed = lines.length } = scanFences(lines);
+  return lines.map((line, at) => (fenced[at] !== true || at >= unclosed) && HEADING.test(line));
+}
+
+/**
+ * Lines as a Markdown quote, which is what makes stored text inert: a `>` opens
+ * each, so none is a heading, a fence or a checkbox to anything that reads the
+ * body, whatever stands around it. Taking one `> `, or a lone `>`, off each
+ * gives the text back.
+ */
+export function quoteLines(lines: readonly string[]): string {
+  return lines.map(line => (/^\r*$/.test(line) ? `>${line}` : `> ${line}`)).join('\n');
 }
 
 export interface BodySection {

@@ -640,8 +640,8 @@ Rendering rules that are load-bearing, not cosmetic:
   `dropped_reason` on a drop, by `proseOnOneLine` and last, and the answer. With no such text it ends at
   the Status: a drop of a resolved Ticket leaves the gist in the file and in the status line. Nobody is
   named, because closing clears `claimed_by`. A call that leaves the Status, its gist or reason, and the stored answer as they were adds
-  nothing, since agents repeat calls. Neither does closing an `open` or `claimed` Ticket, one reopened with
-  its old answer still in the body included. `alreadyClosed` in `src/tools/update-ticket.ts` takes the
+  nothing, since agents repeat calls. Neither does closing an `open` or `claimed` Ticket, one with text
+  already drafted under `## Answer` included. `alreadyClosed` in `src/tools/update-ticket.ts` takes the
   Ticket as read, which the revision check guarantees is the one replaced, and compares it with what the
   call set, never with the Ticket read back, which another process may have moved on. Whether answer text
   was replaced is `TicketWriteResult.replacedAnswer`, from the bytes the driver edited, optional as a driver written
@@ -867,6 +867,37 @@ Write rules, equally load-bearing:
   naming the key and the anchor, and writes nothing: copying the value into the alias was tried and
   silently changed values outside the edit.
 - **A write never touches a body section it does not own.** The answer replaces up to the next `##`, so the comment log survives.
+- **A reopen archives whatever closed the Ticket, and the resolve after it deletes nothing**
+  (`frontier-v1.reopen-loses-answer`). For any body, reason and gist, no non-blank line of the body, the
+  reason, the gist or the `dropped_reason` is gone after a reopen and a resolve with a new answer; it may
+  have moved into the comment log and gained a quote prefix. `test/reopen-keeps-lines.test.ts` holds this
+  over 200 generated Tickets, three cycles each. The comment reads `Reopened: <reason>`, then what there
+  is of `Previous dropped_reason: …`, `Previous answer_gist: …` and `Previous answer:` with a blank line
+  and the text that stood under `## Answer`. A Ticket resolved and then dropped has all of them. A
+  `comment` of the same call follows. The result says nothing of it.
+  - What a reopen moves is found by the function a resolve finds its section with, asked again after
+    each cut until nothing is left to replace (`withoutAnswer` in `serialize.ts`). So the rule does not
+    rest on reading the code fences right. A second `## Answer` moves too, its heading kept in the quote.
+    An Answer section without text stays as it is.
+  - A quote keeps the archived text inert (`quoteLines` in `src/sections.ts`): every line opens with
+    `> `, or `>` alone when it is empty, so to every reader here none is a heading, a fence or a checkbox,
+    whatever stands around it, and taking the prefix off gives the text back. A code fence was not used:
+    one left open elsewhere in the body would undo it. A reason or a gist of several lines is quoted from
+    its second line on; one of one line stands as given. Blank lines around the answer are not kept.
+  - The answer runs to the next `##` line outside a code fence, so an unfenced `##` line inside an answer
+    ends it, and what follows stays in the body as a section of its own.
+  - Outside the rule: a `comment` is written as given, so an open fence or a `## Answer` in one can still
+    put text where a later resolve replaces it.
+  - Above the seam no body is known, so the edit carries `TicketEdit.moveAnswerBelow`, the opening of
+    `comment` below which the driver puts the text. A driver that ignores it writes the comment alone.
+- **A write finds `## Answer` and `## Comments` outside code fences** (`sectionStartsForWrite` in
+  `src/sections.ts`), so an example of a Ticket in a fence is neither answered, moved nor commented in,
+  and a comment goes below a fenced `##` line of the log. A fence never closed hides nothing, or the log
+  below it would not be found. One that a later fence line closes by accident hides what is between: a
+  reopen then takes the log along with the answer, and a resolve or a comment that finds no heading adds
+  one. Only `## Answer` and `## Comments` spelled so count, where a section read also takes `## answer` and
+  `## Answer ##`; a resolve leaves those alone, so nothing under them is lost. A resolve that replaces an
+  answer still stops at any `##` line, fenced or not.
 - **A Map value that would split its section is refused, never demoted.** A `##` line in
   `destination`, `notes`, `add_fog` or `rule_out` — matched by the reader's own section-break regex,
   fenced code included — fails with `SectionBreakInValue` and writes nothing (T96). So does a
@@ -992,7 +1023,8 @@ not moves in the graph:
 
 - **Nothing is injected into content an agent wrote.** A comment is stored byte-for-byte, including
   `/triage`'s mandatory disclaimer, which is the skill's own to write. The one exception is its line
-  endings in a CRLF body, below.
+  endings in a CRLF body, below. An answer a reopen archives is quoted, a `>` before each line, and so
+  is a reason or a gist there from its second line on.
 - **A comment, a tick, an added criterion or an answer leaves every fence byte alone, CRLF
   included**, pinned in
   `test/fence-edit.test.ts`. The one exception is at the body's edges: the blank lines between

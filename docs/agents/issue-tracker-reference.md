@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 30. To check a vendored copy of this text, compare this number with the one in
+Tracker doc revision 31. To check a vendored copy of this text, compare this number with the one in
 the `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale. The short `issue-tracker.md` a session opens has no revision line and is not a copy of this.
 
@@ -103,7 +103,7 @@ takes keys of your choosing.
 | claim before work | `update_ticket` with `claim` |
 | resolve with an answer | `update_ticket` with `resolve` |
 | rule out of scope | `update_ticket` with `drop`, then `edit_map` `rule_out` if needed |
-| reopen closed work | `update_ticket` with `reopen` |
+| reopen closed work | `update_ticket` with `reopen`; the old answer moves into the comment log |
 | release a stale claim | `update_ticket` with `{ release: true }` |
 | edit the Map | `edit_map` |
 | publish, write or read a Spec | `spec`. A Spec has no label and no status. Write neither, even where a skill asks for `ready-for-agent` |
@@ -453,7 +453,8 @@ Keep the auth token in memory between requests.
 
 Only `frontier`, `title` and `status` are required. Body shape follows whichever skill produced the Ticket: Problem / Done when / acceptance criteria for
 `build`, `## Question` / `## Acceptance criteria` / `## Answer` for `decision`. Comments append at the
-bottom under `## Comments`. `update_ticket` `add_criteria` appends `- [ ] <text>` lines after the
+end of the `## Comments` section, or in a new one at the bottom; an example of `## Comments` in a closed
+code fence is not that section, so a comment goes to the real one below it. `update_ticket` `add_criteria` appends `- [ ] <text>` lines after the
 last checkbox of the `## Acceptance criteria` section, into that section when it has none, else after
 the last checkbox of the first section holding one, never in `## Answer` or `## Comments`; with none
 of these it adds `## Acceptance criteria` above those two. A `##` line inside a code fence starts no
@@ -463,6 +464,31 @@ section. A value spanning lines, or one matching a checkbox already there or ano
 A comment is stored as written and an answer less the blank lines around it, with one exception: in a
 body written in CRLF, or one with no line ending under a CRLF fence, every line ending in the value
 is written as CRLF.
+
+`reopen` writes a comment with the reason and whatever closed the Ticket: the `dropped_reason`, the
+`answer_gist` and the text under `## Answer`, each if there is one. The answer moves, and its section goes:
+
+```markdown
+Reopened: The second request still misses the cache.
+Previous answer_gist: Tokens are cached in memory.
+Previous answer:
+
+> Each token is kept until it expires.
+```
+
+Every line of the old answer opens with `> `, or `>` when it is empty, and is otherwise as it was; so do
+the lines of a reason or a gist after its first. So nothing in them counts as a heading or a criterion,
+and the next `resolve` deletes none of it. By hand, move the old answer the same way.
+
+The answer is the text below a line `## Answer`, spelled so and outside a closed code fence; `## answer`
+or `## Answer ##` is a section `resolve` and `reopen` leave alone. The two find its end differently:
+
+- `reopen` moves everything up to the next `##` line outside a closed code fence, so a `##` line in an
+  example moves with the answer. If a fence in the body is not closed properly, it may move more than the
+  answer, never less than the next `resolve` would replace.
+- `resolve` over a stored answer replaces it up to the next `##` line, inside a code fence or not. If the old
+  answer holds such a line in a fence, the rest of it stays in the body below the new answer. `reopen` first
+  to keep the old answer whole.
 
 ### Status
 
