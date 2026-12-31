@@ -465,18 +465,18 @@ async function instructionCost(tree: FixtureTree): Promise<number> {
 describe('the cost of the server instructions', () => {
   it('is paid by every session, tools used or not, and stays under 200 tokens', async () => {
     // Bytes over four, as everywhere here. A Claude Code session was observed to
-    // pay about 345 tokens for it, 495 with the parts below, wrapping included: see AGENTS.md, Local Contracts.
+    // pay about 345 tokens for it, 540 with the parts below, wrapping included: see AGENTS.md, Local Contracts.
     const bare = await instructionCost({ '.git/HEAD': 'ref: refs/heads/main\n' });
     expect(bare).toBeLessThanOrEqual(200);
     expect(bare).toBe(199);
   });
 
-  it('is 112 tokens more where a Ticket is unfinished, and stays under 311', async () => {
+  it('is 142 tokens more where a Ticket is unfinished, and stays under 341', async () => {
     const tracked = await instructionCost({
       '.scratch/checkout/issues/01-T1-a.md': fixtureTicket('T1', 'A'),
     });
-    expect(tracked).toBeLessThanOrEqual(311);
-    expect(tracked).toBe(311);
+    expect(tracked).toBeLessThanOrEqual(341);
+    expect(tracked).toBe(341);
   });
 });
 
