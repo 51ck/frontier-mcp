@@ -731,6 +731,16 @@ Rendering rules that are load-bearing, not cosmetic:
   included, folded to one space, a control character left in either, or in its name, is quoted by
   `onOneLine`, and its link percent-encodes one, so a multi-line one can neither be read back as a
   hand-ruled item nor split the section.
+  A GENERATED marker on that line is neutralized, never refused (`frontier-v1.gist-generated-marker`):
+  every `<!--` that opens what `GENERATED_MARKER` in `header-doc.ts` matches, opener or closer, is
+  written `<\!--`. A closer would end the block there, and each refresh would strand what follows it.
+  It is done on the finished line, name, title and link included, because folding can make a marker of
+  text that was none, and in `map.md` alone: the Ticket keeps the text as given, and a tool result
+  renders it as any other. A line without a marker is not changed. Markdown shows `<\!--` as `<!--`, but
+  not in a code span, where the backslash stays visible: the accepted cost, since the pointer links to
+  its Ticket. The reader does not tell the block's own closer from one in a pointer instead, because that
+  was built once and deleted hand-written lines, whose shape no rule tells safely from the server's. A Map damaged before this keeps its stranded lines, plus those its next refresh strands, and
+  then stops growing; no refresh removes them.
 - **A missing storage directory explains itself; an empty one does not** (T105). Only when
   `.scratch/` does not exist, `list_efforts` returns four lines: the root line suffixed
   `(resolved by <source>)`, `no tracker here`, a `start one` line naming real `create_tickets` /
