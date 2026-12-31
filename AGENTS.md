@@ -801,7 +801,7 @@ Rendering rules that are load-bearing, not cosmetic:
     Its wording is measured, like theirs. 28 tokens for the hint, 371 for fifteen Tickets whose whole
     Board is 354, 478 for forty short ones, 136 for forty-one and 20 for the line about asking, pinned
     in `test/read-path-cost.test.ts`. **Real Tickets cost more, about 35 tokens each**, for their longer
-    titles, Triage roles and Edges: 1,397 for 40 of this repository's on 2026-12-31, 1,498 with every Edge.
+    titles, Triage roles and Edges: 1,389 for 40 of this repository's at `999e0d5`, hint included, 1,490 with every Edge.
     So a list near the limit costs several times what one past it does, 326 here.
   - The tool description says it too, for a client that does not pass the instructions on: 22
     tokens, the entry 139, pinned there. That wording is not measured in sessions.

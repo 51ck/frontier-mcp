@@ -163,8 +163,9 @@ wrote nothing. That includes `blocked_by: []` on a Ticket whose `blocked_by` is 
 empty: the key stays as it is. An empty list removes the key only from a Ticket that held Edges.
 
 Every call passing `blocked_by`, `add_blocked_by` or `remove_blocked_by` carries `blocked_by=…`
-on the line after the status fields, before any `now takeable` line and the warnings: the Edges
-it left as a Board shows them, empty after the last is removed. That line is display: pass
+on the line after the status fields, before any `now takeable` line and the warnings: every
+Edge it left, satisfied ones too, each in the form a Board names a blocker, empty after the last is
+removed. That line is display: pass
 `remove_blocked_by` the stored name, not its `T9@beta` or `name?` rendering.
 
 **Edges are followed both ways.** A `get_tickets` header shows `blocks=`, the Tickets whose

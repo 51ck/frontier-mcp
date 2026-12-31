@@ -187,6 +187,7 @@ describe('a bare Edge between two named Tickets', () => {
 
     // The id elsewhere is open, so only the resolved Ticket here can free it.
     expect(board.split('\n')).toContain('> next  Next  build/open');
+    expect(await frontier.call('get_tickets', { ids: ['next'] })).toContain('blocked_by=cache');
   });
 
   it('falls back to an id anywhere when its own Effort has no such name', async () => {
@@ -498,6 +499,7 @@ describe('Tickets that carry ids', () => {
       'T1  First  build/resolved  gist=Done.',
       'T2  Second  build/open  blocked_by=T3@beta',
     ]);
+    expect(await frontier.call('get_tickets', { ids: ['T2'] })).toContain('blocked_by=T1,T3');
     expect(await frontier.call('get_tickets', { ids: ['T3'] })).toMatch(/^# T3 — Third\n/);
     expect(await frontier.call('get_tickets', { ids: ['T3-third', 'third'] })).toBe(
       'not found: T3-third third',
@@ -549,6 +551,7 @@ describe('Tickets that carry ids', () => {
     expect((await frontier.call('get_board', { effort: 'alpha' })).split('\n')).toContain(
       '> cache  Cache  build/open',
     );
+    expect(await frontier.call('get_tickets', { ids: ['cache'] })).toContain('blocked_by=T1  ');
     expect(await frontier.call('get_board', { effort: 'beta' })).toContain(
       'T3  Third  build/open  blocked_by=alpha.cache',
     );
