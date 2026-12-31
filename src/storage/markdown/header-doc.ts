@@ -24,12 +24,13 @@ export const GENERATED_OPEN =
 export const GENERATED_CLOSE = '<!-- /GENERATED -->';
 
 const GENERATED_MARKER = /<!--[ \t]*\/?GENERATED\b[^>]*-->/i;
-// Zero-width past the `<!--`, because an unfinished opener can run over a whole closer behind it.
-const EVERY_MARKER_START = new RegExp(`(?=${GENERATED_MARKER.source})<!--`, 'gi');
 const GENERATED_BLOCK =
   /<!--[ \t]*GENERATED\b[^>]*-->\r?\n?([\s\S]*?)<!--[ \t]*\/GENERATED[ \t]*-->/i;
-const EVERY_GENERATED_BLOCK = new RegExp(GENERATED_BLOCK.source, 'gi');
+const CLOSER = /<!--[ \t]*\/GENERATED[ \t]*-->/i;
 const UNCLOSED_GENERATED = /<!--[ \t]*GENERATED\b[^>]*-->[\s\S]*$/i;
+
+/** The start of every line {@link renderPointers} writes. */
+const POINTER_LINE = /^- \[.+ — .*\]\(issues\//;
 
 const BULLET = /^[ \t]*[-*][ \t]+(.+?)[ \t]*$/;
 
@@ -221,7 +222,7 @@ function renderPointers(pointers: readonly DerivedPointer[]): string {
       const link = pointer.link.replace(/[\p{Cc}\u2028\u2029]/gu, char => encodeURIComponent(char));
       const head = `- [${onOneLine(pointer.id)} — ${oneLine(pointer.title)}](${link})`;
       const gist = oneLine(pointer.gist);
-      return withoutMarkers(gist === '' ? head : `${head} — ${gist}`);
+      return gist === '' ? head : `${head} — ${gist}`;
     })
     .join('\n');
 }
@@ -233,15 +234,6 @@ function renderPointers(pointers: readonly DerivedPointer[]): string {
  */
 function oneLine(text: string): string {
   return onOneLine(flat(text));
-}
-
-/**
- * A closer in a pointer would end the block it stands in, and each refresh
- * would strand what follows it. Taken on the finished line, because folding
- * whitespace can make a marker of text that was none. Markdown shows `\!` as `!`.
- */
-function withoutMarkers(line: string): string {
-  return line.replace(EVERY_MARKER_START, '<\\!--');
 }
 
 export function readSection(contents: string, heading: string): string | undefined {
@@ -270,7 +262,8 @@ function setSection(contents: string, heading: string, value: string): string {
     const { start, end } = located;
     // Keep any GENERATED block that lives in this section (Out of scope).
     const existing = body.slice(start, end);
-    const generated = existing.match(GENERATED_BLOCK)?.[0];
+    const block = locateBlock(existing);
+    const generated = block && existing.slice(block.start, block.end);
     const replacement =
       generated === undefined
         ? sectionBody
@@ -346,12 +339,12 @@ function replaceGenerated(
   const section = body.slice(start, end);
 
   let replacement: string;
-  if (GENERATED_BLOCK.test(section)) {
-    // A function, not a string: `String.replace` reads `$&`, `` $` ``, `$'` and
-    // `$1` in a replacement *string*, and this one is Ticket prose. A gist
-    // quoting a regex — `^T[0-9a-z]+$` followed by a backtick — silently became
-    // the text preceding the match, corrupting the very line it was rendering.
-    replacement = section.replace(GENERATED_BLOCK, () => block.trimEnd());
+  const located = locateBlock(section);
+  if (located !== undefined) {
+    const after = section.slice(located.end);
+    // Once a pointer holds a closer, locateBlock knows the block's own by standing alone.
+    const apart = CLOSER.test(inner) && /^[ \t]*\S/.test(after) ? '\n' : '';
+    replacement = section.slice(0, located.start) + block.trimEnd() + apart + after;
     if (!replacement.endsWith('\n')) replacement += '\n';
   } else if (options.wipeUnfenced) {
     // No markers: the whole section body is the derived cache the server owns.
@@ -366,6 +359,50 @@ function replaceGenerated(
   }
 
   return reassemble(hasFence, fence, body.slice(0, start) + replacement + body.slice(end));
+}
+
+/**
+ * The first generated block of a section, from its opener to the end of its
+ * closer: the first closer after the opener, unless that one stands in the text
+ * of a pointer line. Then it is the first closer alone on its line, provided
+ * that every line up to it is the server's own: a pointer, a blank line, or
+ * what a refresh by an older version stranded, which is a closer with the rest
+ * of a pointer behind it and then pointers the block already holds. Any other
+ * line may be somebody's, so the block then ends at the first closer, and what
+ * follows is kept.
+ */
+function locateBlock(
+  section: string,
+): { readonly start: number; readonly end: number } | undefined {
+  const match = GENERATED_BLOCK.exec(section);
+  if (match === null) return undefined;
+  const start = match.index;
+  const first = { start, end: start + match[0].length };
+
+  let at = section.lastIndexOf('\n', first.end - 1) + 1;
+  if (at <= start || !POINTER_LINE.test(section.slice(at))) return first;
+
+  const pointers = new Set<string>();
+  const tails = new Set<string>();
+  let stranded = false;
+  for (const raw of section.slice(at).split('\n')) {
+    const line = raw.trimEnd();
+    const closer = CLOSER.exec(line);
+    const tail = closer === null ? '' : line.slice(closer.index + closer[0].length);
+    if (POINTER_LINE.test(line)) {
+      if (stranded && !pointers.has(line)) return first;
+      pointers.add(line);
+      if (closer !== null) tails.add(tail);
+    } else if (closer !== null && line.slice(0, closer.index).trim() === '') {
+      if (tail === '') return { start, end: at + closer.index + closer[0].length };
+      if (!tails.has(tail)) return first;
+      stranded = true;
+    } else if (line !== '') {
+      return first;
+    }
+    at += raw.length + 1;
+  }
+  return first;
 }
 
 /** Byte range of a section's body inside `body` (after the heading line). */
@@ -393,7 +430,8 @@ function bulletsOutsideGenerated(raw: string | undefined): readonly string[] {
 }
 
 function stripGenerated(raw: string): string {
-  return raw.replace(GENERATED_BLOCK, '');
+  const block = locateBlock(raw);
+  return block === undefined ? raw : raw.slice(0, block.start) + raw.slice(block.end);
 }
 
 /**
@@ -402,7 +440,13 @@ function stripGenerated(raw: string): string {
  * derived pointer is ever read as a hand-ruled item.
  */
 function outsideGenerated(raw: string): string {
-  return raw.replace(EVERY_GENERATED_BLOCK, '').replace(UNCLOSED_GENERATED, '');
+  let outside = '';
+  let rest = raw;
+  for (let block = locateBlock(rest); block !== undefined; block = locateBlock(rest)) {
+    outside += rest.slice(0, block.start);
+    rest = rest.slice(block.end);
+  }
+  return (outside + rest).replace(UNCLOSED_GENERATED, '');
 }
 
 function reassemble(hasFence: boolean, raw: string | undefined, body: string): string {

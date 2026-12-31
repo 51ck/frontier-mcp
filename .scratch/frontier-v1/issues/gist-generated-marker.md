@@ -5,7 +5,7 @@ kind: build
 status: resolved
 triage: ready-for-agent
 blocked_by: []
-answer_gist: "A GENERATED marker in a name, title, gist or reason no longer breaks the Map: the pointer line writes its `<!--` as `<\\!--`, and the Ticket keeps the exact text"
+answer_gist: A GENERATED marker in a name, title, gist or reason no longer breaks the Map and shows there as written; the reader tells the block's own closer from one in a pointer, and most Maps already damaged heal at the next refresh
 ---
 
 First noted in thread `43541d43-821f-40dc-95b1-fac2ab201fdc`, position 202, in `Tvndqat`'s answer:
@@ -68,38 +68,59 @@ the same run. Whether some other placement of it does was not tested.
 
 ## Answer
 
-Neutralized, not refused. `renderPointers` in `src/storage/markdown/header-doc.ts` writes `<\!--` for each `<!--` that opens what the reader's own `GENERATED_MARKER` matches. Markdown outside a code span shows `<\!--` as `<!--`. The Ticket's frontmatter and the tool results keep the exact text.
+The text is neither refused nor escaped. `locateBlock` in `src/storage/markdown/header-doc.ts` now decides where a generated block ends, for the refresh, `setSection`, `stripGenerated` and the read of hand-owned text alike. The unclosed case is as before.
 
-- Before: `- [T1 — First](issues/1-t.md) — kept <!-- /GENERATED --> tail ## X`
-- After: `- [T1 — First](issues/1-t.md) — kept <\!-- /GENERATED --> tail ## X`
+- The block ends at the first closer after its opener, as before, unless that closer stands in the text of a pointer line.
+- Then it ends at the first closer alone on its line, if every line up to there is the server's own: a pointer, a blank line, or what an older version stranded. That is a closer with the rest of a pointer behind it, and then repeats of pointers above it.
+- At any other line the block ends at the first closer, and what follows is kept.
+- Where a pointer holds a closer and text follows the block's own closer on its line, the refresh moves that text to the next line. Without that, the block's closer would not stand alone and the Map would go on growing.
+
+The line in the Map is now the text as given, for example ``- [T4 — Fourth](issues/4-t.md) — Document the closer `<!-- /GENERATED -->` ``. Outside a code span a Markdown viewer hides such a marker, as it hides any HTML comment; the file holds it.
+
+### Why not only "a closer alone on its line"
+
+That rule was run first. It keeps a clean block clean and heals damage, but it fails in two ways. It deletes a line somebody wrote between a closer inside a line and a later one alone on its line: between stranded lines, or between a block on one line and a second block. And where the block's closer shares its line with other text, the Map goes on growing. Six of the tests here fail against it.
 
 ### Which forms did harm
 
 Measured on `95c7f61`: 18 forms in the name, title and gist or reason, and those a filename can hold in the filename, for both blocks, over four refreshes.
 
-- Harm: every form the block expression takes for the closer. That is `<!-- /GENERATED -->`, tight or spaced, in any case, beside an opener or inside an unfinished one. In a title, gist or reason it also covers a tab, line break or no-break space around `/GENERATED`, because folding turns those into a space. A name is not folded, so there they did none.
-- Both blocks grew by the same number of bytes at each refresh. In Out of scope the stranded pointer lines were also read back by `edit_map` as hand-ruled items, which this Ticket had not seen. With an opener after the closer they were not read back.
-- No harm: an opener alone, a closer with more text in it (`<!-- /GENERATED x -->`), and unfinished or misspelled forms. The first two are neutralized all the same, because the reader's expression takes them for markers. The rest are not markers, and their lines stay as they were.
-- A filename cannot hold `/`, so only an opener can stand in the link. It is neutralized too.
+- Harm: every form the block expression takes for the closer. That is `<!-- /GENERATED -->`, tight or spaced, in any case, beside an opener or inside an unfinished one. In a title, gist or reason also a tab, line break or no-break space around `/GENERATED`, because folding turns those into a space.
+- In Out of scope `edit_map` also read the stranded pointer lines back as hand-ruled items, which this Ticket had not seen.
+- No harm: an opener alone, a closer with more text in it (`<!-- /GENERATED x -->`), and unfinished or misspelled forms. A filename cannot hold `/`, so no closer can stand in the link.
 
-The replacement runs on the finished line, after folding, and looks ahead without consuming, because one match can run over a second marker behind it.
+### Maps already damaged
 
-### A Map already damaged
+Damaged by running `95c7f61`, then refreshed once with this change, for both sections, with LF and with CRLF. No hand-written line was lost, and every Map was byte-identical from the first refresh on.
 
-The next refresh still ends at the raw closer in the old line, so it strands what follows that closer one last time. The block it writes is clean, and every later refresh leaves the file byte-identical. Nothing removes the lines stranded by then. In Out of scope they go on being read as hand-ruled items, and `rule_out` moves them above the block with the other hand-ruled lines. If a stranded line also holds an opener, a `rule_out` leaves two blocks in the section, of which later writes refresh only the first: the separate gap listed under Out of scope here.
+- Heals: the three steps above, the closer in a code span, an opener behind the closer, and two Tickets that each hold a closer.
+- Does not heal, but stops growing:
+  - text that ended exactly at the closer, because the stranded lines then follow a closer that stands alone;
+  - text an older version has since written in another form, or without the marker. With another closer in it, the next refresh strands the lines below that pointer once more;
+  - lines a `rule_out` on an older version moved above the block in Out of scope. The block itself heals;
+  - a hand-written line among the stranded ones. It is kept, and so are they.
+- What stays in Out of scope goes on being read as hand-ruled items and has to be deleted by hand.
 
-By hand, after one refresh on the fixed version: find the first closer that starts a line, and delete what follows it up to the end of the section, keeping real hand-ruled bullets. Done before that refresh, the raw closer in the old line would strand its tail again.
+A hand-written line inside a block that has not been damaged is still replaced, as the opener says, if no pointer above it holds a closer. If one does, it is kept.
 
-A repair, not built: in Decisions so far, a refresh could replace up to the last closer in the section when only pointer lines and closers stand between. In Out of scope a stranded pointer looks like a bullet somebody wrote, so that would need a person. No Ticket in this repository holds a marker in its name, title, gist or reason, so nothing here needs it.
+An older server beside this one still reads the block by the old rule, so its refresh damages such a Map again. Not run separately: it is the old code on the same block.
+
+A stranded opener that a `rule_out` moved above the block can still be taken for the block's own, so later writes refresh that one and leave the real block stale. That is the gap this Ticket lists under Out of scope.
 
 ### Criteria
 
-The third criterion is ticked for its first half, the rule in `AGENTS.md`. Its second half, how a refusal is worded, does not apply, because nothing is refused. The tests were seen to fail against `95c7f61`, not `67428bf`: 25 fail there, the three steps among them. The tests for lines without a marker pass on both.
+The third criterion is ticked for its first half, the rule in `AGENTS.md`. Its second half, how a refusal is worded, does not apply, because nothing is refused; `edit_map` still refuses a marker in its own values. The tests were seen to fail against `95c7f61`, not `67428bf`: 32 fail there, the three steps among them. The tests for layouts whose pointers hold no closer pass on both.
 
-Checks on the final code: `pnpm run check`, `pnpm test` (1112 tests) and `pnpm run build` pass.
+Checks on the final code: `pnpm run check`, `pnpm test` (1120 tests) and `pnpm run build` pass.
 
 ## Comments
 
 **Decided at triage: neutralize, do not refuse.** A resolve or a drop closes a Ticket, and the pointer line in the Map is only a view of it, so the way that view is drawn is no reason to fail the call. A refusal would also come too late for a Ticket that already holds such a value: it is on disk, and every refresh renders it again.
 
 This is the rule of `frontier-v1.raw-text-lines`: stored text stays as the caller gave it, and the place that shows it makes it harmless. So the frontmatter and the tool results keep the exact value, and only the line written to `map.md` differs, in a way that still reads as what was said. It applies to every stored text on a pointer line, the name, title and link as well as the gist and the reason.
+
+**The triage decision changed after review: the text is left alone and the reader is fixed.** This replaces "neutralize" in the comment above. "Do not refuse" stands, for the reasons given there.
+
+The first build, `308c787`, wrote the marker's `<!--` as `<\!--` in the pointer line. An independent review failed it: Markdown drops that backslash only outside a code span, and a gist that names a marker will most likely put it in backticks, so the Map showed a backslash nobody wrote. The fault is on the reading side. The server writes its own closer alone on a line, and a pointer is always one line that opens with `- [`, so the reader can tell the two apart and the text needs no change. The escape is out again.
+
+The review's two minor findings went with it. `AGENTS.md` no longer says that every tool result keeps the exact text, which was wrong for a gist holding a line break or a tab. The test that created a filename with `<` and `>`, which Windows does not allow, is gone.
