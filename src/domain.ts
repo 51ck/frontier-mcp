@@ -158,6 +158,13 @@ export interface Effort {
  * `answer` is a body mutation point rather than a field — a Ticket body is
  * opaque apart from the three places the schema says are edited.
  */
+/** One correction of a Ticket's prose: the passage to find, and what stands in its place. */
+export interface TextEdit {
+  readonly old: string;
+  /** Empty deletes the passage. */
+  readonly new: string;
+}
+
 export interface TicketEdit {
   readonly title?: string;
   readonly kind?: Kind;
@@ -185,6 +192,12 @@ export interface TicketEdit {
    * answer where it is.
    */
   readonly moveAnswerBelow?: string;
+  /**
+   * Passages of the text above the answer and the comment log to replace, each
+   * found exactly once in the stored text. Applied before every other change to
+   * the body. Handed only to a driver whose `appliesTextEdits` is true.
+   */
+  readonly editText?: readonly TextEdit[];
   /** Acceptance criteria to tick, addressed by their text. */
   readonly tick?: readonly string[];
   /** Acceptance criteria to append unticked, one line each. Applied before {@link tick}. */

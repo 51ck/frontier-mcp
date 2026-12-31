@@ -71,6 +71,13 @@ export interface DirectoryDiagnostics extends Pick<Effort, 'slug' | 'diagnostics
 
 export interface StorageDriver {
   /**
+   * True when {@link updateTicket} applies {@link TicketEdit.editText}. Left
+   * out, a call asking for it is refused before anything is written, or a
+   * driver written before it would drop the edit and report success.
+   */
+  readonly appliesTextEdits?: true;
+
+  /**
    * Every Effort in the workspace, ordered by slug. A workspace holding no
    * Efforts yields an empty list; that is not an error.
    */
@@ -516,6 +523,14 @@ export class DuplicateCriterion extends Error {
         ', whitespace and case aside.',
     );
     this.name = 'DuplicateCriterion';
+  }
+}
+
+/** Thrown when an `edit_text` passage cannot be found, or replacing it would change more than prose. */
+export class TextNotEditable extends Error {
+  constructor(subject: string, problem: string) {
+    super(`Nothing was written: ${subject} ${problem}.`);
+    this.name = 'TextNotEditable';
   }
 }
 

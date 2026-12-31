@@ -540,6 +540,7 @@ describe('tool annotations', () => {
         'update_ticket.resolve',
         'update_ticket.drop',
         'update_ticket.reopen',
+        'update_ticket.edit_text[]',
         'update_ticket.extra',
       ].toSorted(),
     );

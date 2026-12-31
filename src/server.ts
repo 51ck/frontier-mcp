@@ -467,6 +467,7 @@ function buildServer(
       comment,
       tick,
       add_criteria,
+      edit_text,
       drop_keys,
       extra,
       title,
@@ -500,12 +501,16 @@ function buildServer(
         comment,
         tick,
         add_criteria,
+        edit_text,
         drop_keys,
         extra,
         title,
         kind,
         type,
       };
+      if (edit_text !== undefined && driver.appliesTextEdits !== true) {
+        throw new Error('Nothing was written: the storage driver of this server has no edit_text.');
+      }
       const reserved =
         extra === undefined && drop_keys === undefined ? new Set<string>() : reservedKeys(driver);
       const find = (from: readonly TicketSummary[]): readonly [TicketSummary, number, string] => {

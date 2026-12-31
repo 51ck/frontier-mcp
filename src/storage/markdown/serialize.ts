@@ -14,7 +14,7 @@ import {
   visit,
 } from 'yaml';
 
-import type { TicketEdit } from '../../domain.ts';
+import type { TextEdit, TicketEdit } from '../../domain.ts';
 import { proseOnOneLine, quoted } from '../../one-line.ts';
 import { fencedLines, quoteLines, sectionStarts, sectionStartsForWrite } from '../../sections.ts';
 import {
@@ -22,6 +22,7 @@ import {
   ExtraDoesNotReadBack,
   ExtraKeyReserved,
   FenceNotCleanlyEditable,
+  TextNotEditable,
 } from '../driver.ts';
 import {
   DuplicateCriterion,
@@ -68,8 +69,9 @@ export interface Defaults {
  * so every other entry, comment, blank line and line ending stays
  * byte-identical — an `id: +02` stays `+02`, and the Edges naming it still
  * resolve. The result is read back and refused unless every entry reads as it
- * did, or as the edit set it. The body is a string this only ever appends to or
- * replaces one known section of, and is kept verbatim when no section is named.
+ * did, or as the edit set it. The body is a string this appends to, replaces one
+ * known section of, or replaces a passage of that the caller quotes, and is kept
+ * verbatim otherwise.
  */
 export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults): string {
   const split = splitFrontmatter(contents);
@@ -116,14 +118,16 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
     edit.tick !== undefined ||
     edit.answer !== undefined ||
     edit.comment !== undefined;
-  let body = split.body;
+  const fenceEol = lineEnding(raw ?? '');
+  // First, and on the text as stored, so the call does what this edit and then
+  // the others would do as two calls. It alone leaves the body's edges alone.
+  let body = withEditedText(split.body, edit.editText, fenceEol);
   // A body written uniformly in CRLF is edited as LF and written back in CRLF,
   // so a tick matches its line and an append keeps every existing ending. A
   // body with no line ending of its own takes the fence's, as `raw` has it:
   // without the ending of the fence's last line. A body mixing both
   // is edited as it stands.
-  const fenceEol = lineEnding(raw ?? '');
-  const crlf = body.includes('\n') ? !/(?<!\r)\n/.test(body) : fenceEol === '\r\n';
+  const crlf = isEditedAsLf(body, fenceEol);
   const eol = crlf ? '\r\n' : fenceEol;
   if (bodyEdited) {
     // The values too, or a CRLF of their own would come back as `\r\r\n`.
@@ -198,6 +202,11 @@ function listWrite(document: Document, key: string, entries: readonly string[]):
 
 function lineEnding(raw: string): string {
   return raw.includes('\r\n') ? '\r\n' : '\n';
+}
+
+/** Whether every line ending of a body is CRLF, or, in one with none, the fence's is. */
+function isEditedAsLf(body: string, fenceEol: string): boolean {
+  return body.includes('\n') ? !/(?<!\r)\n/.test(body) : fenceEol === '\r\n';
 }
 
 /**
@@ -764,6 +773,196 @@ function endOfSection(body: string, from: number): number {
   const after = body.slice(from);
   const next = NEXT_SECTION.exec(after);
   return next === null ? body.length : from + next.index;
+}
+
+/**
+ * The body with each edit's passage replaced and every byte outside them kept.
+ * In a body written in CRLF, the values take its line endings as a comment does.
+ */
+function withEditedText(
+  body: string,
+  edits: readonly TextEdit[] | undefined,
+  fenceEol: string,
+): string {
+  if (edits === undefined || edits.length === 0) return body;
+  if (!isEditedAsLf(body, fenceEol)) return withPassagesReplaced(body, edits);
+  const values = edits.map(edit => ({ old: asLf(edit.old), new: asLf(edit.new) }));
+  return withPassagesReplaced(asLf(body), values).replaceAll('\n', '\r\n');
+}
+
+function asLf(text: string): string {
+  return text.replaceAll('\r\n', '\n');
+}
+
+/**
+ * Every passage is found in the stored text, so no edit depends on another's
+ * result, and what the edits did is judged on the finished text. When that is
+ * refused, the edit named is the first one refused by itself; a pair may be
+ * wrong only together, or right only together.
+ */
+function withPassagesReplaced(body: string, edits: readonly TextEdit[]): string {
+  const end = Math.min(...logSections(body).map(({ start }) => start), body.length);
+  const pieces = edits.map((edit, index) => passage(body, end, edit, index));
+  for (const [index, piece] of pieces.entries()) {
+    const other = pieces.slice(0, index).findIndex(p => p.start < piece.end && piece.start < p.end);
+    if (other !== -1) {
+      throw new TextNotEditable(
+        namedOld(edits[index]?.old ?? '', index),
+        `overlaps edit_text.${String(other)}.old; pass the two as one edit`,
+      );
+    }
+  }
+
+  const problem = proseProblem(body, end, pieces);
+  if (problem === undefined) return applyPieces(body, pieces).text;
+  for (const [index, piece] of pieces.entries()) {
+    const own = proseProblem(body, end, [piece]);
+    if (own !== undefined) {
+      throw new TextNotEditable(`replacing ${namedOld(edits[index]?.old ?? '', index)}`, own);
+    }
+  }
+  throw new TextNotEditable('making the edits of edit_text together', problem);
+}
+
+const OLD_SHOWN = 80;
+
+/** Which `old` a refusal means: its place in the call and its first characters. */
+function namedOld(old: string, index: number): string {
+  const shown = old.length > OLD_SHOWN ? `${old.slice(0, OLD_SHOWN).toWellFormed()}…` : old;
+  return `edit_text.${String(index)}.old ${quoted(shown)}`;
+}
+
+const EDITABLE = 'the text above ## Answer and ## Comments';
+
+/**
+ * Where an edit's `old` stands, once, before `end`. Agents repeat calls, and an
+ * edit made before is refused like any other that does not fit, saying what
+ * stands there: its `old` is gone, or, for a `new` that holds its `old`, is
+ * found only inside that `new`, where replacing it would add the rest twice.
+ */
+function passage(body: string, end: number, edit: TextEdit, index: number): Piece {
+  const refuse = (problem: string) => new TextNotEditable(namedOld(edit.old, index), problem);
+  if (edit.new === edit.old) throw refuse('equals its new, so it changes nothing');
+  const text = body.slice(0, end);
+  const start = text.indexOf(edit.old);
+  if (start === -1) {
+    if (edit.new !== '' && text.includes(edit.new)) {
+      throw refuse(
+        `is not in ${EDITABLE}, but its new stands there already, so this edit may have been made before`,
+      );
+    }
+    throw refuse(
+      body.includes(edit.old)
+        ? `is not in ${EDITABLE} but reaches into what is below, which edit_text never changes`
+        : `is not in ${EDITABLE}; it is matched exactly, line breaks included`,
+    );
+  }
+
+  let count = 0;
+  for (let at = start; at !== -1; at = text.indexOf(edit.old, at + 1)) count += 1;
+  if (count > 1) {
+    throw refuse(
+      `stands ${String(count)} times in ${EDITABLE}; pass a longer one that stands once`,
+    );
+  }
+
+  const stop = start + edit.old.length;
+  const made = text.indexOf(edit.new, Math.max(0, stop - edit.new.length));
+  if (edit.new.length >= edit.old.length && made !== -1 && made <= start) {
+    throw refuse(
+      `stands in ${EDITABLE} only inside its new, so this edit may have been made before; ` +
+        'to make it again, pass a longer old',
+    );
+  }
+  return { start, end: stop, text: edit.new };
+}
+
+/** What the pieces would do beyond changing prose above `end`, judged on the text they leave. */
+function proseProblem(before: string, end: number, pieces: readonly Piece[]): string | undefined {
+  const { text: after, inserted } = applyPieces(before, pieces);
+  const endAfter = after.length - (before.length - end);
+
+  if (logSections(after).some(({ start }) => start < endAfter)) {
+    return 'would add a ## Answer or ## Comments heading to the text';
+  }
+  // The headings from `end` on, as a write finds them and as a section read does.
+  const written = headingsFrom(before, end, sectionStartsForWrite).join();
+  const read = new Set(headingsFrom(after, endAfter, sectionStarts));
+  if (
+    written !== headingsFrom(after, endAfter, sectionStartsForWrite).join() ||
+    headingsFrom(before, end, sectionStarts).some(at => !read.has(at))
+  ) {
+    return (
+      'would change where ## Answer, ## Comments or a heading below them is found; ' +
+      'check its code fences and its last line break'
+    );
+  }
+
+  const cut = pieces.map(piece => [piece.start, piece.end] as const);
+  const was = checkboxes(
+    before,
+    cut.toSorted((a, b) => a[0] - b[0]),
+  );
+  const now = checkboxes(after, inserted);
+  if (was.size !== now.size || [...was.keys()].some(key => !now.has(key))) {
+    return 'would add or remove a checkbox; add_criteria adds a criterion';
+  }
+  for (const [key, { ticked, shown }] of was) {
+    const box = now.get(key);
+    if (box?.ticked !== ticked) return 'would change the state of a checkbox; tick checks one off';
+    if (ticked && box.shown !== shown) {
+      return 'would change the wording of a ticked criterion, which its tick says was verified';
+    }
+  }
+  return undefined;
+}
+
+/** The sections `edit_text` never reaches, nor anything below the first of them. */
+function logSections(body: string): ReadonlyArray<{ readonly start: number }> {
+  return [...sectionsHeaded(body, ANSWER_SECTION), ...sectionsHeaded(body, COMMENTS_SECTION)];
+}
+
+/** Where each `##` heading from `from` on starts, counted from there. */
+function headingsFrom(
+  body: string,
+  from: number,
+  startsOf: (lines: readonly string[]) => boolean[],
+): number[] {
+  const starts = startsOf(body.split('\n'));
+  return linesOf(body)
+    .filter((line, index) => starts[index] === true && line.start >= from)
+    .map(line => line.start - from);
+}
+
+/**
+ * Every checkbox by where it stands relative to the ranges: its place among
+ * those of its range, or its offset in the text outside them all. So one keeps
+ * its key when only text around it changed, and one moved out of a passage, or
+ * hidden by a fence, does not.
+ */
+function checkboxes(
+  body: string,
+  ranges: ReadonlyArray<readonly [number, number]>,
+): ReadonlyMap<string, { readonly ticked: boolean; readonly shown: string }> {
+  const lines = body.split('\n');
+  const offsets = linesOf(body);
+  const boxes = new Map<string, { ticked: boolean; shown: string }>();
+  const inside = ranges.map(() => 0);
+  for (const { line, shown } of findCriteria(lines)) {
+    const box = CHECKBOX.exec(lines[line] ?? '');
+    const at = (offsets[line]?.start ?? 0) + (box?.[1]?.length ?? 0);
+    const range = ranges.findIndex(([start, end]) => start <= at && at < end);
+    let key: string;
+    if (range === -1) {
+      const above = ranges.filter(([, end]) => end <= at);
+      key = String(above.reduce((rest, [start, end]) => rest - (end - start), at));
+    } else {
+      key = `${String(range)}:${String(inside[range])}`;
+      inside[range] = (inside[range] ?? 0) + 1;
+    }
+    boxes.set(key, { ticked: box?.[2] !== ' ', shown });
+  }
+  return boxes;
 }
 
 /**
