@@ -1,10 +1,9 @@
 ---
 frontier: ticket
 title: A resolve after a reopen replaces the old answer without a word
-kind: decision
-type: grilling
+kind: build
 status: open
-triage: needs-triage
+triage: ready-for-agent
 blocked_by: []
 ---
 
@@ -33,3 +32,12 @@ The builder of `resolve-says-replaced` suggests the first: `reopen` already arch
 ## Acceptance criteria
 
 - [ ] The maintainer's choice is recorded, with its token cost if a result changes
+- [ ] A reopen of a resolved Ticket moves the whole text under `## Answer` into its archive comment, below the old gist, and leaves no `## Answer` section behind
+- [ ] Resolve, reopen and resolve again with a new answer keeps the first answer readable in the file, in an LF, a CRLF and a mixed body
+- [ ] An archived answer that holds `###` headings, code fences or a line that looks like a section heading neither splits the comment log nor is lost by a later write
+- [ ] A reopen of a Ticket without an answer, and of a dropped one, writes what it wrote before
+- [ ] The contract in AGENTS.md and the tracker reference says what a reopen does with the answer
+
+## Comments
+
+Decision of the maintainer, 2026-12-31: the first option. `reopen` moves the text under `## Answer` into its archive comment, below the old gist.
