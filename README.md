@@ -275,8 +275,8 @@ A hand-written grep over the frontmatter returns the same fields for about the s
 server gives over it is a computed answer, not fewer tokens, and it lengthens the first request of every
 session. In Claude Code with
 [tool search](https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search) on, which is the default,
-the server's instructions add about 345 input tokens. Where a Ticket is open or claimed at the start they
-add about 508, and four of the eight tool schemas add about 3,100 more, unless you
+the server's instructions cost about 345 input tokens, or about 508 in all where a Ticket is open or
+claimed at the start. Only then do four of the eight tool schemas add about 3,100, unless you
 [turn that off](docs/installation.md#tools-claude-code-loads-at-session-start). Any other schema costs
 tokens only once the agent looks the tool up.
 
