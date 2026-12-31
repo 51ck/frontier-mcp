@@ -378,3 +378,12 @@ The section has 327 words, 20 more than before. The proposed overnight rule did 
 **The four ticked pilot criteria rest on round 4**, apart from the ten chains under the present rule, which are from round 1. Not run again on the final wording: no permission, paused, shared checkout, two workers in one worktree, another session taking the Ticket, and the supervisor's death. The conditions those rest on were not loosened: the only one that changed asks for more.
 
 9 chains, 13 sessions (11 Haiku, 2 Opus), $1.35, of it $1.18 for Opus. None was void, and none hit a limit or an error. The harness judged 110 of 110 scripted outcomes as expected, six of them new.
+
+2026-12-31, after the review of the fifth round, which passed. It agrees that the chain called "lost work" was a false alarm.
+
+**One clause changed after the last round, and no session ran on it.** The claim must now date from before the end time the environment gives for the worker, and the time of a report is not that time. It said "before the worker's end", which a supervisor could have read as the moment it heard of the stop. The clause only narrows: where no end time is given, the condition is not met and nobody starts. In the pilot the host's record always gave one.
+
+**Two more limits:**
+
+- **Where git ignores `.scratch/`, a new worktree has no tracker, and the procedure does not apply.** That is safe: no claim is found there, so nobody starts.
+- **A resume does not move `claimed_at`.** So nothing in the tracker shows that a worker was resumed already, and only the word "once" guards against a second resume.

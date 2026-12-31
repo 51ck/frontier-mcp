@@ -309,8 +309,9 @@ can**, once, where it was, shared checkout or not. This needs no permission. Lea
 - No session was kept, or the resume was refused because the session is gone.
 - Your environment reports that the job ended and nothing of it runs. Silence or an old claim is no report.
 - The worktree was made for this worker alone, and you know of no change there by others.
-- The Ticket is `claimed` under the worker's `by`, with a `claimed_at` before the worker's end. Your own
-  claim below moves it, so a second report of the same stop starts nobody.
+- The Ticket is `claimed` under the worker's `by`, with a `claimed_at` before the end time your environment
+  gives for the worker; the time of a report is none. Your own claim below moves `claimed_at`, so a second
+  report of the same stop starts nobody.
 
 Look at its commits and its staged, unstaged and untracked files, and change nothing. Then claim the Ticket
 again under the same `by`, with a `comment` in that call: what is done, what is left and where the work is.
@@ -321,7 +322,7 @@ without claiming.
 **In any other case leave the claim and the files as they are**, also when a resumed or new worker stops. Go
 on with other Tickets, and name this one and the reason in the final report.
 
-## Correcting the text
+### Correcting the text
 
 When a decision makes a sentence of a Ticket wrong, correct the sentence. A comment alone leaves it
 standing for the next reader. **Do it only for what the user said or what you verified yourself.** If you
