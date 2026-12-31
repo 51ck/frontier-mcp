@@ -739,8 +739,7 @@ Rendering rules that are load-bearing, not cosmetic:
   renders it as any other. A line without a marker is not changed. Markdown shows `<\!--` as `<!--`, but
   not in a code span, where the backslash stays visible: the accepted cost, since the pointer links to
   its Ticket. The reader does not tell the block's own closer from one in a pointer instead, because that
-  was tried in `abf01c5` and deleted hand-written lines, whose shape no rule tells safely from the
-  server's. A Map damaged before this keeps its stranded lines, plus those its next refresh strands, and
+  was built once and deleted hand-written lines, whose shape no rule tells safely from the server's. A Map damaged before this keeps its stranded lines, plus those its next refresh strands, and
   then stops growing; no refresh removes them.
 - **A missing storage directory explains itself; an empty one does not** (T105). Only when
   `.scratch/` does not exist, `list_efforts` returns four lines: the root line suffixed

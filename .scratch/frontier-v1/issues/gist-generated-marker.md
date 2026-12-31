@@ -90,9 +90,9 @@ Measured on `95c7f61`: 18 forms in the name, title and gist or reason, and those
 
 The next refresh still ends at the raw closer in the old line, so it strands what follows that closer one last time. The block it writes is clean, and every later refresh leaves the file byte-identical. No refresh removes the stranded lines, and in Out of scope they go on being read as hand-ruled items.
 
-By hand, after one refresh on the fixed version: find the first closer that starts a line, and delete what follows it up to the end of the section, keeping real hand-ruled bullets. Done before that refresh, the raw closer in the old line would strand its tail again.
+By hand, after one refresh on the fixed version: the first closer after the opener that starts a line is the block's own, so keep it and delete only the rest of a pointer behind it on that line. Elsewhere in the section delete only what is stranded: a closer with the rest of a pointer behind it, and a repeat of a pointer the block already holds. Every other line stays. Done before that refresh, the raw closer in the old line would strand its tail again; and without the block's own closer, a hand-written line below it would fall inside the block and go at the next refresh.
 
-Healing them in the reader was tried in `abf01c5` and taken out: it deleted hand-written lines. The comments below hold the three decisions. No Ticket in this repository holds a marker in its name, title, gist or reason in a form that did harm, so nothing here needs it.
+Healing them in the reader was built once and taken out: it deleted hand-written lines. The comments below hold the three decisions. No Ticket in this repository holds a marker in its name, title, gist or reason in a form that did harm, so nothing here needs it.
 
 ### Criteria
 
@@ -108,14 +108,14 @@ This is the rule of `frontier-v1.raw-text-lines`: stored text stays as the calle
 
 **The triage decision changed after review: the text is left alone and the reader is fixed.** This replaces "neutralize" in the comment above. "Do not refuse" stands, for the reasons given there.
 
-The first build, `308c787`, wrote the marker's `<!--` as `<\!--` in the pointer line. An independent review failed it: Markdown drops that backslash only outside a code span, and a gist that names a marker will most likely put it in backticks, so the Map showed a backslash nobody wrote. The fault is on the reading side. The server writes its own closer alone on a line, and a pointer is always one line that opens with `- [`, so the reader can tell the two apart and the text needs no change. The escape is out again.
+The first build wrote the marker's `<!--` as `<\!--` in the pointer line. An independent review failed it: Markdown drops that backslash only outside a code span, and a gist that names a marker will most likely put it in backticks, so the Map showed a backslash nobody wrote. The fault is on the reading side. The server writes its own closer alone on a line, and a pointer is always one line that opens with `- [`, so the reader can tell the two apart and the text needs no change. The escape is out again.
 
 The review's two minor findings went with it. `AGENTS.md` no longer says that every tool result keeps the exact text, which was wrong for a gist holding a line break or a tab. The test that created a filename with `<` and `>`, which Windows does not allow, is gone.
 
 **Three decisions, the last one stands.**
 
-1. Neutralize the marker in the pointer line, do not refuse it. Built in `308c787`. Review failed it because the backslash shows inside a code span.
-2. Leave the text alone and let the reader tell the block's own closer from one in a pointer. Built in `abf01c5`. Review failed it by running it: a refresh or a `rule_out` deleted a hand-written bullet shaped like a pointer, which `95c7f61` keeps; the Ticket in `issues/.md`, whose pointer has no name, was missed, so its Map still grew; and text behind the block's own closer left a second copy of a pointer.
+1. Neutralize the marker in the pointer line, do not refuse it. Built, and review failed it because the backslash shows inside a code span.
+2. Leave the text alone and let the reader tell the block's own closer from one in a pointer. Built, and review failed it by running it: a refresh or a `rule_out` deleted a hand-written bullet shaped like a pointer, which `95c7f61` keeps; the Ticket in `issues/.md`, whose pointer has no name, was missed, so its Map still grew; and text behind the block's own closer left a second copy of a pointer.
 3. Back to the first, with its cost accepted. Telling the server's lines from a person's by their shape cannot be made safe, and losing a person's line is worse than the defect fixed here. The escape is one replacement, covers every pointer whatever its name, touches no hand-written text, and an older server reads the result correctly too.
 
 The cost: in a code span the Map shows `<\!--`. The Map is a derived view, the pointer links to its Ticket, and the Ticket keeps the exact text. Damaged Maps are not healed; they stop growing.
