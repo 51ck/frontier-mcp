@@ -453,7 +453,8 @@ Keep the auth token in memory between requests.
 
 Only `frontier`, `title` and `status` are required. Body shape follows whichever skill produced the Ticket: Problem / Done when / acceptance criteria for
 `build`, `## Question` / `## Acceptance criteria` / `## Answer` for `decision`. Comments append at the
-bottom under `## Comments`. `update_ticket` `add_criteria` appends `- [ ] <text>` lines after the
+end of the `## Comments` section, or in a new one at the bottom; an example of `## Comments` in a closed
+code fence is not that section, so a comment goes to the real one below it. `update_ticket` `add_criteria` appends `- [ ] <text>` lines after the
 last checkbox of the `## Acceptance criteria` section, into that section when it has none, else after
 the last checkbox of the first section holding one, never in `## Answer` or `## Comments`; with none
 of these it adds `## Acceptance criteria` above those two. A `##` line inside a code fence starts no
@@ -479,10 +480,15 @@ Every line of the old answer opens with `> `, or `>` when it is empty, and is ot
 the lines of a reason or a gist after its first. So nothing in them counts as a heading or a criterion,
 and the next `resolve` deletes none of it. By hand, move the old answer the same way.
 
-The answer is the text below a line `## Answer`, spelled so, up to the next `##` line; `## answer` or
-`## Answer ##` is a section `resolve` and `reopen` leave alone. A `##` line inside a code fence is neither.
-If a fence in the body is not closed properly, `reopen` may move more than the answer, never less than the
-next `resolve` would replace.
+The answer is the text below a line `## Answer`, spelled so and outside a closed code fence; `## answer`
+or `## Answer ##` is a section `resolve` and `reopen` leave alone. The two find its end differently:
+
+- `reopen` moves everything up to the next `##` line outside a closed code fence, so a `##` line in an
+  example moves with the answer. If a fence in the body is not closed properly, it may move more than the
+  answer, never less than the next `resolve` would replace.
+- `resolve` over a stored answer replaces it up to the next `##` line, inside a code fence or not. If the old
+  answer holds such a line in a fence, the rest of it stays in the body below the new answer. `reopen` first
+  to keep the old answer whole.
 
 ### Status
 

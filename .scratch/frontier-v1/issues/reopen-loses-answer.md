@@ -36,7 +36,7 @@ The builder of `resolve-says-replaced` suggests the first: `reopen` already arch
 - [x] A reopen of a resolved Ticket moves the whole text under `## Answer` into its archive comment, below the old gist, and leaves no `## Answer` section behind
 - [x] Resolve, reopen and resolve again with a new answer keeps the first answer readable in the file, in an LF, a CRLF and a mixed body
 - [x] An archived answer that holds `###` headings, code fences or a line that looks like a section heading neither splits the comment log nor is lost by a later write
-- [x] A reopen of a Ticket without an answer, and of a dropped one, writes what it wrote before
+- [x] A reopen archives whatever closed the Ticket, so a dropped one's answer and gist too; where there is no answer and no such leftover, one-line values are written as before
 - [x] The contract in AGENTS.md and the tracker reference says what a reopen does with the answer
 
 ## Answer
@@ -54,6 +54,7 @@ What is not kept byte for byte:
 
 - Each quoted line gets `> `, or `>` alone when it is empty. Taking that off gives the line back.
 - Blank lines around the answer are left out.
+- Spaces around a gist of several lines are trimmed, as the reader trims every stored gist, so its first line can lose its indentation; accepted.
 - The heading of the section moved first gives way to `Previous answer:`. A second `## Answer` keeps its heading in the quote.
 - In a body that mixes line endings, the last line of the answer can take the ending of the text put below it.
 
