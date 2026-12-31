@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 29. To check a vendored copy of this text, compare this number with the one in
+Tracker doc revision 30. To check a vendored copy of this text, compare this number with the one in
 the `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale. The short `issue-tracker.md` a session opens has no revision line and is not a copy of this.
 
@@ -106,7 +106,7 @@ takes keys of your choosing.
 | reopen closed work | `update_ticket` with `reopen` |
 | release a stale claim | `update_ticket` with `{ release: true }` |
 | edit the Map | `edit_map` |
-| write or read the Spec | `spec` |
+| publish, write or read a Spec | `spec`. A Spec has no label and no status. Write neither, even where a skill asks for `ready-for-agent` |
 
 ### Names and references
 

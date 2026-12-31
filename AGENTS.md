@@ -1166,6 +1166,9 @@ The tracker document is two files, both in the package:
   without them it was false or unsafe: read a file when no tool shows it, since a file without the marker
   is not served, and edit by hand only while no other session writes, since a hand edit has no revision
   check.
+  Its row for a spec says to publish one with `spec` and to write no label and no status: `/to-spec` asks
+  for `ready-for-agent`, and its sessions open this file and not the reference. The wording was counted in
+  `frontier-v1.spec-no-label`.
 - `docs/agents/issue-tracker-reference.md` is the full text, and what `frontier://tracker-doc` serves.
   The short file points to it by that resource and by its raw GitHub address on `master`, never by a
   relative path: a consumer copies the short file alone, and a session without the server cannot open a

@@ -30,21 +30,21 @@ hand: `[x]`, `status: open`/`resolved`, `triage`, `answer_gist: "one line"`, `##
 | Skill says | Call |
 | --- | --- |
 | publish to the issue tracker | `create_tickets`, a breakdown in one call; `blocked_by` takes names |
-| fetch the relevant ticket | `get_tickets` |
+| fetch the ticket | `get_tickets` |
 | what is done, decided or blocked | `get_board` |
 | comment, apply a triage label | `update_ticket` with `comment` or `triage` |
-| write or read the spec | `spec` |
+| publish or read a spec | `spec`. It has no label and no status: write neither, even if asked for `ready-for-agent` |
 
 ## Wayfinding operations
 
-The **map** is an Effort's `map.md`, with one child Ticket per question.
+The **map** is an Effort's `map.md`, with a child Ticket per question.
 
-- **Map**: `edit_map`. Decisions so far is generated from the resolved Tickets; never write it.
+- **Map**: `edit_map`. Decisions so far is generated; never write it.
 - **Child ticket**: `create_tickets` with `kind: decision` and `type` `research`, `prototype`,
-  `grilling` or `task`, the question in the body.
-- **Blocking**: `blocked_by`. **Frontier**: the `>` marks. **Claim**: as above.
-- **Resolve**: `update_ticket` with `resolve: { answer, answer_gist }`.
-- **Rule out of scope**: `update_ticket` with `drop`.
+  `grilling` or `task`, question in the body.
+- **Blocking**: `blocked_by`. **Frontier**: the `>` marks.
+- **Resolve**: `update_ticket` with `resolve: { answer, answer_gist }`;
+  **rule out of scope**: `drop`.
 
 ## Without the server
 
