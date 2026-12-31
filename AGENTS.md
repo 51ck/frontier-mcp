@@ -731,23 +731,17 @@ Rendering rules that are load-bearing, not cosmetic:
   included, folded to one space, a control character left in either, or in its name, is quoted by
   `onOneLine`, and its link percent-encodes one, so a multi-line one can neither be read back as a
   hand-ruled item nor split the section.
-  A GENERATED marker in that text is neither refused nor escaped (`frontier-v1.gist-generated-marker`):
-  a refusal would fail a lifecycle write over a derived view, and an escape shows inside a code span.
-  The reader tells it apart instead. `locateBlock` in `header-doc.ts` is the one definition of where a
-  block ends, asked by the refresh, every section write and every read: at the first closer, unless
-  that one stands in the text of a pointer line; then at the first closer alone on its line, as the
-  server writes it.
-  - It looks past the closer in a pointer only over lines that are the server's own: pointers, blank
-    lines, and what 4.2.0 and older stranded there at each refresh, a closer with the rest of a pointer
-    behind it and then repeats of pointers above. At any other line, which may be somebody's, the block
-    ends at the first closer as before. The first closer alone on its line, without that check, deleted
-    hand-written lines standing between two closers.
-  - Where a pointer holds a closer and text follows the block's own closer on its line, a refresh moves
-    that text to the next line. A Map none of whose pointers holds a closer is read and written as before.
-  - So the next refresh heals a Map an older version damaged. Old lines stay, and no longer grow, where the
-    text ended at its closer, where an older version has written a changed text since, where a `rule_out`
-    moved them above the block, or where a hand-written line stands among them. An older server beside this
-    one still ends the block at the first closer and damages it again.
+  A GENERATED marker on that line is neutralized, never refused (`frontier-v1.gist-generated-marker`):
+  every `<!--` that opens what `GENERATED_MARKER` in `header-doc.ts` matches, opener or closer, is
+  written `<\!--`. A closer would end the block there, and each refresh would strand what follows it.
+  It is done on the finished line, name, title and link included, because folding can make a marker of
+  text that was none, and in `map.md` alone: the Ticket keeps the text as given, and a tool result
+  renders it as any other. A line without a marker is not changed. Markdown shows `<\!--` as `<!--`, but
+  not in a code span, where the backslash stays visible: the accepted cost, since the pointer links to
+  its Ticket. The reader does not tell the block's own closer from one in a pointer instead, because that
+  was tried in `abf01c5` and deleted hand-written lines, whose shape no rule tells safely from the
+  server's. A Map damaged before this keeps its stranded lines, plus those its next refresh strands, and
+  then stops growing; no refresh removes them.
 - **A missing storage directory explains itself; an empty one does not** (T105). Only when
   `.scratch/` does not exist, `list_efforts` returns four lines: the root line suffixed
   `(resolved by <source>)`, `no tracker here`, a `start one` line naming real `create_tickets` /
