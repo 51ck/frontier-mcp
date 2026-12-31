@@ -60,6 +60,18 @@ const refusal = (old: string, problem: string) =>
   `Nothing was written: edit_text.0.old ${JSON.stringify(old)} ${problem}.`;
 
 const ABOVE = 'the text above ## Answer and ## Comments';
+const HEADING =
+  'Nothing was written: edit_text would add, move or hide a ## Answer or ## Comments.';
+/** The refusal of a call that would change a line no edit may, by what it finds there and what stood. */
+const fixed = (found: string | undefined, stood: string | undefined) => {
+  const [now, was] = [found, stood].map(line =>
+    line === undefined ? 'nothing' : JSON.stringify(line),
+  );
+  return (
+    `Nothing was written: edit_text would leave ${now} where ${was} stands; it adds, removes and ` +
+    'changes no checkbox, ticked criterion, code fence or line opening HTML.'
+  );
+};
 
 // Blank lines at both edges, trailing spaces and tabs: what other body writes tidy up.
 const stale = (eol: string) =>
@@ -164,15 +176,11 @@ describe('edit_text', () => {
     expect(await body()).toBe('\none two three\n');
   });
 
-  it('takes two edits that are right only together', async () => {
-    const { body, update } = await oneTicket('\nRun:\npnpm test\nThen:\n\n- [ ] Passes\n');
-    await update({
-      edit_text: [
-        { old: 'Run:\n', new: 'Run:\n```\n' },
-        { old: 'Then:', new: '```\nThen:' },
-      ],
-    });
-    expect(await body()).toBe('\nRun:\n```\npnpm test\n```\nThen:\n\n- [ ] Passes\n');
+  it('edits a text of 150,000 headings', async () => {
+    const headings = '## Part\n'.repeat(150_000);
+    const { body, update } = await oneTicket(`\nIntro.\n\n${headings}`);
+    await update(edit('Intro', 'Outro'));
+    expect(await body()).toBe(`\nOutro.\n\n${headings}`);
   });
 });
 
@@ -192,7 +200,12 @@ describe('an edit_text passage that does not fit is refused, and nothing is writ
       'X',
       `is not in ${ABOVE}; it is matched exactly, line breaks included`,
     ],
-    ['found twice', 'Use', 'X', `stands 2 times in ${ABOVE}; pass a longer one that stands once`],
+    [
+      'found twice',
+      'Use',
+      'X',
+      `stands more than once in ${ABOVE}; pass a longer one that stands once`,
+    ],
     [
       'in the answer',
       'Old way',
@@ -219,35 +232,22 @@ describe('an edit_text passage that does not fit is refused, and nothing is writ
 
   it('counts passages that overlap each other', async () => {
     const { refused } = await oneTicket('\nababa\n');
-    expect(await refused(edit('aba', 'X'))).toContain('stands 2 times');
+    expect(await refused(edit('aba', 'X'))).toContain('stands more than once');
   });
 
-  it('overlapping another of the call', async () => {
+  it.each([
+    ['overlapping another', 'alpha beta', 'A', 'beta gamma', 'B'],
+    // Repeated, the call would undo itself.
+    ['standing in the new of another', 'alpha', 'gamma', 'gamma', 'alpha'],
+  ])('%s', async (_name, first, firstNew, second, secondNew) => {
     const { refused } = await oneTicket('\nalpha beta gamma\n');
-    const overlapping = [
-      { old: 'alpha beta', new: 'A' },
-      { old: 'beta gamma', new: 'B' },
+    const edits = [
+      { old: first, new: firstNew },
+      { old: second, new: secondNew },
     ];
-    expect(await refused({ edit_text: overlapping })).toBe(
-      'Nothing was written: edit_text.1.old "beta gamma" overlaps edit_text.0.old; pass the two as one edit.',
+    expect(await refused({ edit_text: edits })).toBe(
+      `Nothing was written: edit_text.0.old "${first}" overlaps edit_text.1.old or stands in its new; make the two one edit.`,
     );
-  });
-
-  it('standing in the new of another, which a repeated call would then find', async () => {
-    const { refused } = await oneTicket('\nStart A. Later B.\n');
-    const swap = [
-      { old: 'A.', new: 'B.' },
-      { old: 'B.', new: 'A.' },
-    ];
-    expect(await refused({ edit_text: swap })).toBe(
-      'Nothing was written: edit_text.0.old "A." stands in edit_text.1.new, so repeating the call could undo it; make the two one edit.',
-    );
-  });
-
-  it('starting or ending inside a CRLF line ending', async () => {
-    const { refused } = await oneTicket('\r\nOne.\r\nTwo.\nThree.\r\n');
-    expect(await refused(edit('One.\r', 'X'))).toContain('inside a CRLF line ending');
-    expect(await refused(edit('\nTwo.', 'X'))).toContain('inside a CRLF line ending');
   });
 
   it('beside one that fits, or beside other arguments that do', async () => {
@@ -294,7 +294,7 @@ describe('an edit_text passage that does not fit is refused, and nothing is writ
       edit('ORD-', '\ude00'),
       'edit_text.0.new: must not hold an unpaired surrogate',
     ],
-    ...['Fresh.\r```', 'Fresh.\r', '\0', '\u001b[1m', '\u0085'].map(
+    ...['Fresh.\r```', '\0', '\u001b[1m'].map(
       (value): [string, Record<string, unknown>, string] => [
         `${JSON.stringify(value)} in new`,
         edit('ORD-', value),
@@ -348,168 +348,61 @@ describe('a repeated edit_text call', () => {
   });
 });
 
-describe('a call that would fit the text it leaves', () => {
-  it('is refused, for a repeat would change the text again', async () => {
-    const { refused } = await oneTicket('\naab\n');
-    expect(await refused(edit('ab', 'b'))).toBe(
-      'Nothing was written: the edits of edit_text would fit the text they leave and change it ' +
-        'again if the call were repeated; pass longer passages.',
-    );
-  });
-
-  it('tells a passage apart by a longer old where its new stands for another reason', async () => {
-    const { body, refused, update } = await oneTicket('\nFirst stale. Then more.\n');
-    expect(await refused(edit('First', 'First stale.'))).toContain('pass a longer old');
-    await update(edit('First stale. Then', 'First stale. stale. Then'));
-    expect(await body()).toBe('\nFirst stale. stale. Then more.\n');
-  });
-});
-
-it('edits a text of 150,000 headings', async () => {
-  const headings = '## Part\n'.repeat(150_000);
-  const { body, update } = await oneTicket(`\nIntro.\n\n${headings}`);
-  await update(edit('Intro', 'Outro'));
-  expect(await body()).toBe(`\nOutro.\n\n${headings}`);
-});
-
-const MOVES =
-  'would change how the part below, which edit_text never changes, is read; ' +
-  'close each code fence, and keep the line break and the blank line above that part';
-const opensFence = (line: string) =>
-  `would leave a code fence that Markdown readers may close at different lines (${JSON.stringify(line)})`;
-
-describe('edit_text and the headings of the Answer and the comment log', () => {
-  const ADDS = 'would add a ## Answer or ## Comments heading to the text';
+describe('edit_text and the Answer and the comment log', () => {
   const text =
     '\nPlain.\n\n~~~\n## Comments\n~~~\n\nEnd.\n\n## Answer\n\nWhy.\n\n## Comments\n\n```\nran\n```\n';
 
   it.each([
-    ['a new Answer', 'Plain.', 'Plain.\n\n## Answer\n\nMine.', ADDS],
-    ['a new log', 'Plain.', '##\tComments  ', ADDS],
-    ['an example taken out of its fence', '~~~\n## Comments\n~~~', '## Comments', ADDS],
-    ['a fence never closed above a fenced one', 'Plain.', 'Plain.\n\n```', MOVES],
-    ['a fence never closed', 'End.', '~~~', opensFence('~~~')],
-    ['the line break above it alone', 'End.\n\n', 'End. ', MOVES],
-    ['the line break above it', 'End.\n\n', 'End.', MOVES],
-    ['text ending in ##', 'End.\n\n', '## ', MOVES],
-    ['a name a section read takes: ###', 'Plain.', '## Answer ###', ADDS],
-    ['a name a section read takes: case', 'Plain.', '## COMMENTS', ADDS],
-    ['one only a renderer takes: indented', 'Plain.', '  ## Answer', ADDS],
-    ['one only a renderer takes: underlined', 'Plain.', 'Answer\n---', ADDS],
-  ])('refuses %s', async (_name, old, replacement, problem) => {
+    ['a new Answer', 'Plain.', 'Plain.\n\n## Answer\n\nMine.'],
+    ['a new Answer, closed by ###', 'Plain.', '## Answer ###'],
+    ['a new log, in capitals', 'Plain.', '##\tCOMMENTS  '],
+    ['an example taken out of its fence', '~~~\n## Comments\n~~~', '## Comments'],
+    ['the line break above it', 'End.\n\n', 'End.'],
+  ])('refuses %s', async (_name, old, replacement) => {
     const { refused } = await oneTicket(text);
-    expect(await refused(edit(old, replacement))).toBe(
-      `Nothing was written: replacing edit_text.0.old ${JSON.stringify(old)} ${problem}.`,
-    );
+    expect(await refused(edit(old, replacement))).toBe(HEADING);
   });
 
-  it.each(['## Answer ###', '## answer', '##\tANSWER ##', '  ## Answer', 'Answer\n---'])(
-    'never reaches below %j, which one reader or another takes for the Answer',
-    async heading => {
-      const { refused } = await oneTicket(`\nPlain.\n\n${heading}\n\nWhy.\n\n## Comments\n\nHm.\n`);
-      expect(await refused(edit('Why.', 'X'))).toBe(
-        refusal(
-          'Why.',
-          `is not in ${ABOVE} but reaches into what is below, which edit_text never changes`,
-        ),
-      );
-    },
-  );
-
-  it.each([
-    ['```', 'a code fence that Markdown readers may close at different lines'],
-    ['  ```\nrun\n```', 'a code fence that Markdown readers may close at different lines'],
-    ['> ```\n> run\n> ```', 'a code fence that Markdown readers may close at different lines'],
-    ['<details>', 'HTML that can hide what follows it'],
-    ['<!-- open', 'HTML that can hide what follows it'],
-    ['one\rtwo', 'a carriage return that is not part of a line ending'],
-  ])('changes nothing from %j on, and still what stands above it', async (opening, holds) => {
-    const under = `\nAbove.\n\nNext.\n\n${opening}\n\nBelow.\n\n## Answer\n\nWhy.\n`;
-    const { body, refused, update } = await oneTicket(under);
-    const [line = ''] = opening.split('\n');
-    expect(await refused(edit('Below.', 'X'))).toBe(
-      refusal(
-        'Below.',
-        `reaches into the part that ${JSON.stringify(line)} stands in or above, which edit_text never changes: that line holds ${holds}`,
-      ),
-    );
-    await update(edit('Above.', 'Over it.'));
-    expect(await body()).toBe(under.replace('Above.', 'Over it.'));
-  });
-
-  it.each(['<details>', '<!-- open', '</div>', 'See <script> there.', '<b>'])(
-    'refuses HTML that could hide the Answer: %s',
-    async html => {
-      const { refused } = await oneTicket(text);
-      expect(await refused(edit('Plain.', html))).toBe(
-        `Nothing was written: replacing edit_text.0.old "Plain." would leave HTML that can hide what follows it (${JSON.stringify(html)}).`,
-      );
-    },
-  );
-
-  it('allows HTML that hides nothing', async () => {
-    const { body, update } = await oneTicket(text);
-    const html = 'Use `<details>`, Map<string, X>, <name> and <b>bold</b>. <!-- noted -->';
-    await update(edit('Plain.', html));
-    expect(await body()).toBe(text.replace('Plain.', html));
-  });
-
-  it('names the edit that does it, or all of them when none does alone', async () => {
+  it('refuses one that two edits form', async () => {
     const { refused } = await oneTicket(text);
-    const fine = { old: 'Plain', new: 'Simple' };
-    expect(await refused({ edit_text: [fine, { old: 'End.', new: '## Answer' }] })).toBe(
-      `Nothing was written: replacing edit_text.1.old "End." ${ADDS}.`,
-    );
     const halves = [
       { old: 'Plain', new: '## Ans' },
       { old: '.\n\n~~~', new: 'wer\n\n~~~' },
     ];
-    expect(await refused({ edit_text: halves })).toBe(
-      `Nothing was written: making edit_text.0, edit_text.1 together ${ADDS}.`,
-    );
-    // Two that are right only together are not blamed for two that are wrong only together.
-    const fence = [
-      { old: '\n\n~~~', new: '\n\n```\n~~~' },
-      { old: '~~~\n\nEnd', new: '~~~\n```\n\nEnd' },
-    ];
-    const other = await oneTicket('\nPlain.\n\n~~~\nran\n~~~\n\nEnd.\n\nOne. Two.\n');
-    const wrong = [
-      { old: 'One', new: '## Ans' },
-      { old: '. Two.', new: 'wer' },
-    ];
-    expect(await other.refused({ edit_text: [...fence, ...wrong] })).toBe(
-      `Nothing was written: making edit_text.2, edit_text.3 together ${ADDS}.`,
-    );
+    expect(await refused({ edit_text: halves })).toBe(HEADING);
   });
 
-  it('allows other headings and closed fences, an Answer in one included', async () => {
-    const { body, frontier, update } = await oneTicket(text);
-    const example = '## Shape\n\n```md\n## Answer\n\nSample.\n```';
-    await update(edit('Plain.', example));
-    expect(await body()).toBe(text.replace('Plain.', example));
-    const answer = await frontier.call('get_tickets', { ids: ['one'], sections: ['Answer'] });
-    expect(answer.split('\n').slice(3)).toEqual(['## Answer', '', 'Why.']);
+  it.each(['## Answer ###', '## answer', '##\tComments ##'])(
+    'never reaches below %j, which a section read takes for one of them',
+    async heading => {
+      const { refused } = await oneTicket(`\nPlain.\n\n${heading}\n\nWhy.\n\n## Comments\n\nHm.\n`);
+      expect(await refused(edit('Why.', 'X'))).toContain('but reaches into what is below');
+    },
+  );
+
+  it('renames and adds other headings', async () => {
+    const { body, update } = await oneTicket('\n## Shape\n\nPlain.\n\n## Answer\n\nWhy.\n');
+    await update(edit('Shape\n\nPlain.', 'Form\n\nPlain.\n\n### Answer\n\n## Answers\n\nMore.'));
+    expect(await body()).toBe(
+      '\n## Form\n\nPlain.\n\n### Answer\n\n## Answers\n\nMore.\n\n## Answer\n\nWhy.\n',
+    );
   });
 });
 
-describe('edit_text and criteria', () => {
-  const COUNT = 'would add or remove a checkbox; add_criteria adds a criterion';
-  const STATE = 'would change the state of a checkbox; tick checks one off';
-  const WORDING =
-    'would change the wording of a ticked criterion, which its tick says was verified';
-  const SHAPE =
-    'would change how a checkbox is read: its list marker, its indentation, the list it stands in or a line under it';
+describe('edit_text and the lines it leaves alone', () => {
   const text = [
     '',
     'Intro.',
-    '',
-    '## Acceptance criteria',
     '',
     '- [x] Numbers start with ORD-,',
     '  every one',
     '- [ ] Prints ORD- once',
     '- [ ] Exits 0',
     '',
+    '```sh',
+    'run',
+    '```',
+    '<details>',
     'Outro.',
     '',
     '## Comments',
@@ -522,119 +415,51 @@ describe('edit_text and criteria', () => {
     ['part of the line', 'Prints ORD- once', 'Prints SD- twice'],
     ['the whole line, checkbox included', '- [ ] Prints ORD- once', '- [ ] Prints SD- twice'],
     ['several at once', '- [ ] Prints ORD- once\n- [ ] Exits 0', '- [ ] A\n  wrapped\n- [ ] B'],
-    [
-      'text around a ticked one left as it is',
-      'criteria\n\n- [x] Numbers',
-      'criteria\n\nAll:\n\n- [x] Numbers',
-    ],
-  ])('changes the wording of an unticked one: %s', async (_name, old, replacement) => {
+  ])('changes the wording of an unticked criterion: %s', async (_name, old, replacement) => {
     const { body, update } = await oneTicket(text);
     await update(edit(old, replacement));
     expect(await body()).toBe(text.replace(old, () => replacement));
   });
 
+  const TICKED = '- [x] Numbers start with ORD-,';
   it.each([
-    ['one added', 'Exits 0', 'Exits 0\n- [ ] New', COUNT],
-    ['one added in prose', 'Intro.', '* [x] Intro', COUNT],
-    ['one deleted', '- [ ] Exits 0\n', '', COUNT],
-    ['one made a plain item', '- [ ] Exits', '- Exits', COUNT],
-    ['one joined to the line above', 'once\n- [ ]', 'once - [ ]', COUNT],
-    ['one hidden in a code fence', '- [ ] Exits 0', '```\n- [ ] Exits 0\n```', COUNT],
-    ['those below hidden by a fence never closed', 'Outro.', '````', opensFence('````')],
-    ['one ticked', '[ ] Exits', '[x] Exits', STATE],
-    ['one unticked', '- [x] Numbers', '- [ ] Numbers', STATE],
-    [
-      'two swapped with their ticks',
-      '- [x] Numbers start with ORD-,\n  every one\n- [ ] Prints ORD- once',
-      '- [ ] Prints ORD- once\n- [x] Numbers start with ORD-,\n  every one',
-      STATE,
-    ],
-    ['a ticked one reworded', 'Numbers start with ORD-', 'Numbers start with SD-', WORDING],
-    ['the case of a ticked one', 'every one', 'EVERY one', WORDING],
-    ['a line added to a ticked one', 'every one\n', 'every one\n  and more\n', WORDING],
-    ['a ticked one wrapped otherwise', 'ORD-,\n  every one', 'ORD-, every one', WORDING],
-    ['an unindented line added to a ticked one', 'every one\n', 'every one\nor two\n', WORDING],
-    ['another bullet', '- [ ] Exits 0', '* [ ] Exits 0', SHAPE],
-    ['another indentation', '- [ ] Exits 0', '  - [ ] Exits 0', SHAPE],
-    ['one emptied', '- [ ] Exits 0', '- [ ] ', SHAPE],
-    ['one made a heading', 'Exits 0\n', 'Exits 0\n  ---\n', SHAPE],
-  ])('refuses %s', async (_name, old, replacement, problem) => {
+    ['a criterion added', 'Exits 0', 'Exits 0\n- [ ] New', '- [ ]', '```sh'],
+    ['a numbered one added in prose', 'Intro.', '1. [x] Intro', '1. [x] Intro', TICKED],
+    ['one deleted', '- [ ] Exits 0\n', '', '```sh', '- [ ]'],
+    ['one made a plain item', '- [ ] Exits', '- Exits', '```sh', '- [ ]'],
+    ['one with another bullet', '- [ ] Exits', '+ [ ] Exits', '+ [ ]', '- [ ]'],
+    ['one ticked', '[ ] Exits', '[x] Exits', '- [x] Exits 0', '- [ ]'],
+    ['one unticked', '- [x] Numbers', '- [ ] Numbers', '- [ ]', TICKED],
+    ['a ticked one reworded', 'with ORD-,', 'with SD-,', '- [x] Numbers start with SD-,', TICKED],
+    ['a line added to it', 'every one\n', 'every one\nand more\n', 'and more', '- [ ]'],
+    ['a code block added', 'Intro.', '```\nIntro.\n```', '```', TICKED],
+    ['a fence never closed', 'Outro.', '~~~\nOutro.', '~~~', undefined],
+    ['a code block removed', '```sh\nrun\n```\n', '', '<details', '```sh'],
+    ['HTML added', 'Intro.', '<details>\nIntro.', '<details', TICKED],
+    ['a comment opened', 'Intro.', '<!-- Intro.', '<!', TICKED],
+    ['HTML removed', '<details>\n', '', undefined, '<details'],
+  ])('refuses %s', async (_name, old, replacement, found, stood) => {
     const { refused } = await oneTicket(text);
-    expect(await refused(edit(old, replacement))).toBe(
-      `Nothing was written: replacing edit_text.0.old ${JSON.stringify(old)} ${problem}.`,
-    );
+    expect(await refused(edit(old, replacement))).toBe(fixed(found, stood));
   });
 
   it.each([
     '+ [x] Verified.',
     '1. [x] Verified.',
-    '2) [X] Verified.',
-    '> - [x] Verified.',
-    '- - [x] Verified.',
+    '> - [X] Verified.',
     '- One\n  - [x] Verified.',
     '- [x] Check it\n  Verified.',
     '- [x] Check it\nVerified.',
-    '+ [x] Check it\nand this:\nVerified.',
-    '1. [x] Check it\n> - [ ] this\nVerified.',
-  ])('keeps a ticked item a renderer shows, to the end of its paragraph: %j', async item => {
-    const { refused } = await oneTicket(`\nIntro.\n\n${item}\n\nOutro.\n`);
-    expect(await refused(edit('Verified.', 'Changed.'))).toBe(
-      `Nothing was written: replacing edit_text.0.old "Verified." ${WORDING}.`,
-    );
-    if (!item.endsWith('] Verified.')) return;
-    const box = /\[[xX]\] Verified\./.exec(item)?.[0] ?? '';
-    expect(await refused(edit(box, '[ ] Verified.'))).toContain(STATE);
-    expect(await refused(edit(box, 'Verified.'))).toContain(COUNT);
+  ])('keeps the wording of a ticked item, unindented lines included: %j', async item => {
+    const { refused } = await oneTicket(`\n${item}\n\nOutro.\n`);
+    expect(await refused(edit('Verified.', 'Changed.'))).toContain('would leave "');
   });
 
-  it.each(['+ [ ] New', '3. [x] New', '> - [ ] New', '- [ ] New', '    - [x] New'])(
-    'refuses adding an item a renderer may show with a checkbox: %j',
-    async item => {
-      const { refused } = await oneTicket(text);
-      expect(await refused(edit('Intro.', item))).toContain(COUNT);
-    },
-  );
-
-  it('changes what stands right under a ticked item but in no reading in it', async () => {
-    const list = '\n- [x] Done.\n- [ ] Open.\n  - [ ] Nested.\n- Plain.\n\nOutro.\n';
-    const { body, update } = await oneTicket(list);
-    await update({
-      edit_text: [
-        { old: 'Open.', new: 'Still open,\n  as said.' },
-        { old: 'Nested.', new: 'Below it.' },
-        { old: 'Plain.', new: 'Simple.' },
-      ],
-    });
-    expect(await body()).toBe(
-      '\n- [x] Done.\n- [ ] Still open,\n  as said.\n  - [ ] Below it.\n- Simple.\n\nOutro.\n',
-    );
-  });
-
-  it.each([
-    ['equal', 'Exits 0'],
-    ['to a tick', '  EXITS   0 '],
-  ])('refuses two that tick cannot tell apart, %s', async (_name, wording) => {
+  it('refuses two criteria that tick cannot tell apart', async () => {
     const { refused } = await oneTicket(text);
-    expect(await refused(edit('Prints ORD- once', wording))).toBe(
-      'Nothing was written: replacing edit_text.0.old "Prints ORD- once" would leave two criteria ' +
-        'that tick cannot tell apart: "Exits 0".',
+    expect(await refused(edit('Prints ORD- once', '  EXITS   0'))).toBe(
+      'Nothing was written: edit_text would leave two criteria that tick cannot tell apart.',
     );
-  });
-
-  it('allows two that were alike before', async () => {
-    const twins = '\nIntro.\n\n- [ ] Same\n- [ ] Same\n';
-    const { body, update } = await oneTicket(twins);
-    await update(edit('Intro', 'Outro'));
-    expect(await body()).toBe(twins.replace('Intro', 'Outro'));
-  });
-
-  it('refuses one moved to another place by two edits', async () => {
-    const { refused } = await oneTicket(text);
-    const moved = [
-      { old: '- [ ] Exits 0\n', new: '' },
-      { old: 'Intro.', new: '- [ ] Exits 0' },
-    ];
-    expect(await refused({ edit_text: moved })).toContain(COUNT);
   });
 });
 
