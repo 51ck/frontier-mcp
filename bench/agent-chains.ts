@@ -35,8 +35,10 @@
  * Rules for whoever runs it, which the harness does not enforce, or not fully:
  *   - a new, empty `--out` for every run;
  *   - pin the client before the first run of a measurement: `claude` is a link to a
- *     version that updates itself, and runs on two versions cannot be joined. A
- *     directory first on PATH that holds a copy of that one binary is enough;
+ *     version that updates itself, and runs on two versions cannot be joined. On
+ *     macOS copy the whole `claude.app` the link leads into, and put a directory
+ *     with a link to the copy's binary first on PATH: the system kills a copy of
+ *     the binary alone. `claude --version` from that PATH shows whether it runs;
  *   - one run at a time, and none across a reset of the allowance;
  *   - a measurement that takes several runs is reported with every one of their
  *     directories, the ones that went badly too;
