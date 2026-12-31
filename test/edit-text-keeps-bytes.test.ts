@@ -16,6 +16,10 @@ const SEED = 20261231;
 const FENCE = '---\nfrontier: ticket\ntitle: One\nstatus: open\n---\n';
 const outcomes = { edited: 0, refused: 0 };
 
+/** Every ticked criterion with the indented lines below it, nested bullets included. */
+const tickedIn = (text: string) =>
+  text.match(/^[ \t]*[-*] \[x\][^\n]*(?:\n(?![ \t]*[-*] \[)[ \t]+[^\s][^\n]*)*/gm) ?? [];
+
 /** How many criteria a tick could match, as the refusal of one that matches none counts them. */
 function criteriaIn(error: string): number {
   const listed = /the criteria are: (.*?)(?: and (\d+) more)?$/s.exec(error);
@@ -29,7 +33,9 @@ it.each(Array.from({ length: WORKSPACES }, (_, index) => SEED + index * PER_WORK
     const cases = Array.from({ length: PER_WORKSPACE }, (_, index) => {
       const seed = firstSeed + index;
       const { pick, random, text, value } = generator(seed);
-      const body = text(20).replace(/- \[ \]/g, () => pick(['- [ ]', '- [x]', '+ [x]']));
+      const body = text(20)
+        .replace(/- \[ \]/g, () => pick(['- [ ]', '- [x]', '- [x]', '+ [x]']))
+        .replace(/^line/gm, () => pick(['line', '  - line']));
       const crlf = !/(?<!\r)\n/.test(body);
       const start = Math.floor(random() * body.length * 0.7);
       const old = body.slice(start, start + 1 + Math.floor(random() * 30));
@@ -75,6 +81,9 @@ it.each(Array.from({ length: WORKSPACES }, (_, index) => SEED + index * PER_WORK
       expect(after, shown).toBe(
         FENCE + body.slice(0, at) + asBody(replacement) + body.slice(at + asBody(old).length),
       );
+
+      expect(after, shown).not.toMatch(/\r(?!\n)/);
+      expect(tickedIn(after), shown).toEqual(tickedIn(body));
 
       // A section read returns the same, a tick finds as many criteria, and an answer and a comment land where they would have.
       const same = `${name}-same`;

@@ -815,7 +815,12 @@ function withEditedText(
   const { text } = applyPieces(body, pieces);
   const newEnd = endOfText(text);
   if (text.slice(newEnd) !== body.slice(end)) {
-    throw new TextNotEditable('edit_text', 'would add, move or hide a ## Answer or ## Comments');
+    const added = text.length - newEnd > body.length - end;
+    const [heading = ''] = (added ? text.slice(newEnd) : body.slice(end)).split(/\r?\n/, 1);
+    throw new TextNotEditable(
+      'edit_text',
+      `would ${added ? 'add' : 'move or hide'} the heading ${cut(heading)}`,
+    );
   }
   const was = fixedIn(body.slice(0, end));
   const now = fixedIn(text.slice(0, newEnd));
@@ -826,12 +831,17 @@ function withEditedText(
     const shown = (line: string | undefined) => (line === undefined ? 'nothing' : cut(line));
     throw new TextNotEditable(
       'edit_text',
-      `would leave ${shown(now[at])} where ${shown(was[at])} stands; it adds, removes and changes ` +
-        'no checkbox, ticked criterion, code fence or line opening HTML',
+      `would leave ${shown(now[at])} where ${shown(was[at])} stands; it changes no checkbox, ` +
+        'ticked criterion, code fence line or HTML tag',
     );
   }
-  if (twinCriteria(text) > twinCriteria(body)) {
-    throw new TextNotEditable('edit_text', 'would leave two criteria that tick cannot tell apart');
+  const before = twinCriteria(body);
+  for (const [twin, shown] of twinCriteria(text)) {
+    if (before.has(twin)) continue;
+    throw new TextNotEditable(
+      'edit_text',
+      `would leave two criteria ${cut(shown)} that tick cannot tell apart`,
+    );
   }
   return text;
 }
@@ -851,27 +861,39 @@ function endOfText(body: string): number {
 const LEAD = String.raw`^(?:[\s>]|[-*+](?=\s)|\d+[.)](?=\s))*`;
 const FENCE_LINE = new RegExp(`${LEAD}(?:\`{3}|~{3})`);
 const ITEM = /^[\s>]*(?:[-*+]|\d+[.)])\s/;
-/** A list item's checkbox, and a tag or comment opening a line. */
-const MARKS = new RegExp(String.raw`${LEAD}(?:[-*+]|\d+[.)])\s*\[[ xX]\]|^[\s>]*</?[!?\w]+`, 'g');
+/** A list item's checkbox, or a tag or comment opening a line. */
+const MARK = new RegExp(String.raw`${LEAD}(?:[-*+]|\d+[.)])\s*\[[ x]\]|^[\s>]*</?[a-z!?]\w*`, 'i');
+const HTML_END = /<\/[a-z]\w*|-->/gi;
 
 /**
  * What no edit may change, in order: each line of a code fence and of a ticked
- * item, up to the next blank line or list item, and the {@link MARKS} of others.
+ * item, up to the next blank line or a list item that `tick` does not take for
+ * part of it, the {@link MARK} of others, and, below a first tag or comment
+ * that opens a line, what may close it.
  */
 function fixedIn(text: string): readonly string[] {
   let ticked = false;
+  let html = false;
   return text.split('\n').flatMap(line => {
-    const marks = line.match(MARKS) ?? [];
-    if (line.trim() === '' || ITEM.test(line)) ticked = false;
-    if (/\[[xX]\]$/.test(marks[0] ?? '')) ticked = true;
-    return ticked || FENCE_LINE.test(line) ? [line] : marks;
+    const mark = MARK.exec(line)?.[0] ?? '';
+    if (line.trim() === '' || (ITEM.test(line) && !isCriterionContinuation(line))) ticked = false;
+    if (/\[x\]$/i.test(mark)) ticked = true;
+    if (mark.includes('<')) html = true;
+    if (ticked || FENCE_LINE.test(line)) return [line];
+    return (mark === '' ? [] : [mark]).concat((html && line.match(HTML_END)) || []);
   });
 }
 
-/** How many criteria have the wording of one before them, as {@link withTicks} compares them. */
-function twinCriteria(body: string): number {
-  const texts = findCriteria(body.split('\n')).map(({ text }) => text);
-  return texts.length - new Set(texts).size;
+/** Each criterion worded like one before it, as {@link withTicks} compares them, by its wording and count. */
+function twinCriteria(body: string): Map<string, string> {
+  const counts = new Map<string, number>();
+  const twins = new Map<string, string>();
+  for (const { text, shown } of findCriteria(body.split('\n'))) {
+    const count = (counts.get(text) ?? 0) + 1;
+    counts.set(text, count);
+    if (count > 1) twins.set(`${String(count)} ${text}`, shown);
+  }
+  return twins;
 }
 
 function cut(text: string): string {
@@ -917,6 +939,10 @@ function passage(body: string, limit: number, edit: TextEdit, index: number): Pi
       `stands in ${where} only inside its new, so this edit may have been made before; ` +
         'if it was not, pass a longer old, which tells the two apart',
     );
+  }
+  const parts = (at: number) => body[at - 1] === '\r' && body[at] === '\n';
+  if (parts(end) || (parts(start) && !edit.new.startsWith('\n'))) {
+    throw refuse(String.raw`would part the \r and the \n of a line break; take in both or neither`);
   }
   return { start, end, text: edit.new };
 }

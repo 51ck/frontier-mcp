@@ -906,20 +906,26 @@ Write rules, equally load-bearing:
   - **It guards against an agent's slip, not an attacker**, who could edit the file by hand. So it compares
     lines and reads no Markdown (`withEditedText` in `serialize.ts`). A scanner that followed every Markdown
     reader was built and dropped: 600 lines nobody could keep right.
-  - **The finished text is judged**: everything from the Answer or the log on is the same, and so is the
-    sequence of code fence lines, checkboxes with their marker, indentation and state, lines opening with a
-    tag or comment, and ticked items up to the next blank line or list item. So an unticked criterion and an
-    ordinary heading may be reworded, and a code block, balanced or not, is neither added nor removed. No two
-    criteria may become alike to `tick`. The refusal shows the first line that differs, and what stood there.
+  - **The finished text is judged**: everything from the Answer or the log on is the same, and above it so
+    is the sequence of code fence lines, checkboxes with their marker, indentation and state, the name of a
+    tag or the `<!` that opens a line, any closing tag or `-->` from the first of those on, and the lines
+    of ticked items. A ticked item runs to the next blank line, or to a list item that `tick` does not take
+    for part of it (`isCriterionContinuation`). A code block, balanced or not, is neither added nor removed,
+    and no two criteria may become alike to `tick`. The refusal shows the first line that differs and what
+    stood there, or the heading or the criterion.
+  - **All else may change**, an unticked criterion's wording and an ordinary heading included, and nothing
+    is promised about how the text renders: an indented `## Answer`, a tag opened in the middle of a line
+    and a list item that ends up under another one are not noticed.
   - **Every `old` is matched against the stored text**, exactly, and must stand there once. Two may not
     overlap, nor may one stand in another's `new`: repeated, such a call could undo itself. In a CRLF body
-    the values take its line endings. An empty `new` deletes; a control character in it, a lone `\r` among
-    them, is refused at input.
+    the values take its line endings; in a mixed one an edit that would part a `\r\n` is refused. An empty
+    `new` deletes; a control character in it, a lone `\r` among them, is refused at input.
   - **It is applied before everything else in the call**, so a `tick` names a criterion by its new wording.
     One refusal, of an edit or of another argument, writes nothing. Alone it changes no other byte of the
     file, the blank lines at the body's edges included.
-  - **A repeated edit is refused, never reported as done**, because the server cannot tell it from one that
-    never fitted. The refusal says that `new` stands there already, or that `old` stands only inside it.
+  - **A repeated edit whose `old` is gone, or stands only inside its `new`, is refused**, never reported as
+    done, because the server cannot tell it from one that never fitted; the refusal says what stands there.
+    One whose `new` forms its `old` again with the text beside it (`ab` to `b` in `aab`) is made again.
   - The old wording is not copied into the log, and the result says nothing of the edit.
   - **When to use it stands in the argument's description alone**, since the server cannot check where a
     change comes from: only for what the user said or the agent verified; a doubt is a comment and a
@@ -930,8 +936,8 @@ Write rules, equally load-bearing:
     exports the interface; without it a call with `edit_text` is refused before anything is written, or
     a driver written before it would drop the edit and report success.
   - `test/edit-text-keeps-bytes.test.ts` holds over 500 generated bodies and edits that no byte outside the
-    passage changes, that a refusal writes nothing, and that a section read, a tick, a resolve and a comment
-    find what they find in the unedited Ticket.
+    passage changes, that no ticked criterion does, that a refusal writes nothing, and that a section read,
+    a tick, a resolve and a comment find what they find in the unedited Ticket.
 - **A reopen archives whatever closed the Ticket, and the resolve after it deletes nothing**
   (`frontier-v1.reopen-loses-answer`). For any body, reason and gist, no non-blank line of the body, the
   reason, the gist or the `dropped_reason` is gone after a reopen and a resolve with a new answer; it may

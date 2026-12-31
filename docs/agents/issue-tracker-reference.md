@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 34. To check a vendored copy of this text, compare this number with the one in
+Tracker doc revision 35. To check a vendored copy of this text, compare this number with the one in
 the `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale. The short `issue-tracker.md` a session opens has no revision line and is not a copy of this.
 
@@ -319,12 +319,15 @@ update_ticket { id: "order-numbers", edit_text: [{ old: "start with ORD-", new: 
 text. It works in every Status, is applied before the other arguments of the call, so `tick` names a
 criterion by its new wording, and changes no other byte of the file.
 
-It guards against slips. The answer, the comment log, checkboxes and their state, ticked criteria, code
-fence lines and lines opening with an HTML tag or comment stay as they are; an unticked criterion may be
-reworded. The old wording is not kept: put it in a `comment` of the same call if it matters.
+It guards against slips by comparing lines. The answer and the comment log stay as they are, and above them
+so do checkboxes and their state, ticked criteria with the indented lines and bullets below them, code fence
+lines, the names of HTML tags and the `<!` of comments that open a line, and what closes either. Other text
+may change, the wording of an unticked criterion included; how the result renders is not checked. The old
+wording is not kept: put it in a `comment` of the same call if it matters.
 
-One refusal writes nothing of the call. It opens with `Nothing was written:` and names the edit, counted
-from 0, or the line that would change:
+One refusal writes nothing of the call. An empty `old`, or a control character in `new`, fails as an
+`Input validation error`. Every other refusal of an edit opens with `Nothing was written:` and names the
+edit, counted from 0, or the line, heading or criterion in question:
 
 | Refusal | What to do |
 | --- | --- |
@@ -335,9 +338,10 @@ from 0, or the line that would change:
 | `… but reaches into what is below, which edit_text never changes` | leave the answer and the log as they are; `comment` or `resolve` |
 | `overlaps edit_text.1.old or stands in its new` | pass the two as one edit |
 | `equals its new` | nothing to change |
-| `would add, move or hide a ## Answer or ## Comments` | keep such headings, and the line break above them, out of the edit |
+| `would part the \r and the \n of a line break` | leave the line break out of `old`, or take in the end of the line above it |
+| `would add the heading "## Answer"`, or `move or hide` it | keep such headings, and the line break above them, out of the edit |
 | `would leave "…" where "…" stands` | leave that line as it is; `add_criteria` adds a criterion and `tick` checks one off |
-| `would leave two criteria that tick cannot tell apart` | word them differently |
+| `would leave two criteria "…" that tick cannot tell apart` | word them differently |
 
 Without the server, correct the sentence in the file under the same rules.
 
