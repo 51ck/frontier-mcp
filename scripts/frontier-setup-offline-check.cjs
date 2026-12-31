@@ -34,6 +34,7 @@ async function main() {
     windowsShimCheck();
     if (POSIX) posixQuotingCheck();
     await doctorCheck(temporary);
+    await codexProjectCheck(temporary);
     await claudeShadowCheck(temporary);
     if (POSIX) await claudeApplyCheck(temporary);
     process.stdout.write(
@@ -115,9 +116,13 @@ async function doctorCheck(temporary) {
   let report = await testing.doctor(nested, environment, process.platform);
   assert.equal(report.failed, true, report.text);
   assert.match(report.text, new RegExp(`Repository: ${escape(agentsOnly)}`));
-  assert.match(report.text, /declares frontier; Claude Code and Cursor do not read this path/);
+  assert.match(
+    report.text,
+    /declares frontier; Claude Code, Cursor and Codex do not read this path/,
+  );
   assert.match(report.text, /Claude Code \(installed\): no file checked here declares frontier/);
-  assert.match(report.text, /Codex project scope: not verified/);
+  assert.match(report.text, /Codex project: .*config\.toml — absent; read by Codex/);
+  assert.doesNotMatch(report.text, /not verified/);
   assert.doesNotMatch(report.text, /read by none/);
 
   // A real .mcp.json copy beside .agents/mcp.json is fine for Claude Code.
@@ -174,10 +179,7 @@ async function doctorCheck(temporary) {
     '[mcp_servers.frontier]\ncommand = "npx"\n',
   );
   report = await run(await repository({ '.agents/mcp.json': declaring, '.mcp.json': declaring }));
-  assert.match(
-    report.text,
-    /Codex \(not on PATH\): frontier declared in user scope \(user scope only; project scope not verified\)/,
-  );
+  assert.match(report.text, /Codex \(not on PATH\): frontier declared in user scope\n/);
 
   // No repo-level declaration and nothing broken is not a failure.
   report = await run(await repository({}));
@@ -215,9 +217,16 @@ async function doctorCheck(temporary) {
     envOnly: '[mcp_servers.frontier.env]\nFOO = "x"\n',
     argsOnly: '[mcp_servers.frontier]\nargs = ["-y"]\n',
   };
+  // Where the line scan loses the file it says so instead of guessing.
+  const codexUnknown = {
+    multiLineInline: 'mcp_servers = {\n  frontier = { command = "npx" }\n}\n',
+    unclosedHeader: '[mcp_servers.frontier\n',
+    unclosedString: 'notes = """\n[mcp_servers.frontier]\ncommand = "npx"\n',
+    unknownEscape: '["mcp\\U0000005fservers".frontier]\ncommand = "npx"\n',
+  };
   const codexRoot = await repository({});
   const codexReports = await Promise.all(
-    Object.entries({ ...codexForms, ...codexNonForms, ...codexNoCommand }).map(
+    Object.entries({ ...codexForms, ...codexNonForms, ...codexNoCommand, ...codexUnknown }).map(
       async ([form, source]) => {
         const formHome = path.join(temporary, `codex home ${form}`);
         await mkdir(path.join(formHome, '.codex'), { recursive: true });
@@ -237,6 +246,9 @@ async function doctorCheck(temporary) {
     );
     if (form in codexNoCommand)
       assert.match(text, /config\.toml — frontier entry has no command/, form);
+    else if (form in codexUnknown)
+      assert.match(text, /config\.toml — not determined; the line scan could not/, form);
+    else assert.doesNotMatch(text, /not determined/, form);
   }
   await rm(path.join(home, '.codex', 'config.toml'));
 
@@ -442,6 +454,217 @@ async function claudeKey(directory) {
 
 // The preview names a local-scope or .mcp.json frontier entry that outranks
 // the user-scope entry setup registers.
+// A literal TOML string keeps a Windows path as it is.
+function level(directory, trust = 'trusted') {
+  return `[projects.'${directory}']\ntrust_level = "${trust}"\n`;
+}
+
+// Codex reads a repository's .codex/config.toml only for a trusted project.
+// The expectations are what `codex mcp list` of Codex CLI 0.180.0 did on macOS.
+async function codexProjectCheck(temporary) {
+  const base = path.join(temporary, 'codex project');
+  const home = path.join(base, 'home');
+  const bin = path.join(base, 'bin');
+  const userFile = path.join(home, '.codex', 'config.toml');
+  await mkdir(path.dirname(userFile), { recursive: true });
+  await mkdir(bin, { recursive: true });
+  await Promise.all(
+    ['claude', 'codex'].map(name => writeFile(path.join(bin, POSIX ? name : `${name}.exe`), '')),
+  );
+  const environment = { HOME: home, USERPROFILE: home, PATH: bin };
+  const declaring = '[mcp_servers.frontier]\ncommand = "npx"\n';
+  const declare = async (directory, source = declaring) => {
+    await mkdir(path.join(directory, '.codex'), { recursive: true });
+    await writeFile(path.join(directory, '.codex', 'config.toml'), source);
+  };
+  const root = path.join(base, 'repo');
+  const inside = path.join(root, 'packages', 'ui');
+  await mkdir(path.join(root, '.git', 'worktrees', 'wt'), { recursive: true });
+  await writeFile(path.join(root, '.git', 'worktrees', 'wt', 'commondir'), '../..\n');
+  await mkdir(inside, { recursive: true });
+  const real = await realpath(root);
+  const run = async (start, user, options = {}) => {
+    if (user === undefined) await rm(userFile, { force: true });
+    else await writeFile(userFile, user);
+    const report = await testing.doctor(
+      start,
+      { ...environment, ...options.environment },
+      options.platform ?? process.platform,
+    );
+    // Whatever Codex reads or ignores, the exit code stays.
+    assert.equal(report.failed, false, report.text);
+    assert.deepEqual(report.failing, []);
+    return report.text;
+  };
+  const listed = file => `Codex project: ${escape(file)}[^\\n]* — `;
+  const rootFile = path.join(root, '.codex', 'config.toml');
+  const ignored = (file, directory) =>
+    new RegExp(
+      `${listed(file)}declares frontier; Codex \\(installed\\) ignores this file until the project is trusted; ${escape(userFile)} does not trust ${escape(directory)}\\n`,
+    );
+  const read = file =>
+    new RegExp(
+      `${listed(file)}declares frontier; project trusted in ${escape(userFile)}; read by Codex`,
+    );
+  const undetermined = /declares frontier; trust not determined from .*config\.toml; Codex/;
+  const counted = /Codex \(installed\): frontier declared in project scope\n/;
+  const waiting =
+    /Codex \(installed\): no file checked here declares frontier \(project scope declares it, ignored until the project is trusted\)/;
+
+  // Absent, whatever the trust.
+  for (const user of [undefined, level(real)]) {
+    // oxlint-disable-next-line no-await-in-loop -- one user file, rewritten per case
+    const text = await run(root, user);
+    assert.match(text, new RegExp(`${listed(rootFile)}absent; read by Codex`));
+    assert.match(text, /Codex \(installed\): no file checked here declares frontier\n/);
+  }
+
+  // Not trusted: no user file, no entry, an entry without a level, untrusted,
+  // or trust given only to a parent, a child or a differently written path.
+  await declare(root);
+  const untrusted = [
+    undefined,
+    '',
+    `[projects.'${real}']\n`,
+    ...(POSIX
+      ? [
+          level(real, 'untrusted'),
+          level(path.dirname(real)),
+          level(inside),
+          level(`${real}/`),
+          // A bracket in the path must not leave its trust to the table above.
+          `[projects.'${real}']\n[projects."/other]x"]\ntrust_level = "trusted"\n`,
+          `x = """\n${level(real)}"""\n`,
+          `# ${level(real).replace('\n', '\n# ')}`,
+        ]
+      : []),
+  ];
+  for (const user of untrusted) {
+    // oxlint-disable-next-line no-await-in-loop -- one user file, rewritten per case
+    const text = await run(root, user);
+    assert.match(text, ignored(rootFile, real), user);
+    assert.match(text, waiting, user);
+  }
+
+  // On Windows the form of the key is unmeasured, so any entry leaves it open.
+  assert.match(await run(root, level(real), { platform: 'win32' }), undetermined);
+  // The scan cannot tell: say so.
+  const unclear = [
+    `${level(real)}broken\n`,
+    `projects = {\n  '${real}' = { trust_level = "trusted" }\n}\n`,
+    `[projects."\\U0000002fx"]\ntrust_level = "trusted"\n`,
+    `[projects.'${real}']\ntrust_level = """trusted"""\n`,
+    `project_root_markers = [".hg"]\n${level(real)}`,
+  ];
+  for (const user of unclear) {
+    // oxlint-disable-next-line no-await-in-loop -- one user file, rewritten per case
+    const text = await run(root, user);
+    assert.match(text, undetermined, user);
+    assert.match(text, /declares it, but its trust was not determined\)/, user);
+  }
+  if (!POSIX) return;
+
+  const trusted = [
+    level(real),
+    `[projects."${real}"]\n  trust_level='trusted' # yes\n`,
+    `[projects."${real.replace('/', '\\u002f')}"]\ntrust_level = "trusted"\n`,
+    `projects."${real}".trust_level = "trusted"\n`,
+    `[projects]\n"${real}" = { trust_level = "trusted" }\n`,
+    `projects = { "/x" = { trust_level = "untrusted" }, "${real}" = { trust_level = "trusted" } }\n`,
+  ];
+  for (const user of trusted) {
+    // oxlint-disable-next-line no-await-in-loop -- one user file, rewritten per case
+    const text = await run(root, user);
+    assert.match(text, read(rootFile), user);
+    assert.match(text, counted, user);
+  }
+  const both = await run(root, `${level(real)}${declaring}`);
+  assert.match(both, /Codex \(installed\): frontier declared in project, user scope\n/);
+
+  // Trust stands under the real path; the start directory may be a symlink.
+  const link = path.join(base, 'link');
+  await symlink(root, link);
+  assert.match(await run(link, level(real)), counted);
+  assert.match(await run(link, level(link)), waiting);
+
+  // From a subdirectory the root file is read, and one on the way has its own
+  // trust, falling back to the root's.
+  await declare(path.join(root, 'packages'));
+  const packages = path.join(real, 'packages');
+  const packagesFile = path.join(packages, '.codex', 'config.toml');
+  let text = await run(inside, level(real));
+  assert.match(text, read(rootFile));
+  assert.match(text, read(packagesFile));
+  text = await run(inside, `${level(real)}${level(packages, 'untrusted')}`);
+  assert.match(text, read(rootFile));
+  assert.match(text, ignored(packagesFile, packages));
+  text = await run(inside, level(packages));
+  assert.match(text, ignored(rootFile, real));
+  assert.match(text, read(packagesFile));
+  assert.doesNotMatch(await run(root, level(real)), /packages/);
+
+  // A linked worktree falls back to its main checkout, and its own entry wins.
+  const worktree = path.join(base, 'worktree');
+  await declare(worktree);
+  await writeFile(
+    path.join(worktree, '.git'),
+    `gitdir: ${path.join(root, '.git', 'worktrees', 'wt')}\n`,
+  );
+  const realTree = await realpath(worktree);
+  assert.match(await run(worktree, level(real)), counted);
+  assert.match(await run(worktree, level(realTree)), counted);
+  assert.match(
+    await run(worktree, `${level(real)}${level(realTree, 'untrusted')}`),
+    ignored(path.join(worktree, '.codex', 'config.toml'), realTree),
+  );
+
+  // A bare repository's directory does not stand for its worktrees.
+  const bare = path.join(base, 'b.git');
+  await mkdir(path.join(bare, 'worktrees', 'wt'), { recursive: true });
+  await writeFile(path.join(bare, 'worktrees', 'wt', 'commondir'), '../..\n');
+  await writeFile(path.join(worktree, '.git'), `gitdir: ${path.join(bare, 'worktrees', 'wt')}\n`);
+  assert.match(await run(worktree, level(await realpath(bare))), waiting);
+  assert.match(await run(worktree, level(realTree)), counted);
+
+  // Outside git Codex reads the start directory alone.
+  const plain = path.join(base, 'plain');
+  await declare(plain);
+  await mkdir(path.join(plain, '.scratch'), { recursive: true });
+  await mkdir(path.join(plain, 'sub'), { recursive: true });
+  const realPlain = await realpath(plain);
+  assert.match(await run(plain, level(realPlain)), counted);
+  assert.match(
+    await run(path.join(plain, 'sub'), level(realPlain)),
+    new RegExp(`declares frontier; not read by Codex \\(installed\\) started in ${escape(plain)}`),
+  );
+
+  // CODEX_HOME moves the user file, and a repository at the home directory
+  // does not list that file twice.
+  const codexHome = path.join(base, 'codex home');
+  await mkdir(codexHome, { recursive: true });
+  await writeFile(path.join(codexHome, 'config.toml'), level(real));
+  assert.match(await run(root, '', { environment: { CODEX_HOME: codexHome } }), counted);
+  await mkdir(path.join(home, '.git'));
+  text = await run(home, declaring);
+  assert.doesNotMatch(text, /Codex project: /);
+  assert.match(text, /Codex \(installed\): frontier declared in user scope\n/);
+
+  // Commandless and unreadable read as they do for the user file.
+  await declare(root, '[mcp_servers.frontier]\nargs = ["-y"]\n');
+  text = await run(root, level(real));
+  assert.match(
+    text,
+    new RegExp(`${listed(rootFile)}frontier entry has no command; project trusted`),
+  );
+  await rm(rootFile);
+  await mkdir(rootFile);
+  text = await run(root, level(real));
+  assert.match(text, new RegExp(`${listed(rootFile)}unreadable \\(EISDIR\\)`));
+  await rm(rootFile, { recursive: true });
+  await symlink('missing.toml', rootFile);
+  assert.match(await run(root, level(real)), new RegExp(`${listed(rootFile)}broken symlink`));
+}
+
 async function claudeShadowCheck(temporary) {
   const home = path.join(temporary, 'shadow home');
   const root = path.join(temporary, 'shadow repo');

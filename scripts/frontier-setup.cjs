@@ -1665,26 +1665,34 @@ async function claudeProjectKey(directory, platform = process.platform) {
   return platform === 'win32' ? key.split('\\').join('/') : key;
 }
 
-async function canonicalGitRoot(current) {
+async function canonicalGitRoot(directory) {
+  const git = await nearestGit(directory);
+  if (git === undefined || git.common === undefined) return git && git.directory;
+  return path.basename(git.common) === '.git' ? path.dirname(git.common) : git.common;
+}
+
+// The nearest directory holding .git, and for a linked worktree the common git
+// directory its .git file leads to.
+async function nearestGit(current) {
   const marker = path.join(current, '.git');
   let info;
   try {
     info = await stat(marker);
   } catch {}
-  if (info !== undefined && info.isDirectory()) return current;
-  if (info !== undefined && info.isFile()) return (await worktreeKeyRoot(marker)) ?? current;
+  if (info !== undefined && info.isDirectory()) return { directory: current };
+  if (info !== undefined && info.isFile())
+    return { directory: current, common: await commonGitDirectory(marker) };
   const parent = path.dirname(current);
-  return parent === current ? undefined : canonicalGitRoot(parent);
+  return parent === current ? undefined : nearestGit(parent);
 }
 
-async function worktreeKeyRoot(marker) {
+async function commonGitDirectory(marker) {
   try {
     const match = /^gitdir:\s*(.+?)\s*$/m.exec(await readFile(marker, 'utf8'));
     if (match === null) return undefined;
     const gitdir = path.resolve(path.dirname(marker), match[1]);
     const common = (await readFile(path.join(gitdir, 'commondir'), 'utf8')).trim();
-    const commonDir = await realpath(path.resolve(gitdir, common));
-    return path.basename(commonDir) === '.git' ? path.dirname(commonDir) : commonDir;
+    return await realpath(path.resolve(gitdir, common));
   } catch {
     return undefined;
   }
@@ -1793,10 +1801,10 @@ function manualClaudeCommand(desired, platform) {
 // Which file each client reads for MCP servers. Claude Code and Cursor
 // locations are the ones those clients document; .agents/mcp.json is read by
 // neither and reaches them only through a symlink at one of their paths.
-// Codex is reported but never judged: only its user scope is verified.
-const VERIFIED_CLIENTS = new Set(['Claude Code', 'Cursor']);
+// Codex is reported but never judged, so the exit code never depends on it.
+const JUDGED_CLIENTS = new Set(['Claude Code', 'Cursor']);
 
-function clientConfigLocations(root, home, projectKey) {
+function clientConfigLocations(root, home, projectKey, codex) {
   return [
     {
       client: 'Claude Code',
@@ -1833,14 +1841,88 @@ function clientConfigLocations(root, home, projectKey) {
       scope: 'user',
       file: path.join(home, '.cursor', 'mcp.json'),
     },
+    ...codex.projects,
     {
       client: 'Codex',
       command: 'codex',
       scope: 'user',
-      file: path.join(home, '.codex', 'config.toml'),
+      file: codex.userFile,
       toml: true,
     },
   ];
+}
+
+// Codex reads .codex/config.toml in the start directory and in every directory
+// above it up to the one holding .git, or in the start directory alone outside
+// git. Each file counts only once trusted: the first `trust_level` among the
+// file's own directory, that top directory and a linked worktree's main
+// checkout decides, keyed by exact real path. Trust given to any other parent
+// does not count. Measured with Codex CLI 0.180.0 on macOS only.
+async function codexLocations(start, root, home, environment) {
+  const codexHome = environment.CODEX_HOME || path.join(home, '.codex');
+  const userFile = path.join(path.resolve(codexHome), 'config.toml');
+  const userReal = await realpathOrUndefined(userFile);
+  const realStart = (await realpathOrUndefined(start)) ?? start;
+  const realRoot = (await realpathOrUndefined(root)) ?? root;
+  const git = await nearestGit(realStart);
+  const top = git === undefined ? realStart : git.directory;
+  const inherited =
+    git !== undefined && git.common !== undefined && path.basename(git.common) === '.git'
+      ? [top, path.dirname(git.common)]
+      : [top];
+  const read = [];
+  for (let current = realStart; ; current = path.dirname(current)) {
+    read.push(current);
+    if (current === top) break;
+  }
+  const projects = [
+    codexProject(root, read.includes(realRoot) ? [realRoot, ...inherited] : undefined),
+    ...read
+      .filter(directory => directory !== realRoot)
+      .map(directory => codexProject(directory, [directory, ...inherited], true)),
+  ];
+  // In a repository that is the home directory, this is the user file itself.
+  const reals = await Promise.all(projects.map(({ file }) => realpathOrUndefined(file)));
+  return {
+    userFile,
+    projects: projects.filter(
+      (_, index) => reals[index] === undefined || reals[index] !== userReal,
+    ),
+  };
+}
+
+function codexProject(directory, trustKeys, chained = false) {
+  return {
+    client: 'Codex',
+    command: 'codex',
+    scope: 'project',
+    file: path.join(directory, '.codex', 'config.toml'),
+    toml: true,
+    trustKeys,
+    chained,
+  };
+}
+
+// 'trusted', 'untrusted', 'not determined', or 'not read' for a file Codex
+// does not look at from this start directory, and the directory that decided.
+function codexTrustOf({ trustKeys }, user, platform) {
+  if (trustKeys === undefined) return { trust: 'not read' };
+  const levels = user.state === 'absent' ? new Map() : user.trust;
+  // How Codex writes a Windows path as the key was never measured.
+  if (levels === undefined || (platform === 'win32' && levels.size > 0))
+    return { trust: 'not determined' };
+  const key = trustKeys.find(candidate => levels.has(candidate));
+  return key === undefined
+    ? { trust: 'untrusted', trustKey: trustKeys[1] }
+    : { trust: levels.get(key), trustKey: key };
+}
+
+function codexReach({ trust, trustKey }, client, start, userFile) {
+  if (trust === 'not read') return `not read by ${client} started in ${start}`;
+  if (trust === 'trusted') return `project trusted in ${userFile}; read by ${client}`;
+  if (trust === 'untrusted')
+    return `${client} ignores this file until the project is trusted; ${userFile} does not trust ${trustKey}`;
+  return `trust not determined from ${userFile}; ${client} ignores this file unless the project is trusted`;
 }
 
 const UNREAD_CANDIDATES = [path.join('.agents', 'mcp.json')];
@@ -1881,16 +1963,24 @@ async function doctor(start, environment = process.env, platform = process.platf
         chained: true,
       };
     });
-  const [rootMcpJson, ...others] = clientConfigLocations(root, home, projectKey);
+  const codex = await codexLocations(path.resolve(start), root, home, environment);
+  const [rootMcpJson, ...others] = clientConfigLocations(root, home, projectKey, codex);
   const locations = [rootMcpJson, ...chained, ...others];
   const results = (
     await Promise.all(
       locations.map(async location => ({ location, ...(await inspectConfig(location)) })),
     )
   ).filter(result => !(result.location.chained && result.state === 'absent'));
+  const codexUser = results.find(
+    ({ location }) => location.client === 'Codex' && location.scope === 'user',
+  );
+  for (const result of results)
+    if (result.location.client === 'Codex' && result.location.scope === 'project')
+      Object.assign(result, codexTrustOf(result.location, codexUser, platform));
   const lines = [`Repository: ${root}`];
   const readTargets = new Map();
   const reachable = { 'Claude Code': [], Cursor: [], Codex: [] };
+  const codexWaiting = new Set();
   let repoDeclares = false;
   const readFailures = { 'Claude Code': new Map(), Cursor: new Map(), Codex: new Map() };
   for (const result of results) {
@@ -1899,17 +1989,27 @@ async function doctor(start, environment = process.env, platform = process.platf
       readTargets.set(result.real, location.file);
     const via = result.target !== undefined ? ` (-> ${result.target})` : '';
     const key = location.key === undefined ? '' : ` projects[${JSON.stringify(location.key)}]`;
+    const reader = `${location.client} (${installed[location.command] ? 'installed' : 'not on PATH'})`;
+    const ofCodexProject = location.client === 'Codex' && location.scope === 'project';
+    const reach =
+      ofCodexProject && result.state !== 'absent'
+        ? codexReach(result, reader, path.resolve(start), codex.userFile)
+        : `read by ${reader}`;
     lines.push(
-      `  ${location.client} ${location.scope}: ${location.file}${key}${via} — ${describe(result)}; read by ${location.client} (${installed[location.command] ? 'installed' : 'not on PATH'})`,
+      `  ${location.client} ${location.scope}: ${location.file}${key}${via} — ${describe(result)}; ${reach}`,
     );
+    if (ofCodexProject && result.trust !== 'trusted') {
+      if (result.declared) codexWaiting.add(result.trust);
+      continue;
+    }
     if (result.declared && !reachable[location.client].includes(location.scope))
       reachable[location.client].push(location.scope);
     if (location.repo && (result.declared || result.others.length > 0)) repoDeclares = true;
-    if (FAILED_STATES.has(result.state) && VERIFIED_CLIENTS.has(location.client))
+    if (FAILED_STATES.has(result.state) && JUDGED_CLIENTS.has(location.client))
       readFailures[location.client].set(location.file, result.state);
   }
   lines.push(
-    `  Codex project scope: not verified; this check does not know whether Codex reads ${path.join('.agents', 'mcp.json')} or ${path.join('.codex', 'config.toml')} in a repository.`,
+    `  Codex project scope: ${path.join('.codex', 'config.toml')} from the start directory up to the Git root, each once trusted; measured with Codex CLI 0.180.0 on macOS, not on Linux or Windows.`,
   );
   const candidates = await Promise.all(
     UNREAD_CANDIDATES.map(async relative => {
@@ -1926,7 +2026,7 @@ async function doctor(start, environment = process.env, platform = process.platf
       const reader = result.real === undefined ? undefined : readTargets.get(result.real);
       reach =
         reader === undefined
-          ? '; Claude Code and Cursor do not read this path (Codex: not verified)'
+          ? '; Claude Code, Cursor and Codex do not read this path'
           : `; reached through the symlink at ${reader}`;
     }
     lines.push(`  ${file}${via} — ${describe(result)}${reach}`);
@@ -1937,14 +2037,14 @@ async function doctor(start, environment = process.env, platform = process.platf
     const command = locations.find(location => location.client === client).command;
     const state = installed[command] ? 'installed' : 'not on PATH';
     const scopes = reachable[client];
-    const note = client === 'Codex' ? ' (user scope only; project scope not verified)' : '';
+    const note = client === 'Codex' ? codexNote(codexWaiting) : '';
     lines.push(
       scopes.length > 0
         ? `  ${client} (${state}): frontier declared in ${scopes.join(', ')} scope${note}`
         : `  ${client} (${state}): no file checked here declares frontier${note}`,
     );
     if (
-      VERIFIED_CLIENTS.has(client) &&
+      JUDGED_CLIENTS.has(client) &&
       installed[command] &&
       scopes.length === 0 &&
       (repoDeclares || readFailures[client].size > 0)
@@ -1973,6 +2073,14 @@ async function doctor(start, environment = process.env, platform = process.platf
       `  This repository expects frontier, but ${failing.join(' and ')} would start without it. Declare it in a file listed above or symlink one to the repository's entry.`,
     );
   return { text: `${lines.join('\n')}\n`, reachable, failing, failed, installed };
+}
+
+function codexNote(waiting) {
+  if (waiting.has('untrusted'))
+    return ' (project scope declares it, ignored until the project is trusted)';
+  if (waiting.has('not determined'))
+    return ' (project scope declares it, but its trust was not determined)';
+  return '';
 }
 
 function describe(result) {
@@ -2029,14 +2137,8 @@ async function inspectConfig(location) {
     return { ...linked, state: 'unreadable', detail: error.code };
   }
   if (location.toml) {
-    const found = codexFrontier(source);
-    const state =
-      found === 'declares'
-        ? 'declares'
-        : found === 'no command'
-          ? 'frontier entry has no command'
-          : 'present';
-    return { ...linked, state, declared: found === 'declares' };
+    const state = codexFrontier(source);
+    return { ...linked, state, declared: state === 'declares', trust: codexTrust(source) };
   }
   let config;
   try {
@@ -2103,13 +2205,15 @@ function enablesFrontier(config) {
   );
 }
 
-// A line scan of the TOML Codex reads: a frontier table, inline table or
-// dotted keys, declared once it has a `command` or `url`. Multi-line strings
-// and multi-line arrays are skipped; a multi-line inline table is read only
-// on its first line.
+// A line scan of the TOML Codex reads, not a parser. Multi-line strings and
+// arrays are skipped, and a multi-line inline table is read only on its first
+// line. `complete` is false when a line, a key or the end of the file did not
+// read as expected, and an answer that would rest on it is 'not determined'.
 const TOML_KEY_PART = /\s*(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|([A-Za-z0-9_-]+))\s*/y;
 const CODEX_TARGET = ['mcp_servers', SERVER];
+const UNCERTAIN = 'not determined; the line scan could not follow this file';
 
+// A part whose escapes cannot be decoded is undefined.
 function tomlKeyPath(text) {
   const parts = [];
   let index = 0;
@@ -2117,38 +2221,74 @@ function tomlKeyPath(text) {
     TOML_KEY_PART.lastIndex = index;
     const match = TOML_KEY_PART.exec(text);
     if (match === null) return undefined;
-    parts.push(match[1] ?? match[2] ?? match[3]);
+    parts.push(match[1] === undefined ? (match[2] ?? match[3]) : tomlUnescape(match[1]));
     index = TOML_KEY_PART.lastIndex;
     if (text[index] !== '.') return { parts, rest: text.slice(index) };
     index += 1;
   }
 }
 
-function codexFrontier(source) {
+// JSON shares these escapes with TOML, which adds a few it rejects.
+function tomlUnescape(text) {
+  try {
+    return JSON.parse(`"${text}"`);
+  } catch {
+    return undefined;
+  }
+}
+
+function scanToml(source) {
+  const headers = [];
+  const entries = [];
+  let complete = true;
   let table = [];
-  let seen = false;
   const state = { depth: 0, string: undefined };
   for (const line of source.split(/\r?\n/)) {
     if (state.depth > 0 || state.string !== undefined) {
       skipToml(line, state);
       continue;
     }
-    const header = /^\s*\[(\[?)([^\]]*)\]\]?\s*(?:#.*)?$/.exec(line);
-    if (header !== null) {
-      const key = tomlKeyPath(header[2]);
-      table = key !== undefined && key.rest === '' && header[1] === '' ? key.parts : [undefined];
-      if (table[0] === CODEX_TARGET[0] && table[1] === CODEX_TARGET[1]) seen = true;
+    const text = line.trim();
+    if (text === '' || text[0] === '#') continue;
+    if (text[0] === '[') {
+      const array = text[1] === '[';
+      const key = tomlKeyPath(text.slice(array ? 2 : 1));
+      const end = array ? /^\]\]\s*(?:#.*)?$/ : /^\]\s*(?:#.*)?$/;
+      if (key === undefined || !end.test(key.rest) || key.parts.includes(undefined)) {
+        table = undefined;
+        complete = false;
+      } else {
+        // An array of tables holds nothing looked for here.
+        table = array ? ['[[', ...key.parts] : key.parts;
+        headers.push(table);
+      }
       continue;
     }
-    const key = tomlKeyPath(line);
-    if (key === undefined || !key.rest.startsWith('=')) continue;
+    const key = tomlKeyPath(text);
+    if (key === undefined || !key.rest.startsWith('=')) {
+      complete = false;
+      continue;
+    }
     const value = key.rest.slice(1);
-    const found = codexEntry([...table, ...key.parts], value);
-    if (found === 'declares') return 'declares';
-    if (found === 'seen') seen = true;
+    if (key.parts.includes(undefined)) complete = false;
+    else if (table !== undefined) entries.push({ parts: [...table, ...key.parts], value });
     skipToml(value, state);
   }
-  return seen ? 'no command' : 'absent';
+  if (state.depth > 0 || state.string !== undefined) complete = false;
+  return { headers, entries, complete };
+}
+
+// Frontier is declared by a table, inline table or dotted keys once it has a
+// `command` or `url`.
+function codexFrontier(source) {
+  const { headers, entries, complete } = scanToml(source);
+  const found = new Set(entries.map(({ parts, value }) => codexEntry(parts, value)));
+  if (found.has('declares')) return 'declares';
+  if (!complete || found.has('unknown')) return UNCERTAIN;
+  const seen =
+    found.has('seen') ||
+    headers.some(parts => CODEX_TARGET.every((part, index) => parts[index] === part));
+  return seen ? 'frontier entry has no command' : 'present';
 }
 
 function codexEntry(parts, value) {
@@ -2159,27 +2299,55 @@ function codexEntry(parts, value) {
     return parts.length === 3 && (parts[2] === 'command' || parts[2] === 'url')
       ? 'declares'
       : 'seen';
-  let result = parts.length === 2 ? 'seen' : undefined;
-  for (const entry of inlineTableEntries(value)) {
-    const found = codexEntry([...parts, ...entry.parts], entry.value);
-    if (found === 'declares') return found;
-    if (found === 'seen') result = found;
-  }
-  return result;
+  const table = inlineTable(value);
+  const found = new Set(
+    table.entries.map(entry => codexEntry([...parts, ...entry.parts], entry.value)),
+  );
+  if (found.has('declares')) return 'declares';
+  if (!table.complete || found.has('unknown')) return 'unknown';
+  return parts.length === 2 || found.has('seen') ? 'seen' : undefined;
 }
 
-function inlineTableEntries(value) {
+// Each project path in the user file with its trust_level, or undefined when
+// the scan cannot tell. `project_root_markers` moves the directories Codex
+// starts from, so it leaves every project's trust undetermined.
+function codexTrust(source) {
+  const { entries, complete } = scanToml(source);
+  const levels = new Map();
+  const visit = ({ parts, value }) => {
+    if (parts[0] === 'project_root_markers') return false;
+    if (parts[0] !== 'projects' || parts.length > 3) return true;
+    if (parts.length === 3) {
+      if (parts[2] !== 'trust_level') return true;
+      const level = /^\s*(["'])(trusted|untrusted)\1\s*(?:#.*)?$/.exec(value);
+      if (level !== null) levels.set(parts[1], level[2]);
+      return level !== null;
+    }
+    const table = inlineTable(value);
+    return (
+      table.complete &&
+      table.entries.every(entry => visit({ parts: [...parts, ...entry.parts], value: entry.value }))
+    );
+  };
+  return complete && entries.every(visit) ? levels : undefined;
+}
+
+// `complete` is false for a value that is no inline table, or one that does
+// not close on this line.
+function inlineTable(value) {
   const entries = [];
   let index = value.length - value.trimStart().length;
-  if (value[index] !== '{') return entries;
+  if (value[index] !== '{') return { entries, complete: false };
   index += 1;
   for (;;) {
     const key = tomlKeyPath(value.slice(index));
-    if (key === undefined || !key.rest.startsWith('=')) return entries;
+    if (key === undefined || !key.rest.startsWith('='))
+      return { entries, complete: value.slice(index).trimStart().startsWith('}') };
+    if (key.parts.includes(undefined)) return { entries, complete: false };
     const start = value.length - key.rest.length + 1;
     const end = tomlValueEnd(value, start);
     entries.push({ parts: key.parts, value: value.slice(start, end) });
-    if (value[end] !== ',') return entries;
+    if (value[end] !== ',') return { entries, complete: value[end] === '}' };
     index = end + 1;
   }
 }

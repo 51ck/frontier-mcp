@@ -48,10 +48,12 @@ to avoid.
    pins in the Bun and Deno recipes and in `scripts/`: they name the versions those were verified
    with. The npm page shows the README as it was when the version was published, so it keeps the
    previous pin until the next release.
-5. With the first release after 4.2.0, make this edit to `README.md` together with the pins, then delete
-   it here.
-   - Token cost: the server's instructions cost a session about 540 input tokens instead of 495 where a
-     Ticket is open or claimed at the start (`frontier-v1.leaner-opus-session`).
+5. With the first release after 4.2.0, make these edits together with the pins, then delete this step.
+   - `README.md`, token cost: the server's instructions cost a session about 540 input tokens instead of
+     495 where a Ticket is open or claimed at the start (`frontier-v1.leaner-opus-session`).
+   - `README.md` and `docs/installation.md` say the doctor does not check a project's
+     `.codex/config.toml`. Say instead that it lists the file and whether the project is trusted, and still
+     never judges Codex.
 
 The workflow is dispatchable from any branch but refuses to run off `master`: release-it commits,
 tags and pushes as part of the run, so a release from a feature branch would rewrite that branch.
