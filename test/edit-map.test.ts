@@ -55,6 +55,26 @@ ${GENERATED_OPEN}
 `;
 }
 
+/** A generated block as the driver writes it. */
+const block = (...lines: string[]) => [GENERATED_OPEN, ...lines, '<!-- /GENERATED -->'].join('\n');
+/** A stored value as a hand would write it: a double-quoted YAML scalar. */
+const y = (value: string) => JSON.stringify(value);
+
+/** An Effort with {@link fullMap}, where each `refresh` rewrites the generated blocks by dropping T3. */
+async function mapWorkspace(tree: Record<string, string>) {
+  const root = await makeFixtureTree({
+    '.git/HEAD': 'ref: refs/heads/main\n',
+    '.scratch/alpha/map.md': fullMap(),
+    ...tree,
+  });
+  const frontier = await connectFrontier({ cwd: root, env: {} });
+  return {
+    frontier,
+    onDisk: (file: string) => readFile(join(root, '.scratch/alpha', file), 'utf8'),
+    refresh: () => frontier.call('update_ticket', { id: 'T3', drop: { reason: 'beyond it' } }),
+  };
+}
+
 /** Foreign shape: Decisions / Out of scope exist but have no GENERATED fences. */
 function unfencedMap(): string {
   return `---
@@ -377,6 +397,186 @@ describe('edit_map', () => {
     expect(onDisk).toContain(
       `${GENERATED_OPEN}\n- [T1 — First](issues/01-T1-first.md) — first line ## Later second third\n<!-- /GENERATED -->`,
     );
+  });
+
+  describe('a GENERATED marker in the text of a pointer line', () => {
+    it('never ends the block, however often the Map is refreshed, and stays exact in the Ticket', async () => {
+      const { frontier, onDisk, refresh } = await mapWorkspace({
+        '.scratch/alpha/issues/1-t.md': ticket('T1', 'First'),
+        '.scratch/alpha/issues/2-t.md': ticket('T2', 'Second'),
+        '.scratch/alpha/issues/3-t.md': ticket('T3', 'Third'),
+        '.scratch/alpha/issues/4-t.md': ticket('T4', 'Fourth'),
+      });
+      const gist = 'kept <!-- /GENERATED --> tail ## X';
+      const reason = 'cut <!-- /GENERATED --> here';
+
+      const resolved = await frontier.call('update_ticket', {
+        id: 'T1',
+        resolve: { answer_gist: gist },
+      });
+      expect(resolved).toContain(`answer_gist=${gist}`);
+      await frontier.call('update_ticket', { id: 'T2', resolve: { answer_gist: 'second' } });
+      const dropped = await frontier.call('update_ticket', { id: 'T4', drop: { reason } });
+      expect(dropped).toContain(`dropped_reason=${reason}`);
+      await refresh();
+
+      const written = await onDisk('map.md');
+      expect(written).toBe(
+        fullMap()
+          .replace(
+            block('- [old](issues/old.md) — ignore me'),
+            block(
+              String.raw`- [T1 — First](issues/1-t.md) — kept <\!-- /GENERATED --> tail ## X`,
+              '- [T2 — Second](issues/2-t.md) — second',
+            ),
+          )
+          .replace(
+            block(),
+            block(
+              '- [T3 — Third](issues/3-t.md) — beyond it',
+              String.raw`- [T4 — Fourth](issues/4-t.md) — cut <\!-- /GENERATED --> here`,
+            ),
+          ),
+      );
+      await refresh();
+      await refresh();
+      expect(await onDisk('map.md')).toBe(written);
+
+      const read = await frontier.call('get_tickets', { ids: ['T1', 'T4'] });
+      expect(read).toContain(`answer_gist=${gist}`);
+      expect(read).toContain(`dropped_reason=${reason}`);
+      expect(await onDisk('issues/4-t.md')).toContain(`dropped_reason: ${reason}\n`);
+      expect(
+        (await frontier.call('edit_map', { effort: 'alpha' })).endsWith(
+          'out of scope:\n  - Rewriting CONTEXT.md through this tool',
+        ),
+      ).toBe(true);
+    });
+
+    const forms = [
+      ['a closer', '<!-- /GENERATED -->', String.raw`<\!-- /GENERATED -->`],
+      ['a tight lowercase closer', '<!--/generated-->', String.raw`<\!--/generated-->`],
+      ['a closer with more text', '<!-- /GENERATED x -->', String.raw`<\!-- /GENERATED x -->`],
+      ['an opener', '<!-- GENERATED: x -->', String.raw`<\!-- GENERATED: x -->`],
+      [
+        'a closer and an opener',
+        '<!-- /GENERATED --> and <!-- GENERATED -->',
+        String.raw`<\!-- /GENERATED --> and <\!-- GENERATED -->`,
+      ],
+      [
+        'a closer inside an unfinished opener',
+        '<!-- GENERATED <!-- /GENERATED -->',
+        String.raw`<\!-- GENERATED <\!-- /GENERATED -->`,
+      ],
+    ] as const;
+    const everywhere = forms.flatMap(([form, value, shown]) =>
+      (['name', 'title', 'text'] as const).map(place => ({ form, place, value, shown })),
+    );
+    // Folding makes a marker of these two, and a name is never folded.
+    const folded = ['<!--\n/GENERATED\n-->', '<!--\u00a0/GENERATED -->'].flatMap(value =>
+      (['title', 'text'] as const).map(place => ({
+        form: `a closer made by folding ${y(value)}`,
+        place,
+        value,
+        shown: String.raw`<\!-- /GENERATED -->`,
+      })),
+    );
+
+    it.each([...everywhere, ...folded])(
+      'is harmless in both blocks: $form in the $place',
+      async ({ place, value, shown }) => {
+        const stored = (name: string, where: string, prose: string) =>
+          ticket(
+            place === 'name' ? y(`${name} ${value}`) : name,
+            place === 'title' ? y(value) : 'Titled',
+            { status: where, [prose]: place === 'text' ? y(value) : 'said' },
+          );
+        const line = (name: string, file: string) =>
+          `- [${place === 'name' ? `${name} ${shown}` : name} — ` +
+          `${place === 'title' ? shown : 'Titled'}](issues/${file}) — ` +
+          (place === 'text' ? shown : 'said');
+        const { frontier, onDisk, refresh } = await mapWorkspace({
+          '.scratch/alpha/issues/1-t.md': stored('T1', 'resolved', 'answer_gist'),
+          '.scratch/alpha/issues/2-t.md': stored('T2', 'dropped', 'dropped_reason'),
+          '.scratch/alpha/issues/3-t.md': ticket('T3', 'Third'),
+        });
+
+        await refresh();
+        const written = await onDisk('map.md');
+        expect(written).toContain(`\n${block(line('T1', '1-t.md'))}\n`);
+        expect(written).toContain(
+          `\n${block(line('T2', '2-t.md'), '- [T3 — Third](issues/3-t.md) — beyond it')}\n`,
+        );
+        await refresh();
+        expect(await onDisk('map.md')).toBe(written);
+        expect(
+          (await frontier.call('edit_map', { effort: 'alpha' })).endsWith(
+            'out of scope:\n  - Rewriting CONTEXT.md through this tool',
+          ),
+        ).toBe(true);
+      },
+    );
+
+    it('is taken from a filename as well', async () => {
+      const { onDisk, refresh } = await mapWorkspace({
+        '.scratch/alpha/issues/a<!--GENERATED-->.md': ticket('T1', 'First', {
+          status: 'resolved',
+          answer_gist: 'said',
+        }),
+        '.scratch/alpha/issues/3-t.md': ticket('T3', 'Third'),
+      });
+      await refresh();
+      expect(await onDisk('map.md')).toContain(
+        String.raw`- [T1 — First](issues/a<\!--GENERATED-->.md) — said`,
+      );
+    });
+
+    it.each([
+      '<!-- a note --> and <b>',
+      '<!-- GENERATEDX -->',
+      '<!--- /GENERATED -->',
+      '<!-- / GENERATED -->',
+      '<!-- GENERATED without an end',
+      '<!-- /GENERATED',
+      String.raw`already <\!-- /GENERATED -->`,
+      'GENERATED --> !-- $& $1',
+    ])('is what changes a line, so this stays as it is: %s', async value => {
+      const { onDisk, refresh } = await mapWorkspace({
+        '.scratch/alpha/issues/1-t.md': ticket('T1', y(value), {
+          status: 'resolved',
+          answer_gist: y(value),
+        }),
+        '.scratch/alpha/issues/3-t.md': ticket('T3', 'Third'),
+      });
+      await refresh();
+      expect(await onDisk('map.md')).toContain(
+        `\n${block(`- [T1 — ${value}](issues/1-t.md) — ${value}`)}\n`,
+      );
+    });
+
+    it('strands what follows it once more in a Map written before, which then stops growing', async () => {
+      const old = '- [T1 — First](issues/1-t.md) — kept <!-- /GENERATED --> tail';
+      const { onDisk, refresh } = await mapWorkspace({
+        '.scratch/alpha/map.md': fullMap().replace(
+          block('- [old](issues/old.md) — ignore me'),
+          block(old),
+        ),
+        '.scratch/alpha/issues/1-t.md': ticket('T1', 'First', {
+          status: 'resolved',
+          answer_gist: 'kept <!-- /GENERATED --> tail',
+        }),
+        '.scratch/alpha/issues/3-t.md': ticket('T3', 'Third'),
+      });
+
+      await refresh();
+      const written = await onDisk('map.md');
+      expect(written).toContain(
+        `\n${block(String.raw`- [T1 — First](issues/1-t.md) — kept <\!-- /GENERATED --> tail`)} tail\n<!-- /GENERATED -->\n`,
+      );
+      await refresh();
+      await refresh();
+      expect(await onDisk('map.md')).toBe(written);
+    });
   });
 
   it('leaves every generated block out of a read, and an unclosed one to the end of its section', async () => {

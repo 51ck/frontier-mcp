@@ -24,6 +24,8 @@ export const GENERATED_OPEN =
 export const GENERATED_CLOSE = '<!-- /GENERATED -->';
 
 const GENERATED_MARKER = /<!--[ \t]*\/?GENERATED\b[^>]*-->/i;
+// Zero-width past the `<!--`, because an unfinished opener can run over a whole closer behind it.
+const EVERY_MARKER_START = new RegExp(`(?=${GENERATED_MARKER.source})<!--`, 'gi');
 const GENERATED_BLOCK =
   /<!--[ \t]*GENERATED\b[^>]*-->\r?\n?([\s\S]*?)<!--[ \t]*\/GENERATED[ \t]*-->/i;
 const EVERY_GENERATED_BLOCK = new RegExp(GENERATED_BLOCK.source, 'gi');
@@ -219,7 +221,7 @@ function renderPointers(pointers: readonly DerivedPointer[]): string {
       const link = pointer.link.replace(/[\p{Cc}\u2028\u2029]/gu, char => encodeURIComponent(char));
       const head = `- [${onOneLine(pointer.id)} — ${oneLine(pointer.title)}](${link})`;
       const gist = oneLine(pointer.gist);
-      return gist === '' ? head : `${head} — ${gist}`;
+      return withoutMarkers(gist === '' ? head : `${head} — ${gist}`);
     })
     .join('\n');
 }
@@ -231,6 +233,15 @@ function renderPointers(pointers: readonly DerivedPointer[]): string {
  */
 function oneLine(text: string): string {
   return onOneLine(flat(text));
+}
+
+/**
+ * A closer in a pointer would end the block it stands in, and each refresh
+ * would strand what follows it. Taken on the finished line, because folding
+ * whitespace can make a marker of text that was none. Markdown shows `\!` as `!`.
+ */
+function withoutMarkers(line: string): string {
+  return line.replace(EVERY_MARKER_START, '<\\!--');
 }
 
 export function readSection(contents: string, heading: string): string | undefined {
