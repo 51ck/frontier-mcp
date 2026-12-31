@@ -1112,9 +1112,8 @@ then commits, tags, pushes, and opens a GitHub Release. **Publishing genuinely c
 commit** — release-it runs its plugins in the order `['npm', 'git', 'github', …]` — which is why the
 tree is dirty at publish time and why `--no-git-checks` is needed; see the release-it bullet in Work
 Guidance. Do not treat that changelog as tracker vocabulary — see `CONTEXT.md`. Version
-pins stay manual after each release; steps 4 and 5 of the Releasing section
-in [CONTRIBUTING.md](./CONTRIBUTING.md) are the one list of where they are and of what else the README
-must then say.
+pins stay manual after each release; step 4 of the Releasing section in
+[CONTRIBUTING.md](./CONTRIBUTING.md) is the one list of where they are.
 
 The dispatch takes an increment of `auto`, `patch`, `minor` or `major`, defaulting to `auto`. `auto`
 passes **no** `--increment`, which is what hands the decision to `@release-it/conventional-changelog`
@@ -1251,8 +1250,9 @@ The README's `With the engineering skills` section carries that section word for
 tools, never the schema: a copy has no update path (T39). So it tells an agent without the server to
 create no Tickets, where the reference describes publishing by hand: that agent has neither the
 schema nor the reference, and would write the skills' own format, which the server does not show. The three
-typed lines under `First use`, that file and the lines pointing to it were run on published 4.2.0, the
-version the README installs. The counts are in `frontier-v1.release-pins`, those on 4.1.0 in
+typed lines under `First use`, that file and the lines pointing to it were run on published 4.2.0, not
+on the 4.3.0 the README installs. In a repository without Tickets 4.2.0 and 4.3.0 send an agent the same
+schemas and instructions. The counts are in `frontier-v1.release-pins`, those on 4.1.0 in
 `frontier-v1.readme-quick-start`, and changed wording is unmeasured. The example under the second line is
 a Board: in the session that created the Effort the server's instructions predate it and still name
 `get_board`. Two wordings failed on 4.1.0: a first
