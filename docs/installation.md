@@ -134,8 +134,9 @@ whether each client is on `PATH`. It also names an `enabledMcpjsonServers` setti
 `frontier` when no `.mcp.json` it checks defines it, since that approval starts nothing. It exits 1 when the repository declares `frontier` (or a file
 Claude Code or Cursor reads cannot be parsed) and an installed Claude Code or Cursor would still
 start without it. Codex is reported, never judged: the doctor lists the
-project's `.codex/config.toml` and, where the file exists, whether the project is trusted, but no Codex
-file changes the exit code. In the shell that ran the POSIX commands above:
+project's `.codex/config.toml` and, where the file exists, says whether the project is trusted or that
+trust is not determined, but no Codex file changes the exit code. In the shell that ran the POSIX
+commands above:
 
 ```sh
 node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --doctor --project .

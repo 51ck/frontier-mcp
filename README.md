@@ -199,7 +199,8 @@ makes it reachable by committing `.mcp.json` and `.cursor/mcp.json` as symlinks 
 only `.agents/mcp.json` leaves Claude Code and Cursor without the server, and neither reports an
 error. To see which files declare `frontier` and which installed clients read them, run the doctor of
 the bootstrap downloaded [above](#setup-script) from the repository, in the same shell. It lists a
-project's `.codex/config.toml` and says whether the project is trusted, but never judges Codex:
+project's `.codex/config.toml` and says whether the project is trusted or that trust is not determined,
+but never judges Codex:
 
 ```sh
 node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --doctor --project .
