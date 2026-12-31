@@ -67,3 +67,9 @@ Claude Code cuts the description of a tool loaded this way at 4,096 characters. 
 - No file of either installation contains the key's name.
 
 Not run: a session with a model in Codex or Cursor, the Cursor editor, any other client. The effect on whole sessions of this build is not measured either; the table at the top is the prototype's.
+
+## Comments
+
+2026-12-31, after the review. The npm page shows the README of the published commit, so its cost section could not wait for the release after it: it now gives the costs of 4.3.0 and of later releases. Step 5 in `CONTRIBUTING.md` only drops the sentences on 4.3.0. This replaces what "Switching it off" says of the README. The installation guide now says that with tool search off all eight schemas load anyway and the switch changes nothing; that is from Claude Code's documentation, not run here.
+
+The changed handshake text is still **not measured** in working sessions. Nothing under `src/` changed since the reviewed commit.

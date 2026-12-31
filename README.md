@@ -275,10 +275,13 @@ A hand-written grep over the frontmatter returns the same fields for about the s
 server adds about 2,300 tokens of tool schemas to every session that loads them at the start. For
 4.3.0 that is about 2,700. Claude Code
 [defers tool schemas by default](https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search) on
-current models, so there a schema costs tokens only once the agent looks the tool up. The instructions
-the server sends when a session starts are never deferred: in Claude Code they cost every session about
-345 input tokens, or 540 where a Ticket is open or claimed at the start. What the server gives over grep
-is a computed answer, not fewer tokens.
+current models, so with 4.3.0 a schema there costs tokens only once the agent looks the tool up. Where a
+Ticket is open or claimed at the start, releases after 4.3.0 load four of the eight at once, for about
+3,100 input tokens; `"alwaysLoad": false`
+[turns that off](docs/installation.md#tools-claude-code-loads-at-session-start). The instructions the
+server sends when a session starts are never deferred. In Claude Code they cost about 345 input tokens, or
+where a Ticket is open or claimed about 540 with 4.3.0 and 508 with later releases. What the server gives
+over grep is a computed answer, not fewer tokens.
 
 ## Stability
 
