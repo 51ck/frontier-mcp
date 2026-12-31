@@ -117,12 +117,13 @@ describe('the shipped surface', () => {
     // Word for word, for the reason the test above gives.
     const withPassage = [
       ...without.slice(0, 2),
-      '- What is next, or by topic: `list_efforts` shows the unfinished ones, `>` what is takeable. Claim it unread: the claim returns its text.',
+      '- What is next, or by topic: `list_efforts` shows the unfinished ones, `>` what is takeable.',
+      '- To build or fix, load just `list_efforts` and `update_ticket`, not `get_tickets`: the claim returns the text.',
       '- What was done or decided: `get_board { effort }`.',
       String(without[3]),
       'Before you add or fix program behaviour, not docs, call `list_efforts`, even if nobody named a Ticket: if an open one describes the work, claim it. If none does, just build; if another session holds it, ask first. Do only what was asked: if the Ticket wants more, never `resolve`; `comment` what is left with `release: true`.',
       ...without.slice(4, 6),
-      `${String(without[6])} Then commit its file with the code.`,
+      `${String(without[6])} Then commit its file with the code. If your calls run in order, send both in one message.`,
     ];
     expect(await instructionLines(unfinished)).toEqual(withPassage);
     expect(await instructionLines(bare, { FRONTIER_ROOT: unfinished })).toEqual(withPassage);
