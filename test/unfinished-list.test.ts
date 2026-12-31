@@ -89,6 +89,7 @@ const STALE =
 describe('up to 40 unfinished Tickets', () => {
   it('are listed by Effort exactly as their Boards show them, finished ones left out', async () => {
     const frontier = await connect(EVERY_KIND_OF_LINE);
+    expect(await frontier.call('get_tickets', { ids: ['early'] })).toContain('blocked_by=T1');
 
     expect(await listed(frontier)).toEqual([
       HINT,
@@ -329,6 +330,7 @@ describe('a stored value holding a line break', () => {
 describe('get_board', () => {
   it('is what it was before list_efforts shared its lines', async () => {
     const frontier = await connect(EVERY_KIND_OF_LINE);
+    expect(await frontier.call('get_tickets', { ids: ['early'] })).toContain('blocked_by=T1');
 
     // Taken from the build before the change, byte for byte, less early's
     // satisfied Edge to T1, which a line no longer shows.
