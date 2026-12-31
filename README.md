@@ -25,11 +25,11 @@ your repository's history.
 ## Install
 
 ```sh
-claude mcp add --scope user frontier -- npx -y frontier-mcp@4.3.0
+claude mcp add --scope user frontier -- npx -y frontier-mcp@4.4.0
 ```
 
 ```sh
-codex mcp add frontier -- npx -y frontier-mcp@4.3.0
+codex mcp add frontier -- npx -y frontier-mcp@4.4.0
 ```
 
 Both need Node 20.20.2+ on 20.x, 22.17.1+ on 22.x or 24.15.0+ on 24.x, on the `PATH` your client starts
@@ -47,7 +47,7 @@ Cursor:
     },
     "frontier": {
       "command": "npx",
-      "args": ["-y", "frontier-mcp@4.3.0"]
+      "args": ["-y", "frontier-mcp@4.4.0"]
     }
   }
 }
@@ -151,32 +151,32 @@ and a copy of them in your repository would go stale. Tickets the skills wrote e
 
 ## Requirements
 
-- Node 20.20.2+ on 20.x, 22.17.1+ on 22.x, or 24.15.0+ on 24.x for `frontier-mcp@4.3.0`
+- Node 20.20.2+ on 20.x, 22.17.1+ on 22.x, or 24.15.0+ on 24.x for `frontier-mcp@4.4.0`
 - Node 16.20.2+ to run the setup bootstrap
 
 Node 24 LTS is recommended for new installations. The package floors passed on macOS, Linux, and Windows in
-[runtime CI](https://github.com/51ck/frontier-mcp/actions/runs/52888298210), on the source 4.3.0 was
-released from; the `v4.3.0` commit adds only the version bump and changelog.
+[runtime CI](https://github.com/51ck/frontier-mcp/actions/runs/52950120366), on the source 4.4.0 was
+released from; the `v4.4.0` commit adds only the version bump and changelog.
 
 ## Setup script
 
 Use the script when the default Node is too old for the server, or when a desktop client starts with a
-`PATH` that lacks it. It finds a compatible Node you already have, installs the exact 4.3.0 server
+`PATH` that lacks it. It finds a compatible Node you already have, installs the exact 4.4.0 server
 outside your project, verifies its MCP handshake, prints the Cursor user-scope entry, and writes it:
 
 ```sh
 SETUP_DIR="$(mktemp -d)"
-curl -fsSL https://registry.npmjs.org/frontier-mcp/-/frontier-mcp-4.3.0.tgz \
-  -o "$SETUP_DIR/frontier-mcp-4.3.0.tgz"
-tar -xzf "$SETUP_DIR/frontier-mcp-4.3.0.tgz" -C "$SETUP_DIR" \
+curl -fsSL https://registry.npmjs.org/frontier-mcp/-/frontier-mcp-4.4.0.tgz \
+  -o "$SETUP_DIR/frontier-mcp-4.4.0.tgz"
+tar -xzf "$SETUP_DIR/frontier-mcp-4.4.0.tgz" -C "$SETUP_DIR" \
   package/scripts/frontier-setup.cjs
-node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --version 4.3.0 --apply
+node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --version 4.4.0 --apply
 ```
 
 It may run from a project pinned to Node 16; project runtime markers are evaluated later from the
 client's working directory when the saved launcher starts. Omit `--apply` for a preview. Add
 `--client claude-code` to register Claude Code's user scope instead of Cursor's. The
-[installation guide](docs/installation.md) states what was measured for 4.3.0 and on which platform.
+[installation guide](docs/installation.md) states what was measured for 4.4.0 and on which platform.
 
 ## Where clients read the entry
 
@@ -276,8 +276,7 @@ server gives over it is a computed answer, not fewer tokens, and it lengthens th
 session. In Claude Code with
 [tool search](https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search) on, which is the default,
 the server's instructions add about 345 input tokens. Where a Ticket is open or claimed at the start they
-add about 540 with 4.3.0. Later releases add about 508 there, and about 3,100 more for four of the eight
-tool schemas, unless you
+add about 508, and four of the eight tool schemas add about 3,100 more, unless you
 [turn that off](docs/installation.md#tools-claude-code-loads-at-session-start). Any other schema costs
 tokens only once the agent looks the tool up.
 

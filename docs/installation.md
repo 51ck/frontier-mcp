@@ -6,7 +6,7 @@ changes, and pins never update themselves.
 
 ## Current release and verified server pin
 
-npm's current release is `frontier-mcp@4.3.0`. [Automatic setup](#automatic-setup), the direct client
+npm's current release is `frontier-mcp@4.4.0`. [Automatic setup](#automatic-setup), the direct client
 entries and the manual Node recipe below all pin the server to it, and its tarball supplies the setup
 bootstrap (revision 3). A simple manual Cursor configuration is:
 
@@ -15,7 +15,7 @@ bootstrap (revision 3). A simple manual Cursor configuration is:
   "mcpServers": {
     "frontier": {
       "command": "npx",
-      "args": ["-y", "frontier-mcp@4.3.0"]
+      "args": ["-y", "frontier-mcp@4.4.0"]
     }
   }
 }
@@ -27,8 +27,8 @@ Cursor. Other MCP clients use the same command and arguments in their user-level
 Claude Code and Codex register servers through their own CLIs, which write their user scope:
 
 ```sh
-claude mcp add --scope user frontier -- npx -y frontier-mcp@4.3.0
-codex mcp add frontier -- npx -y frontier-mcp@4.3.0
+claude mcp add --scope user frontier -- npx -y frontier-mcp@4.4.0
+codex mcp add frontier -- npx -y frontier-mcp@4.4.0
 ```
 
 Claude Code stores user and local scope in `~/.claude.json`; Codex stores user scope in
@@ -40,7 +40,7 @@ already defined in `.mcp.json`; it never defines one.
 This section applies with tool search on, which is Claude Code's default. With it off, for example by
 `ENABLE_TOOL_SEARCH=false`, all eight schemas load at session start whatever you set here.
 
-Claude Code loads an MCP tool's schema only when the agent looks the tool up. Releases after 4.3.0 ask it
+Claude Code loads an MCP tool's schema only when the agent looks the tool up. The server asks it
 to load four of the eight at session start instead, `list_efforts`, `get_tickets`, `update_ticket` and
 `create_tickets`, where a Ticket is open or claimed by then. That saves requests while an agent works on
 Tickets, and adds about 3,100 input tokens to the first request of every session that starts so. To keep
@@ -80,15 +80,15 @@ executable or the setup bootstrap when that applies.
 
 ## Runtime requirements
 
-The published 4.3.0 package supports Node 20.20.2+ on 20.x, 22.17.1+ on 22.x, and 24.15.0+ on
+The published 4.4.0 package supports Node 20.20.2+ on 20.x, 22.17.1+ on 22.x, and 24.15.0+ on
 24.x. Node 24 LTS is the recommendation for a new installation. Node 20 is compatible but
 end-of-life.
 
-For the 4.3.0 code, the package-runtime matrix passed the three stated floors on macOS, Linux, and
-Windows in [runtime CI run 52888298210](https://github.com/51ck/frontier-mcp/actions/runs/52888298210),
-on commit `6f53176`. The `v4.3.0` commit adds only the version bump and changelog. The same run's
-real-fnm setup job passed on all three operating systems with the bootstrap 4.3.0 ships, but it
-installs the published 0.4.0 server, so it is not evidence of setup with a 4.3.0 server.
+For the 4.4.0 code, the package-runtime matrix passed the three stated floors on macOS, Linux, and
+Windows in [runtime CI run 52950120366](https://github.com/51ck/frontier-mcp/actions/runs/52950120366),
+on commit `11acb4a`. The `v4.4.0` commit adds only the version bump and changelog. The same run's
+real-fnm setup job passed on all three operating systems with the bootstrap 4.4.0 ships, but it
+installs the published 0.4.0 server, so it is not evidence of setup with a 4.4.0 server.
 
 The bootstrap's minimum is Node 16.20.2. Older Node 16 releases are not supported. The bootstrap
 selects a separate supported Node for the server and stores that Node's absolute path. It does not
@@ -102,15 +102,15 @@ engine range instead.
 ## Automatic setup
 
 Automated setup is the recommended installation path. Download the dependency-free bootstrap from
-the published 4.3.0 tarball, then use it to install the exact 4.3.0 server:
+the published 4.4.0 tarball, then use it to install the exact 4.4.0 server:
 
 ```sh
 SETUP_DIR="$(mktemp -d)"
-curl -fsSL https://registry.npmjs.org/frontier-mcp/-/frontier-mcp-4.3.0.tgz \
-  -o "$SETUP_DIR/frontier-mcp-4.3.0.tgz"
-tar -xzf "$SETUP_DIR/frontier-mcp-4.3.0.tgz" -C "$SETUP_DIR" \
+curl -fsSL https://registry.npmjs.org/frontier-mcp/-/frontier-mcp-4.4.0.tgz \
+  -o "$SETUP_DIR/frontier-mcp-4.4.0.tgz"
+tar -xzf "$SETUP_DIR/frontier-mcp-4.4.0.tgz" -C "$SETUP_DIR" \
   package/scripts/frontier-setup.cjs
-node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --version 4.3.0 --apply
+node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --version 4.4.0 --apply
 ```
 
 PowerShell uses the same published artifact:
@@ -118,10 +118,10 @@ PowerShell uses the same published artifact:
 ```powershell
 $SetupDir = Join-Path ([System.IO.Path]::GetTempPath()) ([System.Guid]::NewGuid())
 New-Item -ItemType Directory -Path $SetupDir | Out-Null
-$Archive = Join-Path $SetupDir "frontier-mcp-4.3.0.tgz"
-Invoke-WebRequest https://registry.npmjs.org/frontier-mcp/-/frontier-mcp-4.3.0.tgz -OutFile $Archive
+$Archive = Join-Path $SetupDir "frontier-mcp-4.4.0.tgz"
+Invoke-WebRequest https://registry.npmjs.org/frontier-mcp/-/frontier-mcp-4.4.0.tgz -OutFile $Archive
 tar -xzf $Archive -C $SetupDir package/scripts/frontier-setup.cjs
-node (Join-Path $SetupDir "package/scripts/frontier-setup.cjs") --version 4.3.0 --apply
+node (Join-Path $SetupDir "package/scripts/frontier-setup.cjs") --version 4.4.0 --apply
 ```
 
 Setup may run from a consumer project pinned to Node 16; its checks do not change that project's
@@ -171,14 +171,14 @@ ships; the 0.5.0 and 0.6.0 bootstraps reject them. The revision number did not c
 learned to read a project's Codex file, which it does from 4.3.0.
 
 The POSIX commands above were run as written, `--apply` and `--doctor` included, with the published
-4.3.0 tarball on macOS arm64, on Node 24.15.0 and against throwaway home directories. The preview also
+4.4.0 tarball on macOS arm64, on Node 24.15.0 and against throwaway home directories. The preview also
 passed there with Node 16.20.2 running the bootstrap, and `--client claude-code --apply` registered the
 launcher through Claude Code 2.1.358. On Linux they were last run with 4.1.0, whose bootstrap has an
-older doctor, in an arm64 container. Setup with a 4.3.0 server has not been run on Linux, on Windows or
+older doctor, in an arm64 container. Setup with a 4.4.0 server has not been run on Linux, on Windows or
 on x64. The PowerShell form uses the same archive path, extraction target, script and version pin, but it
 has not been run literally on Windows for any release. Windows script behavior remains covered by the
 setup fixtures and runtime CI. The
-[4.3.0 verification record](research/2026-12-31-4.3.0-install-verification.md) has the tarball digest
+[4.4.0 verification record](research/2026-12-31-4.4.0-install-verification.md) has the tarball digest
 and the exact evidence boundary.
 
 The generated launcher stores absolute paths, including paths with spaces, and needs no arguments in
@@ -211,9 +211,9 @@ outside the consumer project. This POSIX recipe gives the exact pin a stable dir
 the absolute `ENTRY` used below:
 
 ```sh
-INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/frontier-mcp/4.3.0"
+INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/frontier-mcp/4.4.0"
 mkdir -p "$INSTALL_DIR"
-pnpm --dir "$INSTALL_DIR" add --save-exact frontier-mcp@4.3.0
+pnpm --dir "$INSTALL_DIR" add --save-exact frontier-mcp@4.4.0
 ENTRY="$INSTALL_DIR/node_modules/frontier-mcp/dist/bin.js"
 test -f "$ENTRY" && printf '%s\n' "$ENTRY"
 ```
@@ -221,9 +221,9 @@ test -f "$ENTRY" && printf '%s\n' "$ENTRY"
 The PowerShell equivalent is:
 
 ```powershell
-$InstallDir = Join-Path $env:LOCALAPPDATA "frontier-mcp\4.3.0"
+$InstallDir = Join-Path $env:LOCALAPPDATA "frontier-mcp\4.4.0"
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-pnpm --dir "$InstallDir" add --save-exact frontier-mcp@4.3.0
+pnpm --dir "$InstallDir" add --save-exact frontier-mcp@4.4.0
 $Entry = Join-Path $InstallDir "node_modules\frontier-mcp\dist\bin.js"
 if (-not (Test-Path -LiteralPath $Entry)) { throw "FrontierMCP entry was not installed" }
 $Entry
@@ -231,7 +231,7 @@ $Entry
 
 Both commands require pnpm in that compatible Node shell and may access the npm registry. They do
 not add files to the consumer project. The examples below use 24.15.0, the supported 24.x floor for
-the 4.3.0 server pin. Commands in the last column run the absolute `ENTRY`; quotes protect
+the 4.4.0 server pin. Commands in the last column run the absolute `ENTRY`; quotes protect
 paths with spaces.
 
 | Manager | Discover and install | Resolve or run 24.15.0 |
@@ -263,11 +263,11 @@ Node path and the absolute JavaScript entry rather than a manager command or shi
 
 The bootstrap has direct fixture coverage for discovery, layout fallback, absolute-path selection,
 and repair instructions for all six managers. Real fnm setup has passed on macOS, Linux, and Windows
-in [runtime CI run 52888298210](https://github.com/51ck/frontier-mcp/actions/runs/52888298210), with
+in [runtime CI run 52950120366](https://github.com/51ck/frontier-mcp/actions/runs/52950120366), with
 the 0.4.0 server.
 The other manager integrations use representative fixtures; treat them as recipes with automated
 contract coverage rather than measurements of every manager and operating-system release. For
-4.3.0 the POSIX install recipe above passed on macOS arm64 with Node 24.15.0 and pnpm 10.34.10,
+4.4.0 the POSIX install recipe above passed on macOS arm64 with Node 24.15.0 and pnpm 10.34.10,
 12.15.0 and 12.31.0. The PowerShell recipe and the manager commands in the table were not run.
 
 ## Bun and Deno projects
@@ -290,10 +290,10 @@ On macOS arm64, Bun 1.3.14 is measured with exact `frontier-mcp@0.3.1` and `0.4.
 remains enabled only for 0.3.1. When tested about 3.5 hours after publication, the unchanged 0.4.0
 Deno command was blocked by Deno's default minimum dependency age; a one-time override proved the
 server itself passes, but the saved launcher deliberately does not weaken that registry policy.
-The 4.3.0 bootstrap therefore selects Bun for a 0.4.0 server and visibly falls back to Node for Deno.
+The 4.4.0 bootstrap therefore selects Bun for a 0.4.0 server and visibly falls back to Node for Deno.
 
-Neither Bun nor Deno is enabled for a 4.3.0 server, and neither was measured with one. A saved 4.3.0
-launcher started from a Bun-marked project prints `Bun is not verified for frontier-mcp@4.3.0` and
+Neither Bun nor Deno is enabled for a 4.4.0 server, and neither was measured with one. A saved 4.4.0
+launcher started from a Bun-marked project prints `Bun is not verified for frontier-mcp@4.4.0` and
 runs Node. Every other unmeasured package version, runtime version, platform, or architecture also
 falls back to Node. To run Bun or Deno today, use the older pins below and accept their older server
 behavior.

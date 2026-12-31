@@ -1278,7 +1278,7 @@ tools, never the schema: a copy has no update path (T39). So it tells an agent w
 create no Tickets, where the reference describes publishing by hand: that agent has neither the
 schema nor the reference, and would write the skills' own format, which the server does not show. The three
 typed lines under `First use`, that file and the lines pointing to it were run on published 4.2.0, not
-on the 4.3.0 the README installs. In a repository without Tickets 4.2.0 and 4.3.0 send an agent the same
+on the 4.4.0 the README installs. In a repository without Tickets 4.2.0 and 4.4.0 send an agent the same
 schemas and instructions. The counts are in `frontier-v1.release-pins`, those on 4.1.0 in
 `frontier-v1.readme-quick-start`, and changed wording is unmeasured. The example under the second line is
 a Board: in the session that created the Effort the server's instructions predate it and still name
