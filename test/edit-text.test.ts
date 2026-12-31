@@ -492,12 +492,17 @@ describe('edit_text and the lines it leaves alone', () => {
   it.each([
     ['a comment', '<!-- Note: the old API was /v1. -->', 'was /v1. -->', '-->'],
     ['a comment, lines below', '<!-- Note:\nthe old API was /v1. -->', 'was /v1. -->', '-->'],
-    ['an element', '<details>The old API was /v1.</details>', 'was /v1.</details>', '</details'],
+    ['an element', '<details>The old API was /v1.</details>', 'was /v1.</details>', '</details>'],
   ])('refuses an edit that leaves %s open', async (_name, html, old, closing) => {
     const { body, refused, update } = await oneTicket(`\n${html}\n\nOutro.\n`);
     expect(await refused(edit(old, 'is /v2.'))).toBe(fixed(undefined, closing));
     await update(edit('was /v1', 'is /v2'));
     expect(await body()).toBe(`\n${html.replace('was /v1', 'is /v2')}\n\nOutro.\n`);
+  });
+
+  it('refuses an edit that takes the > from a closing tag', async () => {
+    const { refused } = await oneTicket('\n<pre>Error from v1.</pre>\n\n## Answer\n\nWhy.\n');
+    expect(await refused(edit('v1.</pre>', 'v2.</pre'))).toBe(fixed(undefined, '</pre>'));
   });
 
   it('lets prose name what closes HTML where none is open', async () => {

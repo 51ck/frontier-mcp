@@ -863,7 +863,7 @@ const FENCE_LINE = new RegExp(`${LEAD}(?:\`{3}|~{3})`);
 const ITEM = /^[\s>]*(?:[-*+]|\d+[.)])\s/;
 /** A list item's checkbox, or a tag or comment opening a line. */
 const MARK = new RegExp(String.raw`${LEAD}(?:[-*+]|\d+[.)])\s*\[[ x]\]|^[\s>]*</?[a-z!?]\w*`, 'i');
-const HTML_END = /<\/[a-z]\w*|-->/gi;
+const HTML_END = /<\/[a-z][^<>]*>|-->/gi;
 
 /**
  * What no edit may change, in order: each line of a code fence and of a ticked

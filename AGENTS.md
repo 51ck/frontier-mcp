@@ -911,11 +911,11 @@ Write rules, equally load-bearing:
     tag or the `<!` that opens a line, any closing tag or `-->` from the first of those on, and the lines
     of ticked items. A ticked item runs to the next blank line, or to a list item that `tick` does not take
     for part of it (`isCriterionContinuation`). A code block, balanced or not, is neither added nor removed,
-    and no two criteria may become alike to `tick`. The refusal shows the first line that differs and what
-    stood there, or the heading or the criterion.
+    and no wording may be shared by more criteria than before. The refusal shows the first line that differs
+    and what stood there, or the heading or the criterion.
   - **All else may change**, an unticked criterion's wording and an ordinary heading included, and nothing
-    is promised about how the text renders: an indented `## Answer`, a tag opened in the middle of a line
-    and a list item that ends up under another one are not noticed.
+    is promised about how the text renders: an indented `## Answer`, a tag opened in the middle of a line, an
+    opening tag that loses its `>` and a list item that ends up under another one are not noticed.
   - **Every `old` is matched against the stored text**, exactly, and must stand there once. Two may not
     overlap, nor may one stand in another's `new`: repeated, such a call could undo itself. In a CRLF body
     the values take its line endings; in a mixed one an edit that would part a `\r\n` is refused. An empty
