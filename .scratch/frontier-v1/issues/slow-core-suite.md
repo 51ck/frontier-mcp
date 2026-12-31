@@ -5,7 +5,7 @@ kind: build
 status: resolved
 triage: ready-for-agent
 blocked_by: []
-answer_gist: "Too many workers for the cores: 11 shared the 1.5 to 2.6 efficiency cores macOS's malware scan left over. The in-process group now runs two files at a time. taskpolicy -b pnpm test passed ten runs in a row at 89-94s, was 153s with 4 timeouts; ordinary cores stay at 22s. No timeout raised."
+answer_gist: "Too many workers for the cores: 11 shared the 1.5 to 2.6 efficiency cores the suite could get while macOS's malware scan ran. The in-process group now runs two files at a time. taskpolicy -b pnpm test passed ten runs in a row at 89-94s, was 153s with 4 timeouts; ordinary cores stay at 22s. No timeout raised."
 ---
 
 ## Observed
@@ -36,6 +36,8 @@ That is 4 failures in 8 runs on the fixed source. The reviewer of `watcher-move-
 Load alone does not predict it: a run at 8 failed and one at 21 passed.
 
 ## Not determined
+
+*What was unknown when this Ticket was filed on 2026-12-29. The Answer below settles it.*
 
 What takes the time. The tags test has roughly ten times its solo duration before it times out, so either the pool starves it or something stalls it. How long it takes inside a passing full run was not measured.
 

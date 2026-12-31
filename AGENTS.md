@@ -1149,14 +1149,14 @@ batch held open as a race window) one at a time, then `test/exit-on-disconnect.t
 test that spawns processes or holds a race window open with volume joins the second group; one that
 bounds a process's startup or exit in time joins the third.
 
-`taskpolicy -b pnpm test` must pass. Test timeouts are wall-clock, and macOS runs that whole suite on
-the efficiency cores, which its own background jobs share: of four such cores, probe processes got
-about 2.6 beside one malware scan process (`XProtectRemediator`) and 1.5 beside two, however many
-probes ran. The load average does not show it. So the in-process group is held to two workers: on 11 files of it, 11
-workers took 40s and timed a test out at 5.7s, and two took 23s with none past 0.71s. Ordinary cores
-lose nothing, since `test/watcher.test.ts` alone takes 14s there and every other in-process file
-together 7s. Before raising a timeout or the worker count, compare a test's time alone with its time
-in the suite (`vitest run --reporter=json`).
+`taskpolicy -b pnpm test` must pass. Test timeouts are wall-clock, and macOS runs the suite on
+the efficiency cores, which its own background jobs share: four or more probe processes got about 2.6
+of the four cores while one malware scan process (`XProtectRemediator`) ran, 1.6 while two did.
+The load average does not show it. So the in-process group has two workers: on 11 of its files, 11
+workers took 40s and timed a test out at 5.7s, two took 23s with none past 0.71s. On this
+machine's ordinary cores the suite took 22 to 23s either way: `test/watcher.test.ts` alone takes 14s,
+every other in-process file together 7s. Before raising a timeout or the worker count, compare a
+test's time alone with its time in the suite (`vitest run --reporter=json`).
 
 `test/fixtures/legacy/` holds two Efforts copied **verbatim** out of sobrina and tag-customizer.
 Never tidy them, and refresh them by re-copying rather than editing. Every file in them is fenceless,

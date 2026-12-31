@@ -15,8 +15,9 @@ const HEAVY = [
  * Two files at a time, not vitest's one per core less one. Under `taskpolicy -b`
  * macOS gives the whole suite a few efficiency cores and shares those with its
  * own background jobs, so more workers finish no sooner and only stretch each
- * test's wall-clock time past its timeout. On ordinary cores it costs nothing:
- * `watcher.test.ts`, which mostly waits, outlasts all the other files together.
+ * test's wall-clock time past its timeout. On the ordinary cores of the machine
+ * this was measured on, the suite took 22 to 23s either way: `watcher.test.ts`,
+ * which mostly waits, outlasts all the other files together.
  */
 const IN_PROCESS_WORKERS = 2;
 
