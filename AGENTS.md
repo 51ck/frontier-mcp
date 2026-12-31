@@ -288,12 +288,12 @@ Design decisions settled and binding until an ADR revises them:
   - **Four tools load at session start under the same condition** (`frontier-v1.load-main-tools`).
     `list_efforts`, `get_tickets`, `update_ticket` and `create_tickets` carry
     `_meta: { "anthropic/alwaysLoad": true }` in `tools/list` (`LOADED_AT_START` in `src/server.ts`);
-    by default Claude Code defers every other MCP tool, and the first use of one costs a request that
-    reads the whole context again. In the pilot, in sessions that open with about 90,000 tokens, Opus 5.6
-    went from 1.48 to 1.23 times the tokens of stock files and Haiku 5.5 from 0.94 to 0.89; that
-    prototype also had the change of `frontier-v1.held-edges-only`. These four find, read, change and
-    publish Tickets, and are the set the pilot ran; no smaller one was tried. The other four stay
-    deferred.
+    Claude Code defers every other MCP tool, and the first use of one costs a request that reads the
+    whole context again. This bullet and its figures hold with tool search on, which is the default. In
+    the pilot, in sessions that open with about 90,000 tokens, Opus 5.6 went from 1.48 to 1.23 times the
+    tokens of stock files and Haiku 5.5 from 0.94 to 0.89; that prototype also had the change of
+    `frontier-v1.held-edges-only`. These four find, read, change and publish Tickets, and are the set the
+    pilot ran; no smaller one was tried. The other four stay deferred.
     - **A session pays 3,127 input tokens for it** in Claude Code 2.1.358, on Haiku 5.5 and Opus 5.6
       alike, one that never touches the tracker included, and reads them again with every request. By
       bytes over four the four entries are 2,145, pinned in `test/read-path-cost.test.ts`.

@@ -37,15 +37,15 @@ already defined in `.mcp.json`; it never defines one.
 
 ### Tools Claude Code loads at session start
 
-By default Claude Code loads an MCP tool's schema only when the agent looks the tool up. With tool search
-off, for example by `ENABLE_TOOL_SEARCH=false`, all eight load at session start and nothing below changes
-that.
+This section applies with tool search on, which is Claude Code's default. With it off, for example by
+`ENABLE_TOOL_SEARCH=false`, all eight schemas load at session start whatever you set here.
 
-Releases after 4.3.0 ask Claude Code to load four of the eight at session start, `list_efforts`, `get_tickets`,
-`update_ticket` and `create_tickets`, where a Ticket is open or claimed when the session starts. That
-saves requests while an agent works on Tickets and costs every such session about 3,100 input tokens. To
-keep all eight deferred, add `"alwaysLoad": false` to the `frontier` entry in the file Claude Code reads.
-This needs Claude Code 2.1.287 or later:
+Claude Code loads an MCP tool's schema only when the agent looks the tool up. Releases after 4.3.0 ask it
+to load four of the eight at session start instead, `list_efforts`, `get_tickets`, `update_ticket` and
+`create_tickets`, where a Ticket is open or claimed by then. That saves requests while an agent works on
+Tickets, and adds about 3,100 input tokens to the first request of every session that starts so. To keep
+all eight deferred, add `"alwaysLoad": false` to the `frontier` entry in the file Claude Code reads. This
+needs Claude Code 2.1.287 or later:
 
 ```json
 {

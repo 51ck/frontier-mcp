@@ -35,7 +35,8 @@ to avoid.
    with `pnpm`, and only then commits, tags `v*`, pushes, and creates a GitHub Release.
 4. Move the pins by hand once the new version is on npm. A version is pinned in:
    - `README.md`: every command and JSON entry under Install and Setup script, the Node ranges under
-     Install and Requirements, and the schema size under Token cost, which needs a new measurement.
+     Install and Requirements, and the input tokens under Token cost, which need a new measurement when
+     the instructions or the four schemas that load at session start have changed.
    - `docs/installation.md`: the current release, the client entries, the Node ranges, both setup
      scripts (POSIX and PowerShell) and both manual install recipes. Sentences there and in the
      README that say what was tested on a version need a new run, not a new number.
@@ -50,8 +51,8 @@ to avoid.
    previous pin until the next release.
 5. With the first release after 4.3.0, drop what is said of 4.3.0 beside the later releases, together with
    the pins, then delete this step: in `README.md` under Token cost, and in `docs/installation.md` under
-   "Tools Claude Code loads at session start", where "Releases after 4.3.0 ask" becomes "The server
-   asks".
+   "Tools Claude Code loads at session start", where "Releases after 4.3.0 ask it" becomes "The server
+   asks it".
 
 The workflow is dispatchable from any branch but refuses to run off `master`: release-it commits,
 tags and pushes as part of the run, so a release from a feature branch would rewrite that branch.
