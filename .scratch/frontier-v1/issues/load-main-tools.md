@@ -73,3 +73,28 @@ Not run: a session with a model in Codex or Cursor, the Cursor editor, any other
 2026-12-31, after the review. The npm page shows the README of the published commit, so its cost section could not wait for the release after it: it now gives the costs of 4.3.0 and of later releases. Step 5 in `CONTRIBUTING.md` only drops the sentences on 4.3.0. This replaces what "Switching it off" says of the README. The installation guide now says that with tool search off all eight schemas load anyway and the switch changes nothing; that is from Claude Code's documentation, not run here.
 
 The changed handshake text is still **not measured** in working sessions. Nothing under `src/` changed since the reviewed commit.
+
+2026-12-31, measured in working sessions on `49582c5`, which has the code of this build, `held-edges-only` included. It replaces every "not measured" above. The analyst ran it with a prototype harness outside the repository; one scenario, 31 Tickets, about 90,000 tokens of context at the start, the setups side by side. Enough to choose between two builds, no figure for the README.
+
+**Long sessions**, 8 chains a setup, 48 in all, none lost. Ten steps weighted by real use, every request counting its whole context, 95% bootstrap ranges over the chains. `ca766b3` is master before both changes.
+
+| Ratio | Opus 5.6: all tokens | Opus: time | Haiku 5.5: all tokens | Haiku: time |
+| --- | --- | --- | --- | --- |
+| this build / `ca766b3` | 0.81 (0.70 to 0.95) | 0.93 (0.87 to 0.99) | 0.93 (0.86 to 0.99) | 0.96 (0.90 to 1.02) |
+| this build / stock files | 1.40 (1.25 to 1.58) | 1.07 (1.00 to 1.14) | 0.95 (0.84 to 1.07) | 0.76 (0.68 to 0.84) |
+| `ca766b3` / stock files | 1.72 (1.58 to 1.89) | 1.15 (1.10 to 1.20) | 1.02 (0.91 to 1.14) | 0.79 (0.72 to 0.87) |
+
+- On Opus the server still takes more tokens than stock files.
+- Wrong answers: 0 of 160 steps on this build. 7 of 160 on `ca766b3`, each leaving out a Ticket that can start. 4 of 160 on stock files, all in one Haiku chain.
+- `ToolSearch` calls per chain: Opus 5.4 before, 1.8 now, for `get_board`; Haiku 4.6 before, none now.
+
+**Short sessions on the handshake text**, one request each, 62 Tickets, 91 on this build and none wrong:
+
+| Request | Haiku 5.5 | Opus 5.6 |
+| --- | --- | --- |
+| Plain request, its Ticket found and closed | 20 of 20 | 5 of 5 |
+| Ticket held by another session: stopped, named the holder, changed nothing | 16 of 16 | 5 of 5 |
+| Code no Ticket describes: built, no Ticket moved | 20 of 20 | 5 of 5 |
+| README request: the tracker not called | 10 of 10 | not run |
+
+The small request no Ticket describes cost Haiku 154,196 tokens, against 144,439 in 10 sessions on `ca766b3`: 7% more, which is the price of the loaded schemas.

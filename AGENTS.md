@@ -290,10 +290,10 @@ Design decisions settled and binding until an ADR revises them:
     `_meta: { "anthropic/alwaysLoad": true }` in `tools/list` (`LOADED_AT_START` in `src/server.ts`);
     Claude Code defers every other MCP tool, and the first use of one costs a request that reads the
     whole context again. This bullet and its figures hold with tool search on, which is the default. In
-    the pilot, in sessions that open with about 90,000 tokens, Opus 5.6 went from 1.48 to 1.23 times the
-    tokens of stock files and Haiku 5.5 from 0.94 to 0.89; that prototype also had the change of
-    `frontier-v1.held-edges-only`. These four find, read, change and publish Tickets, and are the set the
-    pilot ran; no smaller one was tried. The other four stay deferred.
+    sessions that open with about 90,000 tokens, this and `frontier-v1.held-edges-only` together took 0.81
+    of the tokens of the build before them on Opus 5.6 and 0.93 on Haiku 5.5, 8 chains each. **On Opus that
+    is still 1.40 times the tokens of stock files**, 1.72 before; on Haiku 0.95, no clear difference. These
+    four find, read, change and publish Tickets; no smaller set was tried. The other four stay deferred.
     - **A session pays 3,127 input tokens for it** in Claude Code 2.1.358, on Haiku 5.5 and Opus 5.6
       alike, one that never touches the tracker included, and reads them again with every request. By
       bytes over four the four entries are 2,145, pinned in `test/read-path-cost.test.ts`.
@@ -307,7 +307,8 @@ Design decisions settled and binding until an ADR revises them:
     that runs the calls of one message side by side, where the commit could miss the closed Ticket.
     A second sentence of that Ticket, which two schemas to load, went when the four tools began to load at
     once, and the 4.2.0 wording before it came back, whose chains are in `frontier-v1.unfinished-list`.
-    That wording together with the commit sentence and the loaded tools is not measured yet.
+    That wording with the commit sentence and the loaded tools was then run in 91 sessions of one request
+    each, none wrong; the counts are in `frontier-v1.load-main-tools`.
   - A refused resolve no longer stops the commit beside it, which then holds the Ticket as `claimed`. In
     six such sessions the agent resolved again: the three that had not pushed, two on Opus and one on
     Haiku, amended; the three that had, all on Opus, pushed a second commit without force and said so.
