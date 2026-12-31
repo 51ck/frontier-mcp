@@ -607,8 +607,8 @@ describe('the cost of telling an agent to send a write and its commit together',
     const frontier = await connectFrontier({ cwd: root, env: {} });
     const { tools } = await frontier.client.listTools();
 
-    // Word for word, because its effect is measured on the wording, and up to the colon
-    // was: see AGENTS.md, Local Contracts. Paid in every session that loads the schema.
+    // Word for word, because its effect was measured on the wording: see AGENTS.md,
+    // Local Contracts. Paid in every session that loads the schema.
     const sentences = {
       update_ticket:
         'If you are going to commit the file and your calls run in order, send `git commit` in the ' +

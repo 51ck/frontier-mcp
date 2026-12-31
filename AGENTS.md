@@ -260,9 +260,10 @@ Design decisions settled and binding until an ADR revises them:
   Schema says `additionalProperties: false` on each. `extra` alone stays open. The 14 declarations
   cost 101 tokens across the eight tool entries, paid every session. Pinned in `test/ship.test.ts`
   and `test/unknown-arguments.test.ts`.
-- **Eight tools, permanently.** Every tool schema is context in every session, against a project
-  whose whole purpose is token cost. A ninth tool is not a trade-off to weigh; an optional argument
-  on an existing tool is the answer. The eight are named in the spec's Tool surface table.
+- **Eight tools, permanently.** Every tool schema is context in every session, except where the client
+  defers it until its first use, against a project whose whole purpose is token cost. A ninth tool is
+  not a trade-off to weigh; an optional argument on an existing tool is the answer. The eight are named
+  in the spec's Tool surface table.
 - **The handshake tells an agent when to use the tools.** MCP `instructions` (`serverInstructions` in
   `src/server.ts`) say, in this order: call these tools instead of reading `.scratch/`; the first
   call for each kind of question, with its arguments, because a model may call a deferred tool
@@ -317,9 +318,9 @@ Design decisions settled and binding until an ADR revises them:
     (`frontier-v1.commit-sentence`): send `git commit` in the message of the write, after it. Where a
     repository commits its tracker, Opus otherwise spends a request on the commit after each write, not after
     a resolve alone. The agent runs git, because the maintainer did not accept a server that does.
-    - **The counts here belong to an older ending**, "no output means it went in". It was false after a
-      refused write and for a file git ignores, so the sentence now ends "what it lists was left out". All
-      before that colon is as it was counted. The present ending is not counted yet.
+    - The token comparison was measured with an older ending, "no output means it went in", which was false
+      after a refused write and for a file git ignores. It was not repeated: the present ending was compared
+      with that one by requests, 13.0 a session against 12.8 on Opus and 15.3 against 16.0 on Haiku.
     - All tokens against the same build without it: 0.89 (0.83 to 0.97) on Opus 5.6, 8 chains, and no clear
       difference on Haiku 5.5, 1.02 (0.93 to 1.11), 4 chains. On Opus that is 1.21 times the tokens of
       stock files.
@@ -328,9 +329,10 @@ Design decisions settled and binding until an ADR revises them:
       wrote again and committed the file.
     - `git status --short` lists what the commit left out. An empty output does not say that the write was
       accepted, which the tool result beside it tells, nor that git tracks the file.
-    - "If you are going to commit" is there so that nobody commits unasked: 0 of 60 sessions did. The
-      wording is pinned in `test/read-path-cost.test.ts`: change it only with the chains of
-      `frontier-v1.self-commit` run again. Those also tried it in the handshake, which gained nothing clear.
+    - "If you are going to commit" is there so that nobody commits unasked: 0 of 60 sessions did, and 0
+      of 12 with the present ending. The wording is pinned in `test/read-path-cost.test.ts`: change it only
+      with the chains of `frontier-v1.self-commit` run again. Those also tried it in the handshake, which
+      gained nothing clear.
   - A refused resolve no longer stops the commit beside it, which then holds the Ticket as `claimed`. In
     six such sessions the agent resolved again: the three that had not pushed, two on Opus and one on
     Haiku, amended; the three that had, all on Opus, pushed a second commit without force and said so.
