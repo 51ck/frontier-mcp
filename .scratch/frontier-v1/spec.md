@@ -325,8 +325,8 @@ three mutation points: the answer, the comment log, and the acceptance checkboxe
 ### Tool surface
 
 Eight tools. The count is a design constraint, not an outcome: every tool schema is permanent context
-in every session, and a 24-tool surface would cost several thousand tokens against a project whose
-entire purpose is token cost.
+in every session, except where the client defers it until its first use, and a 24-tool surface would
+cost several thousand tokens against a project whose entire purpose is token cost.
 
 | Tool | Contract |
 | --- | --- |

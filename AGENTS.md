@@ -298,7 +298,7 @@ Design decisions settled and binding until an ADR revises them:
     four find, read, change and publish Tickets; no smaller set was tried. The other four stay deferred.
     - **A session pays 3,127 input tokens for it** in Claude Code 2.1.358, on Haiku 5.5 and Opus 5.6
       alike, one that never touches the tracker included, and reads them again with every request. By
-      bytes over four the four entries were 2,145 then and are 2,356 with `edit_text` and the commit
+      bytes over four the four entries were 2,145 then and are 2,355 with `edit_text` and the commit
       sentences below, pinned in `test/read-path-cost.test.ts`. The 3,127 are from before both; what the
       client pays with them was not measured.
     - `"alwaysLoad": false` on the server's entry in the user's configuration defers all eight again
@@ -317,14 +317,19 @@ Design decisions settled and binding until an ADR revises them:
     (`frontier-v1.commit-sentence`): send `git commit` in the message of the write, after it. Where a
     repository commits its tracker, Opus otherwise spends a request on the commit after each write, not after
     a resolve alone. The agent runs git, because the maintainer did not accept a server that does.
+    - **The counts here belong to an older ending**, "no output means it went in". It was false after a
+      refused write and for a file git ignores, so the sentence now ends "what it lists was left out". All
+      before that colon is as it was counted. The present ending is not counted yet.
     - All tokens against the same build without it: 0.89 (0.83 to 0.97) on Opus 5.6, 8 chains, and no clear
       difference on Haiku 5.5, 1.02 (0.93 to 1.11), 4 chains. On Opus that is 1.21 times the tokens of
       stock files.
     - It costs 48 and 49 tokens, one description each, in every session that loads the schema. A refused
       write leaves the commit beside it without the Ticket's change: once in 194 messages, and the agent
-      wrote again and committed the file. `git status --short` at the end shows what was left out.
+      wrote again and committed the file.
+    - `git status --short` lists what the commit left out. An empty output does not say that the write was
+      accepted, which the tool result beside it tells, nor that git tracks the file.
     - "If you are going to commit" is there so that nobody commits unasked: 0 of 60 sessions did. The
-      wording is measured, and pinned in `test/read-path-cost.test.ts`: change it only with the chains of
+      wording is pinned in `test/read-path-cost.test.ts`: change it only with the chains of
       `frontier-v1.self-commit` run again. Those also tried it in the handshake, which gained nothing clear.
   - A refused resolve no longer stops the commit beside it, which then holds the Ticket as `claimed`. In
     six such sessions the agent resolved again: the three that had not pushed, two on Opus and one on
@@ -341,7 +346,8 @@ Design decisions settled and binding until an ADR revises them:
     Code 2.1.358, the client's own wrapping included, observed as the difference in first-request input
     between matched sessions with and without the text. The second is the same on Haiku 5.5 and Opus 5.6,
     and 536 with the 4.3.0 text; the first was not measured again, its text being unchanged. Quote those
-    as the cost to a user, and the 3,127 above with the second.
+    as the cost to a user, and with the second the 3,127 above, which hold for 4.4.0 only: the four
+    schemas have grown since, and what they cost is measured again before the next release.
   - The passage also costs a look at the tracker. A small request to change code that no Ticket
     describes cost 7% more on Haiku 5.5 than without the passage, on the analyst's prototype
     (`frontier-v1.unfinished-list`). With the older wording, which sent the agent to the Board, it was

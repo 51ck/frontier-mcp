@@ -494,12 +494,12 @@ describe('the cost of the server instructions', () => {
     const { client } = await connectFrontier({ cwd, env: {} });
     const { tools } = await client.listTools();
     const loaded = tools.filter(({ _meta: meta }) => meta?.['anthropic/alwaysLoad'] === true);
-    // Measured: 2,356 for the four entries, 38 of them the mark itself; 2,258
+    // Measured: 2,355 for the four entries, 38 of them the mark itself; 2,258
     // before the commit sentences, and 2,145 before edit_text, when Claude Code
     // was observed to pay 3,127: see AGENTS.md, Local Contracts.
     const cost = loaded.reduce((sum, tool) => sum + tokens(JSON.stringify(tool)), 0);
     expect(loaded).toHaveLength(4);
-    expect(cost).toBeCloseTo(2356, -1.5);
+    expect(cost).toBeCloseTo(2355, -1.5);
   });
 });
 
@@ -607,17 +607,17 @@ describe('the cost of telling an agent to send a write and its commit together',
     const frontier = await connectFrontier({ cwd: root, env: {} });
     const { tools } = await frontier.client.listTools();
 
-    // Word for word, because its effect was measured on this wording: see
-    // AGENTS.md, Local Contracts. Paid in every session that loads the schema.
+    // Word for word, because its effect is measured on the wording, and up to the colon
+    // was: see AGENTS.md, Local Contracts. Paid in every session that loads the schema.
     const sentences = {
       update_ticket:
         'If you are going to commit the file and your calls run in order, send `git commit` in the ' +
-        'same message, after this call, and end it with `git status --short <file>`: no output ' +
-        'means it went in.',
+        'same message, after this call, and end it with `git status --short <file>`: what it ' +
+        'lists was left out.',
       create_tickets:
         'If you are going to commit the files and your calls run in order, send `git commit` in the ' +
-        'same message, after this call, and end it with `git status --short <files>`: no output ' +
-        'means they went in.',
+        'same message, after this call, and end it with `git status --short <files>`: what it ' +
+        'lists was left out.',
     };
     for (const [name, sentence] of Object.entries(sentences)) {
       const description = tools.find(tool => tool.name === name)?.description ?? '';
