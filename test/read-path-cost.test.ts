@@ -432,6 +432,14 @@ describe('the cost of the unfinished Tickets in list_efforts', () => {
     expect(tokens(few.split('\n').slice(0, 3).join('\n'))).toBe(28);
     expect(tokens(few)).toBe(371);
 
+    // With the first five resolved, the ten left show the Edges that still hold
+    // them and no other. Measured: 224 tokens, 280 with every Edge.
+    for (const id of NAMED_TELEGRAM.slice(0, 5).map(([name]) => name)) {
+      // oxlint-disable-next-line no-await-in-loop -- one write at a time, in the order the Edges allow
+      await frontier.call('update_ticket', { id, resolve: { answer_gist: 'Done.' } });
+    }
+    expect(tokens(await belowEfforts(frontier))).toBe(224);
+
     // The longest list, of short titles without Edges, and one Ticket more.
     expect(tokens(await belowEfforts(await withOpenTickets(40)))).toBe(478);
     expect(tokens(await belowEfforts(await withOpenTickets(41)))).toBe(136);

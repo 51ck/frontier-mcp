@@ -140,13 +140,13 @@ describe('an Effort of hand-written files with no id', () => {
   it('compares names without regard to case, and shows the stored spelling', async () => {
     const { frontier } = await workspace({
       '.scratch/alpha/map.md': map('Somewhere.'),
-      '.scratch/alpha/issues/Token-Cache.md': named('Cache the token', { status: 'resolved' }),
+      '.scratch/alpha/issues/Token-Cache.md': named('Cache the token'),
       '.scratch/alpha/issues/retry.md': named('Retry', { blocked_by: ['token-cache'] }),
     });
 
     const board = await frontier.call('get_board', { effort: 'alpha' });
 
-    expect(board).toContain('> retry  Retry  build/open  blocked_by=Token-Cache');
+    expect(board).toContain('\nretry  Retry  build/open  blocked_by=Token-Cache');
     expect(await frontier.call('get_tickets', { ids: ['ALPHA.TOKEN-CACHE'] })).toContain(
       '# alpha.Token-Cache — Cache the token',
     );
@@ -185,7 +185,8 @@ describe('a bare Edge between two named Tickets', () => {
 
     const board = await frontier.call('get_board', { effort: 'alpha' });
 
-    expect(board).toContain('> next  Next  build/open  blocked_by=cache');
+    // The id elsewhere is open, so only the resolved Ticket here can free it.
+    expect(board.split('\n')).toContain('> next  Next  build/open');
   });
 
   it('falls back to an id anywhere when its own Effort has no such name', async () => {
@@ -193,15 +194,12 @@ describe('a bare Edge between two named Tickets', () => {
       '.scratch/alpha/map.md': map('Somewhere.'),
       '.scratch/alpha/issues/next.md': named('Next', { blocked_by: ['T9'] }),
       '.scratch/beta/map.md': map('Elsewhere.'),
-      '.scratch/beta/issues/01-T9-done.md': ticket('T9', 'Done', {
-        status: 'resolved',
-        answer_gist: 'Done.',
-      }),
+      '.scratch/beta/issues/01-T9-foreign.md': ticket('T9', 'Foreign'),
     });
 
     const board = await frontier.call('get_board', { effort: 'alpha' });
 
-    expect(board).toContain('> next  Next  build/open  blocked_by=T9@beta');
+    expect(board).toContain('\nnext  Next  build/open  blocked_by=T9@beta');
   });
 
   it('still renders an Edge that resolves to nothing as dangling', async () => {
@@ -239,11 +237,8 @@ describe('an Edge into another Effort', () => {
       blocked_by: ['beta.token-cache', 'T9'],
     }),
     '.scratch/beta/map.md': map('Elsewhere.'),
-    '.scratch/beta/issues/03-token-cache.md': named('Cache the token', { status: 'resolved' }),
-    '.scratch/beta/issues/04-T9-done.md': ticket('T9', 'Done', {
-      status: 'resolved',
-      answer_gist: 'Done.',
-    }),
+    '.scratch/beta/issues/03-token-cache.md': named('Cache the token'),
+    '.scratch/beta/issues/04-T9-foreign.md': ticket('T9', 'Foreign'),
     '.scratch/beta/issues/05-local.md': named('Local', { blocked_by: ['beta.token-cache'] }),
   };
 
@@ -253,7 +248,7 @@ describe('an Edge into another Effort', () => {
     const board = await frontier.call('get_board', { effort: 'alpha' });
 
     expect(board).toContain(
-      '> consumer  Consumer  build/open  blocked_by=beta.token-cache,T9@beta',
+      '\nconsumer  Consumer  build/open  blocked_by=beta.token-cache,T9@beta',
     );
   });
 
@@ -262,7 +257,7 @@ describe('an Edge into another Effort', () => {
 
     const board = await frontier.call('get_board', { effort: 'beta' });
 
-    expect(board).toContain('> local  Local  build/open  blocked_by=token-cache');
+    expect(board).toContain('\nlocal  Local  build/open  blocked_by=token-cache');
   });
 
   it('renders a form that works pasted back as input', async () => {
@@ -282,7 +277,7 @@ describe('an Edge into another Effort', () => {
     );
     await frontier.call('update_ticket', { id: 'other', blocked_by: [shown] });
     expect(await frontier.call('get_board', { effort: 'alpha' })).toContain(
-      '> other  Other  build/open  blocked_by=beta.token-cache',
+      '\nother  Other  build/open  blocked_by=beta.token-cache',
     );
   });
 
@@ -293,12 +288,12 @@ describe('an Edge into another Effort', () => {
       '.scratch/proj/map.md': map('The short slug.'),
       '.scratch/proj/issues/cache.md': named('In the short Effort'),
       '.scratch/proj.v2/map.md': map('The long slug.'),
-      '.scratch/proj.v2/issues/cache.md': named('In the dotted Effort', { status: 'resolved' }),
+      '.scratch/proj.v2/issues/cache.md': named('In the dotted Effort'),
     });
 
     const board = await frontier.call('get_board', { effort: 'alpha' });
 
-    expect(board).toContain('> consumer  Consumer  build/open  blocked_by=proj.v2.cache');
+    expect(board).toContain('\nconsumer  Consumer  build/open  blocked_by=proj.v2.cache');
     expect(await frontier.call('get_tickets', { ids: ['proj.v2.cache'] })).toContain(
       '# proj.v2.cache — In the dotted Effort',
     );
@@ -501,7 +496,7 @@ describe('Tickets that carry ids', () => {
 
     expect(lines(board)).toEqual([
       'T1  First  build/resolved  gist=Done.',
-      'T2  Second  build/open  blocked_by=T1,T3@beta',
+      'T2  Second  build/open  blocked_by=T3@beta',
     ]);
     expect(await frontier.call('get_tickets', { ids: ['T3'] })).toMatch(/^# T3 — Third\n/);
     expect(await frontier.call('get_tickets', { ids: ['T3-third', 'third'] })).toBe(
@@ -551,8 +546,8 @@ describe('Tickets that carry ids', () => {
 
     await frontier.call('update_ticket', { id: 'T3', blocked_by: ['alpha.cache'] });
 
-    expect(await frontier.call('get_board', { effort: 'alpha' })).toContain(
-      '> cache  Cache  build/open  blocked_by=T1',
+    expect((await frontier.call('get_board', { effort: 'alpha' })).split('\n')).toContain(
+      '> cache  Cache  build/open',
     );
     expect(await frontier.call('get_board', { effort: 'beta' })).toContain(
       'T3  Third  build/open  blocked_by=alpha.cache',

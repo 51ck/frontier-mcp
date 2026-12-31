@@ -324,7 +324,7 @@ describe('a claim on a Ticket that is not takeable', () => {
     ]);
 
     const board = await frontier.call('get_board', { effort: 'alpha' });
-    expect(board).toContain('blocked_by=ready,done,taken,cut,cache?,T9@beta,beta.auth');
+    expect(board).toContain('blocked_by=ready,taken,cut,cache?,T9@beta,beta.auth');
 
     expect(await claimWork(frontier)).toEqual([
       'claimed while blocked by: ready (open), taken (claimed), cut (dropped, never unblocks), ' +

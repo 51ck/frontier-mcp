@@ -555,6 +555,19 @@ Rendering rules that are load-bearing, not cosmetic:
   Effort, whatever its Status, and nothing is said. The condition and the text are
   `src/tools/unread.ts`. 34 tokens on a Board, 38 in `check_tracker`, 43 in `list_efforts` with two
   such Efforts, pinned in `test/read-path-cost.test.ts`.
+- **The line of an `open` or `claimed` Ticket shows only the Edges that hold it**
+  (`frontier-v1.held-edges-only`), on a Board and in `list_efforts` alike: what `holding` in
+  `src/frontier.ts` returns, which the Frontier itself asks. A dangling, a dropped and a duplicated
+  blocker with an unresolved claimant still show; with nothing left there is no `blocked_by=`. Agents
+  read a satisfied Edge as a block, against the `>` beside it: asked what can start now, Haiku 5.5 left
+  such a Ticket out in 11 of 16 answers, and in 1 of 16 without those Edges. A `resolved` or `dropped`
+  Ticket's line, `get_tickets`, a `create_tickets` result and the `blocked_by=` line of a write show
+  every Edge. No result says that a line leaves some out. The accepted cost: a `blocked_by` replace
+  built from a line drops the satisfied Edges. The Frontier stays as it was, but `blocks=` on those
+  blockers loses the Ticket, and reopening one no longer holds it. The write's `blocked_by=` line shows
+  what is left, not what went. The tracker reference says to use `add_blocked_by`, whose schema already
+  says it keeps the others. Fifteen named Tickets with the first five resolved cost 224 tokens in
+  `list_efforts`, 280 with every Edge, pinned in `test/read-path-cost.test.ts`.
 - **A blocker in another Effort with an id renders `T9@beta`, one named by its file `beta.token-cache`, a
   local one bare.** The full name is valid input. The
   `@<effort>` is never input: a pasted `T9@beta` fails — `NoSuchTicket` on a write, the `not found:` line on
@@ -613,9 +626,9 @@ Rendering rules that are load-bearing, not cosmetic:
 - **A write that changes Edges shows the Edges it left.** Every `update_ticket` call passing
   `blocked_by`, `add_blocked_by` or `remove_blocked_by` carries `blocked_by=…` on the line after
   the status fields, before any `now takeable` line and the warnings: each Edge as a Board
-  renders a blocker, empty when none is left, so a replace that drops some is visible in the same
-  turn (`edgesLine` in `src/tools/update-ticket.ts`, resolved against the workspace the driver's
-  settle pass read, `TicketWriteResult.settledAgainst`, with the written Ticket swapped in). No
+  renders a blocker, satisfied ones too, empty when none is left, so a replace that drops some is
+  visible in the same turn to a caller that knew them (`edgesLine` in `src/tools/update-ticket.ts`,
+  resolved against the workspace the driver's settle pass read, `TicketWriteResult.settledAgainst`, with the written Ticket swapped in). No
   other write carries it. A call the driver finds already as asked writes nothing and returns
   `<name> unchanged`, the status fields as the driver read them and that line, with no `root:`
   line, since it wrote nothing. Measured: 3 tokens at one Edge, 8 at
@@ -775,8 +788,8 @@ Rendering rules that are load-bearing, not cosmetic:
   - The hint stands in the result because agents followed it there and not in the instructions alone.
     Its wording is measured, like theirs. 28 tokens for the hint, 371 for fifteen Tickets whose whole
     Board is 354, 478 for forty short ones, 136 for forty-one and 20 for the line about asking, pinned
-    in `test/read-path-cost.test.ts`. **Real Tickets cost more, about 37 tokens each**, for their longer
-    titles, Triage roles and Edges: 1,077 for 29 of this repository's and 1,464 for 39, on 2026-12-30.
+    in `test/read-path-cost.test.ts`. **Real Tickets cost more, about 35 tokens each**, for their longer
+    titles, Triage roles and Edges: 1,397 for 40 of this repository's on 2026-12-31, 1,498 with every Edge.
     So a list near the limit costs several times what one past it does, 326 here.
   - The tool description says it too, for a client that does not pass the instructions on: 22
     tokens, the entry 139, pinned there. That wording is not measured in sessions.

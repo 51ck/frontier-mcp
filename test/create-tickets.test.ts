@@ -170,7 +170,7 @@ describe('create_tickets', () => {
 
     const board = await frontier.call('get_board', { effort: 'alpha' });
     // T1 is resolved, so the Edge is satisfied and the new Ticket is takeable.
-    expect(board).toContain('> after-first  After the first  build/open  blocked_by=T1');
+    expect(board.split('\n')).toContain('> after-first  After the first  build/open');
     expect(board).toContain('\nafter-second  After the second  build/open  blocked_by=T2');
     expect(board).not.toContain('dangling');
   });
