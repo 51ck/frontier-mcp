@@ -494,11 +494,12 @@ describe('the cost of the server instructions', () => {
     const { client } = await connectFrontier({ cwd, env: {} });
     const { tools } = await client.listTools();
     const loaded = tools.filter(({ _meta: meta }) => meta?.['anthropic/alwaysLoad'] === true);
-    // Measured: 2,145 for the four entries, 38 of them the mark itself. Claude
-    // Code was observed to pay 3,127: see AGENTS.md, Local Contracts.
+    // Measured: 2,258 for the four entries, 38 of them the mark itself, and 2,145
+    // before edit_text, when Claude Code was observed to pay 3,127: see AGENTS.md,
+    // Local Contracts.
     const cost = loaded.reduce((sum, tool) => sum + tokens(JSON.stringify(tool)), 0);
     expect(loaded).toHaveLength(4);
-    expect(cost).toBeCloseTo(2145, -1.5);
+    expect(cost).toBeCloseTo(2258, -1.5);
   });
 });
 
@@ -535,9 +536,10 @@ describe('the cost of extra', () => {
     // checked in code, not in the schema, which would add the JSON grammar.
     // Declaring no additional properties took them to 540 and 1075; update_ticket
     // add_criteria took it to 1115, +40; add_blocked_by and remove_blocked_by
-    // to 1209, +94; saying that a claim returns the text from 1207 to 1218, +11.
+    // to 1209, +94; saying that a claim returns the text from 1207 to 1218, +11;
+    // edit_text to 1331, +113.
     expect(entry('create_tickets')).toBeCloseTo(540, -1.5);
-    expect(entry('update_ticket')).toBeCloseTo(1218, -1.5);
+    expect(entry('update_ticket')).toBeCloseTo(1331, -1.5);
   });
 });
 
@@ -574,6 +576,28 @@ describe('the cost of adding and removing one Edge', () => {
       expect(text.split('\n').at(-1)).toBe(line);
       expect(tokens(text) - tokens(text.replace(`\n${line}`, ''))).toBe(cost);
     }
+  });
+});
+
+describe('the cost of correcting the text', () => {
+  it('is one argument on update_ticket, over half of it saying when to use it', async () => {
+    const root = await makeMarkedWorkspace({ telegram: 'sobrina-telegram' });
+    const frontier = await connectFrontier({ cwd: root, env: {} });
+    const { tools } = await frontier.client.listTools();
+    const tool = tools.find(one => one.name === 'update_ticket');
+    if (tool === undefined) throw new Error('update_ticket is not listed');
+    const { edit_text: argument, ...rest } = tool.inputSchema.properties ?? {};
+    const without = { ...tool, inputSchema: { ...tool.inputSchema, properties: rest } };
+
+    // Paid in every session. Measured: 108, 60 of them the description, and 5
+    // more for the tool description's mention. The description's wording is
+    // measured in sessions: see AGENTS.md before changing it.
+    expect(tokens(JSON.stringify(tool)) - tokens(JSON.stringify(without))).toBeCloseTo(108, -1);
+    expect((argument as { description?: string }).description).toBe(
+      'Correct the text: each old, found exactly once above ## Answer and ## Comments, becomes ' +
+        "new. When the user's words or your own check make the text wrong, correct it here; a " +
+        'comment alone leaves it wrong. If you only doubt it, comment and ask.',
+    );
   });
 });
 

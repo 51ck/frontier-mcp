@@ -309,6 +309,8 @@ export function createMarkdownDriver(
       };
     },
 
+    appliesTextEdits: true,
+
     updateTicket(handle, edit, expectedRevision, settle) {
       const settled =
         settle === undefined

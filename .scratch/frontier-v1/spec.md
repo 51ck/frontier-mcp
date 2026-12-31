@@ -334,7 +334,7 @@ entire purpose is token cost.
 | `get_board` | The Effort's Destination, then one summary line per Ticket — name, title, kind, status, Edges — with the Frontier marked, foreign blockers annotated with their Effort, and a warnings block for broken Edges and diagnosed files. No bodies, ever. |
 | `get_tickets` | Full bodies for a list of Tickets, by name or id. |
 | `create_tickets` | A whole set in one call, all written or none. The caller gives each Ticket its `name`, and Edges may name a sibling from the same call. This removes wayfinder's mandated create-then-wire second pass. |
-| `update_ticket` | One mutator taking any of status, triage, claim, answer, comment, criteria, title, Edges. Claiming is compare-and-set and fails if another holder exists. Content is stored verbatim — nothing is injected, including `/triage`'s mandatory comment disclaimer, which is the skill's business to write. |
+| `update_ticket` | One mutator taking any of status, triage, claim, answer, comment, criteria, title, Edges, or a correction of the prose above the Answer and the comment log. Claiming is compare-and-set and fails if another holder exists. Content is stored verbatim — nothing is injected, including `/triage`'s mandatory comment disclaimer, which is the skill's business to write. |
 | `edit_map` | A section operation on a Map: set Destination, set Notes, add or graduate a fog patch, rule something out of scope. |
 | `spec` | Get or put a Spec as a whole document. |
 | `check_tracker` | The Ticket frontmatter schema, the versioned layout contract, a valid example Ticket, and every diagnostic in the workspace or one Effort, itemized. Read-only. |

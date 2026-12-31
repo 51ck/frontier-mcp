@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { Kind, TicketEdit, TicketSummary } from '../domain.ts';
+import type { Kind, TextEdit, TicketEdit, TicketSummary } from '../domain.ts';
 import { STATUSES, TRIAGE_ROLES } from '../domain.ts';
 import type { TriageRole } from '../domain.ts';
 import { cycleThrough, renderCycle, type EdgesOf } from '../edges.ts';
@@ -18,6 +18,12 @@ import {
 } from './extra.ts';
 import { firstNamed, renderEdge, renderNamedFrom } from './get-board.ts';
 import { tagsInput } from './tags.ts';
+
+/** A lone half of a surrogate pair would match half a character, and is not text a file can hold. */
+const wellFormed = (value: string): boolean => value.isWellFormed();
+const UNPAIRED = 'must not hold an unpaired surrogate';
+/** A lone carriage return among them: Markdown ends a line there, and the server does not. */
+const NOT_TEXT = /[^\P{Cc}\t\n\r]|\r(?!\n)/u;
 
 const updateTicketFields = z.strictObject({
   id: z.string().describe('Ticket id or name; <effort>.<name> when several Efforts have the name.'),
@@ -94,6 +100,29 @@ const updateTicketFields = z.strictObject({
     .array(z.string().refine(value => value.trim() !== '', 'a criterion must not be blank'))
     .optional()
     .describe('Acceptance criteria to append unticked, one line each; tick may name them.'),
+  edit_text: z
+    .array(
+      z.strictObject({
+        old: z
+          .string()
+          .refine(value => value !== '', 'must not be empty')
+          .refine(wellFormed, UNPAIRED),
+        new: z
+          .string()
+          .refine(wellFormed, UNPAIRED)
+          .refine(
+            value => !NOT_TEXT.test(value),
+            'must not hold a control character other than a tab or a line break',
+          ),
+      }),
+    )
+    .refine(edits => edits.length > 0, 'must hold an edit')
+    .optional()
+    .describe(
+      'Correct the text: each old, found exactly once above ## Answer and ## Comments, becomes ' +
+        "new. When the user's words or your own check make the text wrong, correct it here; a " +
+        'comment alone leaves it wrong. If you only doubt it, comment and ask.',
+    ),
   drop_keys: z
     .array(z.string())
     .min(1)
@@ -141,7 +170,7 @@ export const updateTicketDescription =
   'Change one Ticket. Lifecycle: claim (returns the full text; no get_tickets first), resolve ' +
   'with a one-line gist, drop with a reason, reopen with a reason, or release a claim — at most one of those per call. Graph: replace the Edges, ' +
   'or add and remove some, refused if they close a cycle. Identity: title, kind, and type. Annotations: triage role, tags, a ' +
-  'comment, adding or ticking acceptance criteria, setting extra keys or dropping them; these touch no part of the graph. Any of the four groups ' +
+  'comment, correcting the text, adding or ticking acceptance criteria, setting extra keys or dropping them; these touch no part of the graph. Any of the four groups ' +
   'may accompany the others or stand alone.';
 
 export interface UpdateRequest {
@@ -159,6 +188,7 @@ export interface UpdateRequest {
   readonly comment?: string | undefined;
   readonly tick?: readonly string[] | undefined;
   readonly add_criteria?: readonly string[] | undefined;
+  readonly edit_text?: readonly TextEdit[] | undefined;
   readonly drop_keys?: readonly string[] | undefined;
   readonly extra?: Readonly<Record<string, unknown>> | undefined;
   readonly title?: string | undefined;
@@ -194,6 +224,7 @@ export function editFor(
     ...(request.comment === undefined ? {} : { comment: request.comment }),
     ...(request.tick === undefined ? {} : { tick: request.tick }),
     ...(request.add_criteria === undefined ? {} : { addCriteria: request.add_criteria }),
+    ...(request.edit_text === undefined ? {} : { editText: request.edit_text }),
     ...(request.drop_keys === undefined ? {} : { dropKeys: request.drop_keys }),
     ...(request.extra === undefined || Object.keys(request.extra).length === 0
       ? {}
@@ -229,7 +260,7 @@ export function editFor(
     if (Object.keys(annotations).length === 0 && edges === undefined) {
       throw new Error(
         'Nothing to do: pass a lifecycle change, or title, kind, type, blocked_by, add_blocked_by, ' +
-          'remove_blocked_by, triage, tags, comment, tick, add_criteria, drop_keys, or extra.',
+          'remove_blocked_by, triage, tags, comment, tick, add_criteria, edit_text, drop_keys, or extra.',
       );
     }
     return annotations;

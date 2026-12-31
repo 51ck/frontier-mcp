@@ -14,14 +14,21 @@ import {
   visit,
 } from 'yaml';
 
-import type { TicketEdit } from '../../domain.ts';
+import type { TextEdit, TicketEdit } from '../../domain.ts';
 import { proseOnOneLine, quoted } from '../../one-line.ts';
-import { fencedLines, quoteLines, sectionStarts, sectionStartsForWrite } from '../../sections.ts';
+import {
+  fencedLines,
+  headingOf,
+  quoteLines,
+  sectionStarts,
+  sectionStartsForWrite,
+} from '../../sections.ts';
 import {
   AliasedValue,
   ExtraDoesNotReadBack,
   ExtraKeyReserved,
   FenceNotCleanlyEditable,
+  TextNotEditable,
 } from '../driver.ts';
 import {
   DuplicateCriterion,
@@ -68,8 +75,9 @@ export interface Defaults {
  * so every other entry, comment, blank line and line ending stays
  * byte-identical — an `id: +02` stays `+02`, and the Edges naming it still
  * resolve. The result is read back and refused unless every entry reads as it
- * did, or as the edit set it. The body is a string this only ever appends to or
- * replaces one known section of, and is kept verbatim when no section is named.
+ * did, or as the edit set it. The body is a string this appends to, replaces one
+ * known section of, or replaces a passage of that the caller quotes, and is kept
+ * verbatim otherwise.
  */
 export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults): string {
   const split = splitFrontmatter(contents);
@@ -116,14 +124,16 @@ export function applyEdit(contents: string, edit: TicketEdit, defaults: Defaults
     edit.tick !== undefined ||
     edit.answer !== undefined ||
     edit.comment !== undefined;
-  let body = split.body;
+  const fenceEol = lineEnding(raw ?? '');
+  // First, and on the text as stored, so the call does what this edit and then
+  // the others would do as two calls. It alone leaves the body's edges alone.
+  let body = withEditedText(split.body, edit.editText, fenceEol);
   // A body written uniformly in CRLF is edited as LF and written back in CRLF,
   // so a tick matches its line and an append keeps every existing ending. A
   // body with no line ending of its own takes the fence's, as `raw` has it:
   // without the ending of the fence's last line. A body mixing both
   // is edited as it stands.
-  const fenceEol = lineEnding(raw ?? '');
-  const crlf = body.includes('\n') ? !/(?<!\r)\n/.test(body) : fenceEol === '\r\n';
+  const crlf = isEditedAsLf(body, fenceEol);
   const eol = crlf ? '\r\n' : fenceEol;
   if (bodyEdited) {
     // The values too, or a CRLF of their own would come back as `\r\r\n`.
@@ -198,6 +208,11 @@ function listWrite(document: Document, key: string, entries: readonly string[]):
 
 function lineEnding(raw: string): string {
   return raw.includes('\r\n') ? '\r\n' : '\n';
+}
+
+/** Whether every line ending of a body is CRLF, or, in one with none, the fence's is. */
+function isEditedAsLf(body: string, fenceEol: string): boolean {
+  return body.includes('\n') ? !/(?<!\r)\n/.test(body) : fenceEol === '\r\n';
 }
 
 /**
@@ -764,6 +779,172 @@ function endOfSection(body: string, from: number): number {
   const after = body.slice(from);
   const next = NEXT_SECTION.exec(after);
   return next === null ? body.length : from + next.index;
+}
+
+/**
+ * The body with each edit's passage replaced and every byte outside them kept.
+ * In a body written in CRLF, the values take its line endings as a comment does.
+ * Every passage is found in the stored text, and what the edits did is judged
+ * on the finished text, by comparing lines: this guards against an agent's
+ * slip, and is no reading of Markdown.
+ */
+function withEditedText(
+  body: string,
+  given: readonly TextEdit[] | undefined,
+  fenceEol: string,
+): string {
+  if (given === undefined) return body;
+  const crlf = isEditedAsLf(body, fenceEol);
+  const asBody = (text: string) => (crlf ? text.replace(/\r?\n/g, '\r\n') : text);
+  const edits = given.map(edit => ({ old: asBody(edit.old), new: asBody(edit.new) }));
+  const end = endOfText(body);
+  const pieces = edits.map((edit, index) => passage(body, end, edit, index));
+  for (const [index, { start, end: until }] of pieces.entries()) {
+    const old = edits[index]?.old ?? '';
+    const other = pieces.findIndex(
+      (piece, at) =>
+        at !== index && ((piece.start < until && start < piece.end) || piece.text.includes(old)),
+    );
+    if (other === -1) continue;
+    throw new TextNotEditable(
+      namedOld(old, index),
+      `overlaps edit_text.${String(other)}.old or stands in its new; make the two one edit`,
+    );
+  }
+
+  const { text } = applyPieces(body, pieces);
+  const newEnd = endOfText(text);
+  if (text.slice(newEnd) !== body.slice(end)) {
+    const added = text.length - newEnd > body.length - end;
+    const [heading = ''] = (added ? text.slice(newEnd) : body.slice(end)).split(/\r?\n/, 1);
+    throw new TextNotEditable(
+      'edit_text',
+      `would ${added ? 'add' : 'move or hide'} the heading ${cut(heading)}`,
+    );
+  }
+  const was = fixedIn(body.slice(0, end));
+  const now = fixedIn(text.slice(0, newEnd));
+  const at = Array.from({ length: Math.max(was.length, now.length) }).findIndex(
+    (_, line) => was[line] !== now[line],
+  );
+  if (at !== -1) {
+    const shown = (line: string | undefined) => (line === undefined ? 'nothing' : cut(line));
+    throw new TextNotEditable(
+      'edit_text',
+      `would leave ${shown(now[at])} where ${shown(was[at])} stands; it changes no checkbox, ` +
+        'ticked criterion, code fence line or HTML tag',
+    );
+  }
+  const before = twinCriteria(body);
+  for (const [twin, shown] of twinCriteria(text)) {
+    if (before.has(twin)) continue;
+    throw new TextNotEditable(
+      'edit_text',
+      `would leave two criteria ${cut(shown)} that tick cannot tell apart`,
+    );
+  }
+  return text;
+}
+
+/** Where the Answer or the comment log starts, by any spelling of its heading a section read takes. */
+function endOfText(body: string): number {
+  const lines = body.split('\n');
+  const starts = sectionStartsForWrite(lines);
+  const at = lines.findIndex(
+    (line, index) => starts[index] === true && /^(?:answer|comments)$/i.test(headingOf(line)),
+  );
+  return at === -1
+    ? body.length
+    : lines.slice(0, at).reduce((sum, { length }) => sum + length + 1, 0);
+}
+
+const LEAD = String.raw`^(?:[\s>]|[-*+](?=\s)|\d+[.)](?=\s))*`;
+const FENCE_LINE = new RegExp(`${LEAD}(?:\`{3}|~{3})`);
+const ITEM = /^[\s>]*(?:[-*+]|\d+[.)])\s/;
+/** A list item's checkbox, or a tag or comment opening a line. */
+const MARK = new RegExp(String.raw`${LEAD}(?:[-*+]|\d+[.)])\s*\[[ x]\]|^[\s>]*</?[a-z!?]\w*`, 'i');
+const HTML_END = /<\/[a-z][^<>]*>|-->/gi;
+
+/**
+ * What no edit may change, in order: each line of a code fence and of a ticked
+ * item, up to the next blank line or a list item that `tick` does not take for
+ * part of it, the {@link MARK} of others, and, below a first tag or comment
+ * that opens a line, what may close it.
+ */
+function fixedIn(text: string): readonly string[] {
+  let ticked = false;
+  let html = false;
+  return text.split('\n').flatMap(line => {
+    const mark = MARK.exec(line)?.[0] ?? '';
+    if (line.trim() === '' || (ITEM.test(line) && !isCriterionContinuation(line))) ticked = false;
+    if (/\[x\]$/i.test(mark)) ticked = true;
+    if (mark.includes('<')) html = true;
+    if (ticked || FENCE_LINE.test(line)) return [line];
+    return (mark === '' ? [] : [mark]).concat((html && line.match(HTML_END)) || []);
+  });
+}
+
+/** Each criterion worded like one before it, as {@link withTicks} compares them, by its wording and count. */
+function twinCriteria(body: string): Map<string, string> {
+  const counts = new Map<string, number>();
+  const twins = new Map<string, string>();
+  for (const { text, shown } of findCriteria(body.split('\n'))) {
+    const count = (counts.get(text) ?? 0) + 1;
+    counts.set(text, count);
+    if (count > 1) twins.set(`${String(count)} ${text}`, shown);
+  }
+  return twins;
+}
+
+function cut(text: string): string {
+  return quoted(text.length > 80 ? `${text.slice(0, 80).toWellFormed()}…` : text);
+}
+
+/** Which `old` a refusal means: its place in the call and its first characters. */
+function namedOld(old: string, index: number): string {
+  return `edit_text.${String(index)}.old ${cut(old)}`;
+}
+
+/**
+ * Where an edit's `old` stands, once, above `limit`. An edit made before is
+ * refused like any other that does not fit, saying what stands there: its
+ * `old` is gone, or, for a `new` that holds its `old`, is found only inside
+ * that `new`, where replacing it would add the rest twice.
+ */
+function passage(body: string, limit: number, edit: TextEdit, index: number): Piece {
+  const refuse = (problem: string) => new TextNotEditable(namedOld(edit.old, index), problem);
+  const where = 'the text above ## Answer and ## Comments';
+  if (edit.new === edit.old) throw refuse('equals its new, so it changes nothing');
+  const text = body.slice(0, limit);
+  const start = text.indexOf(edit.old);
+  if (start === -1) {
+    if (edit.new !== '' && text.includes(edit.new)) {
+      throw refuse(
+        `is not in ${where}, but its new stands there already, so this edit may have been made before`,
+      );
+    }
+    throw refuse(
+      body.includes(edit.old)
+        ? `is not in ${where} but reaches into what is below, which edit_text never changes`
+        : `is not in ${where}; it is matched exactly, line breaks included`,
+    );
+  }
+  if (text.includes(edit.old, start + 1)) {
+    throw refuse(`stands more than once in ${where}; pass a longer one that stands once`);
+  }
+  const end = start + edit.old.length;
+  const made = text.indexOf(edit.new, Math.max(0, end - edit.new.length));
+  if (edit.new.includes(edit.old) && made !== -1 && made <= start) {
+    throw refuse(
+      `stands in ${where} only inside its new, so this edit may have been made before; ` +
+        'if it was not, pass a longer old, which tells the two apart',
+    );
+  }
+  const parts = (at: number) => body[at - 1] === '\r' && body[at] === '\n';
+  if (parts(end) || (parts(start) && !edit.new.startsWith('\n'))) {
+    throw refuse(String.raw`would part the \r and the \n of a line break; take in both or neither`);
+  }
+  return { start, end, text: edit.new };
 }
 
 /**

@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 32. To check a vendored copy of this text, compare this number with the one in
+Tracker doc revision 35. To check a vendored copy of this text, compare this number with the one in
 the `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale. The short `issue-tracker.md` a session opens has no revision line and is not a copy of this.
 
@@ -61,8 +61,8 @@ on `create_tickets`, `edit_map`, or `spec`.
 
 Eight tools permanently. Optional arguments extend an existing tool; there is no ninth.
 
-An argument a tool does not define — at the top level, inside `claim`, `resolve`, `drop` or
-`reopen`, or in a `create_tickets` entry — fails the call before anything is read or written, and
+An argument a tool does not define — at the top level, inside `claim`, `resolve`, `drop`,
+`reopen` or an `edit_text` entry, or in a `create_tickets` entry — fails the call before anything is read or written, and
 the error names the key and where it sits (`resolve: Unrecognized key: "anwser"`). Only `extra`
 takes keys of your choosing.
 
@@ -72,7 +72,7 @@ takes keys of your choosing.
 | `get_board` | See the whole Effort cheaply — Destination, one summary line per Ticket, Frontier marked. The line of an `open` or `claimed` Ticket shows in `blocked_by=` only the Edges that still hold it, here and in `list_efforts`; `get_tickets` shows every Edge. Never returns bodies. |
 | `get_tickets` | Fetch full bodies for specific Tickets, by name or id, after the Board tells you which matter. The header's `blocks=` lists the Tickets naming it in `blocked_by`. `sections` (e.g. `["Acceptance criteria"]`) returns only the `##` sections with those headings, case ignored, under the same header; a Ticket lacking one says `no section: ## <name>`. Text above the first heading is left out, and `Unimported frontmatter` is kept only when named. Given the name of an excluded file, returns its diagnostics. |
 | `create_tickets` | Publish a breakdown in one call. You give each Ticket its `name`, and optionally `tags` and `extra` keys; Edges may name a sibling from the same call. All are written or none. |
-| `update_ticket` | Claim, resolve, drop, reopen, release, set title/kind/type, set triage, replace Edges or add and remove some (`add_blocked_by`, `remove_blocked_by`), replace tags, comment, `add_criteria` to append unticked acceptance criteria, tick them, set `extra` keys, or `drop_keys` to delete Unimported frontmatter keys. One Ticket per call. |
+| `update_ticket` | Claim, resolve, drop, reopen, release, set title/kind/type, set triage, replace Edges or add and remove some (`add_blocked_by`, `remove_blocked_by`), replace tags, comment, `edit_text` to correct a passage of the text, `add_criteria` to append unticked acceptance criteria, tick them, set `extra` keys, or `drop_keys` to delete Unimported frontmatter keys. One Ticket per call. |
 | `edit_map` | Edit Map sections — Destination, Notes, fog, Out of scope. Decisions-so-far regenerates from resolved Tickets. A read returns the typed sections without Decisions-so-far or any generated block. |
 | `spec` | Read or write a Spec as a whole document. |
 | `check_tracker` | Learn how to write a Ticket and what is wrong with the files there: the frontmatter schema, the layout contract and its version, a valid example, and every diagnostic itemized with file, key, expected, found and fix. `effort` narrows the diagnostics to one Effort. Reads only; fix files by hand. |
@@ -102,6 +102,7 @@ takes keys of your choosing.
 | what can I work on / frontier | `list_efforts` |
 | claim before work | `update_ticket` with `claim` |
 | resolve with an answer | `update_ticket` with `resolve` |
+| correct what a Ticket says | `update_ticket` with `edit_text` (see [Correcting the text](#correcting-the-text)) |
 | rule out of scope | `update_ticket` with `drop`, then `edit_map` `rule_out` if needed |
 | reopen closed work | `update_ticket` with `reopen`; the old answer moves into the comment log |
 | release a stale claim | `update_ticket` with `{ release: true }` |
@@ -302,6 +303,47 @@ If your session started another one and saw it end for good, release the claim i
 `release` does not check whose claim it clears, so a claim taken between that last read and the release
 is lost. A session that is paused or can be resumed has not ended. Anyone else asks the user before
 releasing a claim that is not their own.
+
+### Correcting the text
+
+When a decision makes a sentence of a Ticket wrong, correct the sentence. A comment alone leaves it
+standing for the next reader. **Do it only for what the user said or what you verified yourself.** If you
+only doubt a requirement, leave a comment and ask. The server cannot check this.
+
+```
+update_ticket { id: "order-numbers", edit_text: [{ old: "start with ORD-", new: "start with SD-" }] }
+```
+
+`old` is matched exactly, line breaks included, and must stand exactly once in the text above the first
+`## Answer` or `## Comments`; an empty `new` deletes it. Every `old` of a call is matched against the stored
+text. It works in every Status, is applied before the other arguments of the call, so `tick` names a
+criterion by its new wording, and changes no other byte of the file.
+
+It guards against slips by comparing lines. The answer and the comment log stay as they are, and above them
+so do checkboxes and their state, ticked criteria with the indented lines and bullets below them, code fence
+lines, the names of HTML tags and the `<!` of comments that open a line, and what closes either. Other text
+may change, the wording of an unticked criterion included; how the result renders is not checked. The old
+wording is not kept: put it in a `comment` of the same call if it matters.
+
+One refusal writes nothing of the call. An empty `old`, or a control character in `new`, fails as an
+`Input validation error`. Every other refusal of an edit opens with `Nothing was written:` and names the
+edit, counted from 0, or the line, heading or criterion in question:
+
+| Refusal | What to do |
+| --- | --- |
+| `is not in the text above ## Answer and ## Comments; it is matched exactly, line breaks included` | copy the passage as `get_tickets` returns it |
+| `… but its new stands there already, so this edit may have been made before` | read the Ticket; if it says what you meant, there is nothing left to do |
+| `stands … only inside its new, so this edit may have been made before` | the same; if you did not make it before, pass a longer `old` |
+| `stands more than once in …` | pass a longer passage |
+| `… but reaches into what is below, which edit_text never changes` | leave the answer and the log as they are; `comment` or `resolve` |
+| `overlaps edit_text.1.old or stands in its new` | pass the two as one edit |
+| `equals its new` | nothing to change |
+| `would part the \r and the \n of a line break` | leave the line break out of `old`, or take in the end of the line above it |
+| `would add the heading "## Answer"`, or `move or hide` it | keep such headings, and the line break above them, out of the edit |
+| `would leave "…" where "…" stands` | leave that line as it is; `add_criteria` adds a criterion and `tick` checks one off |
+| `would leave two criteria "…" that tick cannot tell apart` | word them differently |
+
+Without the server, correct the sentence in the file under the same rules.
 
 ## Diagnostics
 

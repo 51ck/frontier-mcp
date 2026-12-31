@@ -92,7 +92,7 @@ export function sectionsOf(body: string): readonly BodySection[] {
 }
 
 /** CommonMark's heading text: a closing `#` run counts only after whitespace, so `C#` keeps its `#`. */
-function headingOf(line: string): string {
+export function headingOf(line: string): string {
   return line
     .slice(2)
     .trim()

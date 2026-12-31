@@ -231,7 +231,8 @@ Design decisions settled and binding until an ADR revises them:
   the `yaml` package's own key conversion, so `null:` and `~:` are the key `""` and `1.0:` is
   `1`: `extra: { "null": … }` beside a stored `null:` appends a quoted `"null":` and leaves it
   alone, and `drop_keys: [""]` removes it — the empty string is accepted there
-  alone, never as an `extra` key. A comment, a tick, an added criterion or an answer leaves the fence alone, and a field
+  alone, never as an `extra` key. A comment, a tick, an added criterion, an answer or an `edit_text`
+  leaves the fence alone, and a field
   write leaves the body alone. The result is read back and refused with `FenceNotCleanlyEditable` (or, for a drop,
   `KeyNotCleanlyDroppable`) unless every entry reads as it did or as the write set it *and*
   every byte outside the written text is the same raw byte, with no line-ending normalization and
@@ -252,11 +253,12 @@ Design decisions settled and binding until an ADR revises them:
   [ADR 0003](./docs/adr/0003-frontmatter-round-trips-through-a-yaml-document.md).
 - **A tool refuses an argument it does not define.** Every input object in `src/tools/` is a
   `z.strictObject` — each tool's top level, `update_ticket`'s `claim`, `resolve`, `drop` and
-  `reopen`, and each `create_tickets` entry — so a misspelled or removed argument fails the call in
+  `reopen`, each of its `edit_text` entries, and each `create_tickets` entry — so a misspelled or
+  removed argument fails the call in
   the SDK's validation, before the handler reads or writes anything, with a message naming each
   key and, when nested, its path (`resolve: Unrecognized key: "anwser"`), and the emitted JSON
   Schema says `additionalProperties: false` on each. `extra` alone stays open. The 14 declarations
-  cost 95 tokens across the eight tool entries, paid every session. Pinned in `test/ship.test.ts`
+  cost 101 tokens across the eight tool entries, paid every session. Pinned in `test/ship.test.ts`
   and `test/unknown-arguments.test.ts`.
 - **Eight tools, permanently.** Every tool schema is context in every session, against a project
   whose whole purpose is token cost. A ninth tool is not a trade-off to weigh; an optional argument
@@ -296,10 +298,11 @@ Design decisions settled and binding until an ADR revises them:
     four find, read, change and publish Tickets; no smaller set was tried. The other four stay deferred.
     - **A session pays 3,127 input tokens for it** in Claude Code 2.1.358, on Haiku 5.5 and Opus 5.6
       alike, one that never touches the tracker included, and reads them again with every request. By
-      bytes over four the four entries are 2,145, pinned in `test/read-path-cost.test.ts`.
+      bytes over four the four entries were 2,145 then and are 2,258 with `edit_text`, pinned in
+      `test/read-path-cost.test.ts`. What the client pays with it was not measured.
     - `"alwaysLoad": false` on the server's entry in the user's configuration defers all eight again
       (Claude Code 2.1.287+), checked on 2.1.358: that first request is as long as one without the key.
-    - Claude Code cuts the description of a tool loaded so at 4,096 characters; the longest is 537.
+    - Claude Code cuts the description of a tool loaded so at 4,096 characters; the longest is 558.
     - To MCP the key is metadata. Codex 0.180.0 and the Cursor CLI 2026.11.19 listed all eight tools
       with it, and Codex ran one; no model session was run in either.
   - **One sentence saves Opus 5.6 a request**: send the resolve and the commit in one message
@@ -893,7 +896,48 @@ Write rules, equally load-bearing:
   or removing a value that holds an anchor another field aliases is refused with `AliasedValue`,
   naming the key and the anchor, and writes nothing: copying the value into the alias was tried and
   silently changed values outside the edit.
-- **A write never touches a body section it does not own.** The answer replaces up to the next `##`, so the comment log survives.
+- **A write never touches a body section it does not own, except a passage the caller quotes.** The
+  answer replaces up to the next `##`, so the comment log survives. Prose above both changes through
+  `edit_text` alone, below.
+- **`update_ticket` `edit_text: [{ old, new }]` corrects a Ticket's prose** (`frontier-v1.edit-text`,
+  decided in `frontier-v1.body-edit`), because a comment left the wrong sentence standing above it. It works
+  in every Status, on the body above the first `## Answer` or `## Comments`, in any spelling a section read
+  takes (`## answer`, `## Answer ###`).
+  - **It guards against an agent's slip, not an attacker**, who could edit the file by hand. So it compares
+    lines and reads no Markdown (`withEditedText` in `serialize.ts`). A scanner that followed every Markdown
+    reader was built and dropped: 600 lines nobody could keep right.
+  - **The finished text is judged**: everything from the Answer or the log on is the same, and above it so
+    is the sequence of code fence lines, checkboxes with their marker, indentation and state, the name of a
+    tag or the `<!` that opens a line, any closing tag or `-->` from the first of those on, and the lines
+    of ticked items. A ticked item runs to the next blank line, or to a list item that `tick` does not take
+    for part of it (`isCriterionContinuation`). A code block, balanced or not, is neither added nor removed,
+    and no wording may be shared by more criteria than before. The refusal shows the first line that differs
+    and what stood there, or the heading or the criterion.
+  - **All else may change**, an unticked criterion's wording and an ordinary heading included, and nothing
+    is promised about how the text renders: an indented `## Answer`, a tag opened in the middle of a line, an
+    opening tag that loses its `>` and a list item that ends up under another one are not noticed.
+  - **Every `old` is matched against the stored text**, exactly, and must stand there once. Two may not
+    overlap, nor may one stand in another's `new`: repeated, such a call could undo itself. In a CRLF body
+    the values take its line endings; in a mixed one an edit that would part a `\r\n` is refused. An empty
+    `new` deletes; a control character in it, a lone `\r` among them, is refused at input.
+  - **It is applied before everything else in the call**, so a `tick` names a criterion by its new wording.
+    One refusal, of an edit or of another argument, writes nothing. Alone it changes no other byte of the
+    file, the blank lines at the body's edges included.
+  - **A repeated edit whose `old` is gone, or stands only inside its `new`, is refused**, never reported as
+    done, because the server cannot tell it from one that never fitted; the refusal says what stands there.
+    One whose `new` forms its `old` again with the text beside it (`ab` to `b` in `aab`) is made again.
+  - The old wording is not copied into the log, and the result says nothing of the edit.
+  - **When to use it stands in the argument's description alone**, since the server cannot check where a
+    change comes from: only for what the user said or the agent verified; a doubt is a comment and a
+    question. The wording is pinned in `test/read-path-cost.test.ts`: change it only with
+    sessions counted again, which that Ticket records. 108 tokens and 5 in the tool description, in
+    every session that loads the schema.
+  - `StorageDriver.appliesTextEdits` says that a driver knows the edit. It is optional, as the package
+    exports the interface; without it a call with `edit_text` is refused before anything is written, or
+    a driver written before it would drop the edit and report success.
+  - `test/edit-text-keeps-bytes.test.ts` holds over 500 generated bodies and edits that no byte outside the
+    passage changes, that no ticked criterion does, that a refusal writes nothing, and that a section read,
+    a tick, a resolve and a comment find what they find in the unedited Ticket.
 - **A reopen archives whatever closed the Ticket, and the resolve after it deletes nothing**
   (`frontier-v1.reopen-loses-answer`). For any body, reason and gist, no non-blank line of the body, the
   reason, the gist or the `dropped_reason` is gone after a reopen and a resolve with a new answer; it may
@@ -1054,7 +1098,8 @@ not moves in the graph:
   is a reason or a gist there from its second line on.
 - **A comment, a tick, an added criterion or an answer leaves every fence byte alone, CRLF
   included**, pinned in
-  `test/fence-edit.test.ts`. The one exception is at the body's edges: the blank lines between
+  `test/fence-edit.test.ts`. Outside what they write, the one change is at the body's edges: the
+  blank lines between
   the closing fence and the first body line become exactly one, and the body's trailing blank
   lines become one line ending. A body written uniformly in CRLF is edited as LF and written back
   in CRLF, so a tick finds its line and an append keeps every existing ending; a body mixing both
