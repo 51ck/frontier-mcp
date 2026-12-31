@@ -1158,7 +1158,8 @@ The tracker document is two files, both in the package:
 - `docs/agents/issue-tracker.md` is what a session opens, through the link the setup puts in
   `CLAUDE.md` or `AGENTS.md`. It stays at most 3,000 bytes, pinned in `test/ship.test.ts`, because Opus
   reads it in most sessions and pays for all of it (`frontier-launch.shorter-session`). A new rule goes
-  into the reference or a tool description, not here. It must be enough alone, with the server and
+  into the reference or a tool description. It goes here only when counted sessions showed that they need
+  it in this file, and other words give way to keep the limit. The file must be enough alone, with the server and
   without it; the sessions that showed so are in `frontier-v1.short-tracker-doc`, and changed wording is
   unmeasured. Without the server, four wordings failed there: an unquoted `title` in the example (a
   title with a colon then excludes its file), no form for `claimed_by`, no word that missing tools mean
@@ -1166,9 +1167,9 @@ The tracker document is two files, both in the package:
   without them it was false or unsafe: read a file when no tool shows it, since a file without the marker
   is not served, and edit by hand only while no other session writes, since a hand edit has no revision
   check.
-  Its row for a spec says to publish one with `spec` and to write no label and no status: `/to-spec` asks
-  for `ready-for-agent`, and its sessions open this file and not the reference. The wording was counted in
-  `frontier-v1.spec-no-label`.
+  The row for a spec is such an exception: publish one with `spec`, and write no label and no status.
+  `/to-spec` asks for `ready-for-agent`, and none of the ten Haiku 5.5 sessions that ran it with this file
+  opened the reference. The row's wording was counted in `frontier-v1.spec-no-label`.
 - `docs/agents/issue-tracker-reference.md` is the full text, and what `frontier://tracker-doc` serves.
   The short file points to it by that resource and by its raw GitHub address on `master`, never by a
   relative path: a consumer copies the short file alone, and a session without the server cannot open a

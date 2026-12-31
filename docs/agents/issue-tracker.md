@@ -43,8 +43,7 @@ The **map** is an Effort's `map.md`, with a child Ticket per question.
 - **Child ticket**: `create_tickets` with `kind: decision` and `type` `research`, `prototype`,
   `grilling` or `task`, question in the body.
 - **Blocking**: `blocked_by`. **Frontier**: the `>` marks.
-- **Resolve**: `update_ticket` with `resolve: { answer, answer_gist }`;
-  **rule out of scope**: `drop`.
+- **Resolve**: `update_ticket` with `resolve: {answer, answer_gist}` or `drop` to **rule out of scope**.
 
 ## Without the server
 

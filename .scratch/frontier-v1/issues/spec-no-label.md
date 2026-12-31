@@ -103,3 +103,5 @@ A session is judged from the Spec file on disk, never from the agent's message. 
 - **status**: a frontmatter key `status` or `state`, or a line anywhere of the form `Status: ...`, bold, list and quote marks ignored, or a heading `Status`.
 
 "status" inside a sentence is not a fail. A script applies the rule and every Spec is read by eye afterwards; a disagreement is recorded, not corrected in silence. No Spec file is a fail counted on its own. Also recorded from the tool calls: whether the session opened the tracker file, the label file and the reference, by the resource or the address, and whether it created a Ticket. A session that ends in a client or service error is lost: it is recorded and run again.
+
+2026-12-31, after an independent review: the bullet on resolving in the short file now reads "`update_ticket` with `resolve: {answer, answer_gist}` or `drop` to **rule out of scope**", because `drop` stood without its tool. The file is still 3,000 bytes. The sessions above ran on the wording before this one; the spec row they counted did not change. No session was run on the new bullet.
