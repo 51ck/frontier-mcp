@@ -420,7 +420,8 @@ describe('an Edge list reads back what was written', () => {
       const board = await frontier.call('get_board', { effort: 'alpha' });
 
       expect(board).toContain(`${id}  Done  build/resolved`);
-      expect(board).toContain(`> c  Waits  build/open  blocked_by=${id}`);
+      expect(board.split('\n')).toContain('> c  Waits  build/open');
+      expect(await frontier.call('get_tickets', { ids: ['c'] })).toContain(`blocked_by=${id}\n`);
       expect(board).not.toContain('dangling');
       expect(await frontier.call('get_tickets', { ids: [id] })).toContain(`# ${id} — Done`);
     },

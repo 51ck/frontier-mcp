@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { Effort, Status, TicketSummary } from '../domain.ts';
 import { boardOrder } from '../board-order.ts';
-import { frontierOf } from '../frontier.ts';
+import { frontierOf, holding } from '../frontier.ts';
 import { fullNameOf, indexNames, type Names } from '../names.ts';
 import { flat, onOneLine, onOneLineOrFlat } from '../one-line.ts';
 import { groupedDiagnostics } from './diagnostics.ts';
@@ -155,15 +155,26 @@ export function cell(prose: string): string {
   return onOneLine(flat(prose));
 }
 
+/**
+ * An unfinished Ticket shows only the Edges that still hold it: agents were
+ * measured to read a satisfied one as a block, against the `>` beside it. A
+ * finished one shows them all, being a record.
+ */
+function shownEdges(ticket: TicketSummary, names: Names): readonly string[] {
+  if (ticket.status !== 'open' && ticket.status !== 'claimed') {
+    return ticket.blockedBy.map(edge => renderEdge(edge, ticket, names));
+  }
+  return holding(ticket, names).map(hold => shownEdge(hold.edge, hold.claimants, ticket.effort));
+}
+
 function renderLine(ticket: TicketSummary, names: Names): string {
+  const edges = shownEdges(ticket, names);
   const parts = [
     onOneLine(ticket.name),
     cell(ticket.title),
     `${ticket.kind}/${ticket.status}`,
     ticket.triage === undefined ? undefined : `triage=${ticket.triage}`,
-    ticket.blockedBy.length > 0
-      ? `blocked_by=${ticket.blockedBy.map(id => renderEdge(id, ticket, names)).join(',')}`
-      : undefined,
+    edges.length > 0 ? `blocked_by=${edges.join(',')}` : undefined,
     ticket.answerGist === undefined ? undefined : `gist=${cell(ticket.answerGist)}`,
     ticket.droppedReason === undefined ? undefined : `dropped=${cell(ticket.droppedReason)}`,
     ticket.claimedBy === undefined ? undefined : `claimed_by=${onOneLineOrFlat(ticket.claimedBy)}`,
@@ -179,8 +190,12 @@ function renderLine(ticket: TicketSummary, names: Names): string {
  * that would span lines is quoted, so it cannot forge one.
  */
 export function renderEdge(edge: string, from: TicketSummary, names: Names): string {
-  const [blocker] = names.edge(edge, from.effort);
-  return blocker === undefined ? `${onOneLine(edge)}?` : shownFrom(blocker, from.effort);
+  return shownEdge(edge, names.edge(edge, from.effort), from.effort);
+}
+
+/** {@link renderEdge} for an Edge already resolved, so a Board looks each up once. */
+function shownEdge(edge: string, [blocker]: readonly TicketSummary[], effort: string): string {
+  return blocker === undefined ? `${onOneLine(edge)}?` : shownFrom(blocker, effort);
 }
 
 /** A Ticket as a Ticket of `effort` shows it: the rendering {@link renderEdge} gives a blocker. */
@@ -287,11 +302,11 @@ function collectWarnings(board: Board): string[] {
   }
 
   for (const [status, field, value] of LIFECYCLE_FIELDS) {
-    const holding = board.tickets.filter(ticket => ticket.status === status);
-    const missing = holding.filter(ticket => value(ticket) === undefined).length;
+    const inStatus = board.tickets.filter(ticket => ticket.status === status);
+    const missing = inStatus.filter(ticket => value(ticket) === undefined).length;
     if (missing > 0) {
       warnings.push(
-        `${String(missing)}/${String(holding.length)} ${status} Tickets carry no ${field}`,
+        `${String(missing)}/${String(inStatus.length)} ${status} Tickets carry no ${field}`,
       );
     }
   }

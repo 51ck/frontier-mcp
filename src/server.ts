@@ -99,16 +99,16 @@ function readPackageVersion(): string {
 
 /**
  * What a client puts in front of its agent at session start. Claude Code shows
- * it while the tool schemas are still deferred, so it is the one place that can
+ * it while most tool schemas are still deferred, so it is the one place that can
  * tie a question about Tickets to these tools before the agent opens the files.
  * Every session pays for it: 200 tokens, as bytes over four, is the ceiling,
  * and a client's wrapping comes on top.
  *
- * A workspace holding an unfinished Ticket gets more, up to 341 in all: that
- * `list_efforts` shows those Tickets, which two schemas work on one needs, a
- * passage for a request that names none, and the commit. No other workspace gets it: its `list_efforts` shows no
- * Ticket, and an agent spends rounds finding out that the passage does not
- * apply, up to 40% of a small session's cost in pilots.
+ * A workspace holding an unfinished Ticket gets more, up to 325 in all: that
+ * `list_efforts` shows those Tickets and a claim returns the text, a passage for
+ * a request that names none, and the commit. No other workspace gets it: its
+ * `list_efforts` shows no Ticket, and an agent spends rounds finding out that the
+ * passage does not apply, up to 40% of a small session's cost in pilots.
  *
  * It names arguments because a model may call a deferred tool without loading
  * its schema first. `session` is random per server process, because models told
@@ -118,8 +118,7 @@ function readPackageVersion(): string {
  */
 function serverInstructions(session: string, unfinishedTickets: boolean): string {
   const find = unfinishedTickets
-    ? `- What is next, or by topic: \`list_efforts\` shows the unfinished ones, \`>\` what is takeable.
-- To build or fix, load just \`list_efforts\` and \`update_ticket\`, not \`get_tickets\`: the claim returns the text.
+    ? `- What is next, or by topic: \`list_efforts\` shows the unfinished ones, \`>\` what is takeable. Claim it unread: the claim returns its text.
 - What was done or decided: \`get_board { effort }\`.`
     : `- By topic, or what is next: \`list_efforts\`, then \`get_board { effort }\`; \`>\` marks what is takeable.`;
   const unnamed = unfinishedTickets
@@ -136,6 +135,20 @@ ${unnamed}In a checkout the session did not start in, pass its path as \`root\` 
 Before work, \`update_ticket { id, claim: { by } }\`, \`by\` being \`<agent name>-${session}-<4 random characters>\` all session. If another holds it, do not start: take another or ask.
 When done, before reporting, \`update_ticket\`: \`tick\` each criterion you verified, and \`resolve\`.${commit}`;
 }
+
+/**
+ * The tools Claude Code loads at session start where a Ticket is unfinished,
+ * instead of deferring them until a search costs a request: those that find,
+ * read, change and create Tickets. The other four stay deferred, because every
+ * session pays for a loaded schema. `"alwaysLoad": false` on the server's entry in
+ * the client's configuration defers all eight again.
+ */
+const LOADED_AT_START: ReadonlySet<string> = new Set([
+  'list_efforts',
+  'get_tickets',
+  'update_ticket',
+  'create_tickets',
+]);
 
 export interface CreateServerOptions {
   /** The server process's working directory. */
@@ -165,17 +178,19 @@ export interface CreateServerOptions {
 
 export interface FrontierMCP {
   /**
-   * Built on first access, which fixes the instructions its handshake sends, so
-   * `await warmUp()` comes first. Destructuring `server` from the result of
-   * `createFrontierMCP()` is such an access: it loses the part for a workspace
-   * with an unfinished Ticket, and nothing reports it.
+   * Built on first access, which fixes the instructions its handshake sends and
+   * which tools load at session start, so `await warmUp()` comes first.
+   * Destructuring `server` from the result of `createFrontierMCP()` is such an
+   * access: it loses what a workspace with an unfinished Ticket gets, and nothing
+   * reports it.
    */
   readonly server: McpServer;
   /**
    * Scan the session's own workspace, before `server` is first read. Calls
    * resolve their own workspace anyway, so a failure here is not fatal — it
-   * forfeits the warm start and the part of the instructions that only a
-   * workspace holding an unfinished Ticket gets.
+   * forfeits the warm start, and the part of the instructions and the tools
+   * loaded at session start that only a workspace holding an unfinished Ticket
+   * gets.
    */
   warmUp(): Promise<void>;
   /** Close every open driver and the transport. */
@@ -272,13 +287,19 @@ function buildServer(
     },
     handler: (args: StandardSchemaWithJSON.InferOutput<Input>) => Promise<CallToolResult>,
   ) =>
-    server.registerTool(name, config, (async (args: StandardSchemaWithJSON.InferOutput<Input>) => {
-      try {
-        return await handler(args);
-      } catch (error) {
-        throw withPathsOnOneLine(error);
-      }
-    }) as ToolCallback<Input>);
+    server.registerTool(
+      name,
+      unfinishedTickets && LOADED_AT_START.has(name)
+        ? { ...config, _meta: { 'anthropic/alwaysLoad': true } }
+        : config,
+      (async (args: StandardSchemaWithJSON.InferOutput<Input>) => {
+        try {
+          return await handler(args);
+        } catch (error) {
+          throw withPathsOnOneLine(error);
+        }
+      }) as ToolCallback<Input>,
+    );
 
   server.registerResource(
     'tracker-doc',

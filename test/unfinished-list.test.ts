@@ -89,12 +89,13 @@ const STALE =
 describe('up to 40 unfinished Tickets', () => {
   it('are listed by Effort exactly as their Boards show them, finished ones left out', async () => {
     const frontier = await connect(EVERY_KIND_OF_LINE);
+    expect(await frontier.call('get_tickets', { ids: ['early'] })).toContain('blocked_by=T1');
 
     expect(await listed(frontier)).toEqual([
       HINT,
       'alpha:',
       'abroad  Waits abroad  build/open  blocked_by=T9@beta,beta.cache',
-      '> early  Wide gaps  build/open  blocked_by=T1',
+      '> early  Wide gaps  build/open',
       'late  Waits for early  build/open  blocked_by=early',
       'held  Held for ages  build/claimed  claimed_by=agent-gone',
       'orphan  Never unblocks  build/open  blocked_by=T2,gone?',
@@ -329,8 +330,10 @@ describe('a stored value holding a line break', () => {
 describe('get_board', () => {
   it('is what it was before list_efforts shared its lines', async () => {
     const frontier = await connect(EVERY_KIND_OF_LINE);
+    expect(await frontier.call('get_tickets', { ids: ['early'] })).toContain('blocked_by=T1');
 
-    // Taken from the build before the change, byte for byte.
+    // Taken from the build before the change, byte for byte, less early's
+    // satisfied Edge to T1, which a line no longer shows.
     expect(await frontier.call('get_board', { effort: 'alpha' })).toBe(
       [
         'effort: alpha',
@@ -339,7 +342,7 @@ describe('get_board', () => {
         'T1  Done  build/resolved  gist=Landed.',
         'T2  Dropped  build/dropped  dropped=Out.',
         'abroad  Waits abroad  build/open  blocked_by=T9@beta,beta.cache',
-        '> early  Wide gaps  build/open  blocked_by=T1',
+        '> early  Wide gaps  build/open',
         'late  Waits for early  build/open  blocked_by=early',
         'held  Held for ages  build/claimed  claimed_by=agent-gone',
         'orphan  Never unblocks  build/open  blocked_by=T2,gone?',

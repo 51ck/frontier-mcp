@@ -432,6 +432,14 @@ describe('the cost of the unfinished Tickets in list_efforts', () => {
     expect(tokens(few.split('\n').slice(0, 3).join('\n'))).toBe(28);
     expect(tokens(few)).toBe(371);
 
+    // With the first five resolved, the ten left show the Edges that still hold
+    // them and no other. Measured: 224 tokens, 280 with every Edge.
+    for (const id of NAMED_TELEGRAM.slice(0, 5).map(([name]) => name)) {
+      // oxlint-disable-next-line no-await-in-loop -- one write at a time, in the order the Edges allow
+      await frontier.call('update_ticket', { id, resolve: { answer_gist: 'Done.' } });
+    }
+    expect(tokens(await belowEfforts(frontier))).toBe(224);
+
     // The longest list, of short titles without Edges, and one Ticket more.
     expect(tokens(await belowEfforts(await withOpenTickets(40)))).toBe(478);
     expect(tokens(await belowEfforts(await withOpenTickets(41)))).toBe(136);
@@ -465,18 +473,32 @@ async function instructionCost(tree: FixtureTree): Promise<number> {
 describe('the cost of the server instructions', () => {
   it('is paid by every session, tools used or not, and stays under 200 tokens', async () => {
     // Bytes over four, as everywhere here. A Claude Code session was observed to
-    // pay about 345 tokens for it, 540 with the parts below, wrapping included: see AGENTS.md, Local Contracts.
+    // pay about 345 tokens for it, 508 with the parts below, wrapping included: see AGENTS.md, Local Contracts.
     const bare = await instructionCost({ '.git/HEAD': 'ref: refs/heads/main\n' });
     expect(bare).toBeLessThanOrEqual(200);
     expect(bare).toBe(199);
   });
 
-  it('is 142 tokens more where a Ticket is unfinished, and stays under 341', async () => {
+  it('is 126 tokens more where a Ticket is unfinished, and stays under 325', async () => {
     const tracked = await instructionCost({
       '.scratch/checkout/issues/01-T1-a.md': fixtureTicket('T1', 'A'),
     });
-    expect(tracked).toBeLessThanOrEqual(341);
-    expect(tracked).toBe(341);
+    expect(tracked).toBeLessThanOrEqual(325);
+    expect(tracked).toBe(325);
+  });
+
+  it('comes with four schemas where a Ticket is unfinished, for a client that loads them', async () => {
+    const cwd = await makeFixtureTree({
+      '.scratch/checkout/issues/01-T1-a.md': fixtureTicket('T1', 'A'),
+    });
+    const { client } = await connectFrontier({ cwd, env: {} });
+    const { tools } = await client.listTools();
+    const loaded = tools.filter(({ _meta: meta }) => meta?.['anthropic/alwaysLoad'] === true);
+    // Measured: 2,145 for the four entries, 38 of them the mark itself. Claude
+    // Code was observed to pay 3,127: see AGENTS.md, Local Contracts.
+    const cost = loaded.reduce((sum, tool) => sum + tokens(JSON.stringify(tool)), 0);
+    expect(loaded).toHaveLength(4);
+    expect(cost).toBeCloseTo(2145, -1.5);
   });
 });
 

@@ -267,12 +267,11 @@ Design decisions settled and binding until an ADR revises them:
   without loading its schema; read the files only when the tools show no Tickets or not the one asked
   for, since unmarked files are not served; pass `root` in another checkout; claim before work under a
   holder no other session uses, and leave a Ticket another holder has; tick and resolve when it is
-  done. Claude Code shows an agent this text while the tool schemas are still deferred.
-  - Four parts are sent only where the workspace holds an `open` or `claimed` Ticket. For what is next
-    or by topic, `list_efforts` shows the unfinished Tickets, with `get_board` left for what was done or
-    decided; to build or fix, only the schemas of `list_efforts` and `update_ticket` are loaded. Every
-    other workspace keeps the older line, `list_efforts` then `get_board`, because its `list_efforts`
-    lists no Ticket. A passage before the `root` line covers work
+  done. Claude Code shows an agent this text at session start, while it still defers most tool schemas.
+  - Three parts are sent only where the workspace holds an `open` or `claimed` Ticket. For what is next
+    or by topic, `list_efforts` shows the unfinished Tickets and one is claimed unread, with `get_board`
+    left for what was done or decided. Every other workspace keeps the older line, `list_efforts` then
+    `get_board`, because its `list_efforts` lists no Ticket. A passage before the `root` line covers work
     asked for with no Ticket named: call `list_efforts`, claim an open Ticket that describes the work,
     build only what was asked, and `comment` and `release` instead of `resolve` when the Ticket wants
     more. The last line adds: commit the Ticket's file with the code, in one message with the resolve if
@@ -286,12 +285,30 @@ Design decisions settled and binding until an ADR revises them:
     docs" because without that an agent looked in the tracker for a README request too.
   - **A held Ticket wins over "just build".** Asked in plain words for work whose Ticket another session
     holds, an agent asks before it builds, and the passage says so.
-  - **Two sentences save Opus 5.6 a request and the schemas it never calls**
-    (`frontier-v1.leaner-opus-session`). The first names `get_tickets` because Opus told only which two
-    to load took it all the same, in 2 of 2 sessions with one wording and 2 of 4 with another. Where the
-    Ticket rests on another one's answer, Opus loaded `get_tickets` after the claim and read it in 5 of 5
-    sessions; that extra request used up the saving. "If your calls run in order" is there for a client
+  - **Four tools load at session start under the same condition** (`frontier-v1.load-main-tools`).
+    `list_efforts`, `get_tickets`, `update_ticket` and `create_tickets` carry
+    `_meta: { "anthropic/alwaysLoad": true }` in `tools/list` (`LOADED_AT_START` in `src/server.ts`);
+    Claude Code defers every other MCP tool, and the first use of one costs a request that reads the
+    whole context again. This bullet and its figures hold with tool search on, which is the default. In
+    sessions that open with about 90,000 tokens, this and `frontier-v1.held-edges-only` together took 0.81
+    of the tokens of the build before them on Opus 5.6 and 0.93 on Haiku 5.5, 8 chains each. **On Opus that
+    is still 1.40 times the tokens of stock files**, 1.72 before; on Haiku 0.95, no clear difference. These
+    four find, read, change and publish Tickets; no smaller set was tried. The other four stay deferred.
+    - **A session pays 3,127 input tokens for it** in Claude Code 2.1.358, on Haiku 5.5 and Opus 5.6
+      alike, one that never touches the tracker included, and reads them again with every request. By
+      bytes over four the four entries are 2,145, pinned in `test/read-path-cost.test.ts`.
+    - `"alwaysLoad": false` on the server's entry in the user's configuration defers all eight again
+      (Claude Code 2.1.287+), checked on 2.1.358: that first request is as long as one without the key.
+    - Claude Code cuts the description of a tool loaded so at 4,096 characters; the longest is 537.
+    - To MCP the key is metadata. Codex 0.180.0 and the Cursor CLI 2026.11.19 listed all eight tools
+      with it, and Codex ran one; no model session was run in either.
+  - **One sentence saves Opus 5.6 a request**: send the resolve and the commit in one message
+    (`frontier-v1.leaner-opus-session`). "If your calls run in order" is there for a client
     that runs the calls of one message side by side, where the commit could miss the closed Ticket.
+    A second sentence of that Ticket, which two schemas to load, went when the four tools began to load at
+    once, and the 4.2.0 wording before it came back, whose chains are in `frontier-v1.unfinished-list`.
+    That wording with the commit sentence and the loaded tools was then run in 91 sessions of one request
+    each, none wrong; the counts are in `frontier-v1.load-main-tools`.
   - A refused resolve no longer stops the commit beside it, which then holds the Ticket as `claimed`. In
     six such sessions the agent resolved again: the three that had not pushed, two on Opus and one on
     Haiku, amended; the three that had, all on Opus, pushed a second commit without force and said so.
@@ -302,22 +319,19 @@ Design decisions settled and binding until an ADR revises them:
     one process gives them all the same six, and only the four characters the agent adds tell those
     apart: weakly.
   - Every session pays for it. By this repository's measure, bytes over four, the ceiling is 200
-    tokens without the four parts and 341 with them; it costs 199 and 341, pinned in
-    `test/read-path-cost.test.ts`. The ceiling was 311 before the two sentences above, which take 30.
-    The trade: about 42 tokens in every session against about $0.008 less for each Ticket Opus closes, 4%,
-    in five chains against the five before the change. Agent time did not change, and on Haiku 5.5 nothing
-    visible did, cost included.
-    **What a session pays is more: about 345 and 540 tokens** in Claude Code 2.1.358, the client's own
-    wrapping included, observed as the difference in first-request input between matched sessions. The
-    second is 495, measured on Haiku 5.5 and Opus 5.6 alike before the two sentences, plus about 42 for
-    them on Opus. Quote those as the cost to a user.
+    tokens without the three parts and 325 with them; it costs 199 and 325, pinned in
+    `test/read-path-cost.test.ts`. **What a session pays is more: about 345 and 508 tokens** in Claude
+    Code 2.1.358, the client's own wrapping included, observed as the difference in first-request input
+    between matched sessions with and without the text. The second is the same on Haiku 5.5 and Opus 5.6,
+    and 536 with the 4.3.0 text; the first was not measured again, its text being unchanged. Quote those
+    as the cost to a user, and the 3,127 above with the second.
   - The passage also costs a look at the tracker. A small request to change code that no Ticket
     describes cost 7% more on Haiku 5.5 than without the passage, on the analyst's prototype
     (`frontier-v1.unfinished-list`). With the older wording, which sent the agent to the Board, it was
     29% on Haiku and 37% on Opus 5.6 (`frontier-v1.plain-request-board`); Opus is not measured on the
     present one. Past 40 unfinished Tickets the agent may still open a Board.
   - The wording is pinned in `test/ship.test.ts` because its effect was measured on that wording:
-    change it only with the sessions of `frontier-v1.server-instructions` run again, and the four parts
+    change it only with the sessions of `frontier-v1.server-instructions` run again, and the three parts
     with the chains of `frontier-v1.unfinished-list`: a near variant left the asked-for Ticket open in 5
     of 24.
 - **Scope stops at `.scratch/`.** `CONTEXT.md` and `docs/adr/` are out — they have no graph and low
@@ -555,6 +569,19 @@ Rendering rules that are load-bearing, not cosmetic:
   Effort, whatever its Status, and nothing is said. The condition and the text are
   `src/tools/unread.ts`. 34 tokens on a Board, 38 in `check_tracker`, 43 in `list_efforts` with two
   such Efforts, pinned in `test/read-path-cost.test.ts`.
+- **The line of an `open` or `claimed` Ticket shows only the Edges that hold it**
+  (`frontier-v1.held-edges-only`), on a Board and in `list_efforts` alike: what `holding` in
+  `src/frontier.ts` returns, which the Frontier itself asks. A dangling, a dropped and a duplicated
+  blocker with an unresolved claimant still show; with nothing left there is no `blocked_by=`. Agents
+  read a satisfied Edge as a block, against the `>` beside it: asked what can start now, Haiku 5.5 left
+  such a Ticket out in 11 of 16 answers, and in 1 of 16 without those Edges. A `resolved` or `dropped`
+  Ticket's line, `get_tickets`, a `create_tickets` result and the `blocked_by=` line of a write show
+  every Edge. No result says that a line leaves some out. The accepted cost: a `blocked_by` replace
+  built from a line drops the satisfied Edges. The Frontier stays as it was, but `blocks=` on those
+  blockers loses the Ticket, and reopening one no longer holds it. The write's `blocked_by=` line shows
+  what is left, not what went. The tracker reference says to use `add_blocked_by`, whose schema already
+  says it keeps the others. Fifteen named Tickets with the first five resolved cost 224 tokens in
+  `list_efforts`, 280 with every Edge, pinned in `test/read-path-cost.test.ts`.
 - **A blocker in another Effort with an id renders `T9@beta`, one named by its file `beta.token-cache`, a
   local one bare.** The full name is valid input. The
   `@<effort>` is never input: a pasted `T9@beta` fails — `NoSuchTicket` on a write, the `not found:` line on
@@ -613,9 +640,9 @@ Rendering rules that are load-bearing, not cosmetic:
 - **A write that changes Edges shows the Edges it left.** Every `update_ticket` call passing
   `blocked_by`, `add_blocked_by` or `remove_blocked_by` carries `blocked_by=…` on the line after
   the status fields, before any `now takeable` line and the warnings: each Edge as a Board
-  renders a blocker, empty when none is left, so a replace that drops some is visible in the same
-  turn (`edgesLine` in `src/tools/update-ticket.ts`, resolved against the workspace the driver's
-  settle pass read, `TicketWriteResult.settledAgainst`, with the written Ticket swapped in). No
+  renders a blocker, satisfied ones too, empty when none is left, so a replace that drops some is
+  visible in the same turn to a caller that knew them (`edgesLine` in `src/tools/update-ticket.ts`,
+  resolved against the workspace the driver's settle pass read, `TicketWriteResult.settledAgainst`, with the written Ticket swapped in). No
   other write carries it. A call the driver finds already as asked writes nothing and returns
   `<name> unchanged`, the status fields as the driver read them and that line, with no `root:`
   line, since it wrote nothing. Measured: 3 tokens at one Edge, 8 at
@@ -775,8 +802,8 @@ Rendering rules that are load-bearing, not cosmetic:
   - The hint stands in the result because agents followed it there and not in the instructions alone.
     Its wording is measured, like theirs. 28 tokens for the hint, 371 for fifteen Tickets whose whole
     Board is 354, 478 for forty short ones, 136 for forty-one and 20 for the line about asking, pinned
-    in `test/read-path-cost.test.ts`. **Real Tickets cost more, about 37 tokens each**, for their longer
-    titles, Triage roles and Edges: 1,077 for 29 of this repository's and 1,464 for 39, on 2026-12-30.
+    in `test/read-path-cost.test.ts`. **Real Tickets cost more, about 35 tokens each**, for their longer
+    titles, Triage roles and Edges: 1,389 for 40 of this repository's at `999e0d5`, hint included, 1,490 with every Edge.
     So a list near the limit costs several times what one past it does, 326 here.
   - The tool description says it too, for a client that does not pass the instructions on: 22
     tokens, the entry 139, pinned there. That wording is not measured in sessions.

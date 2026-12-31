@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 31. To check a vendored copy of this text, compare this number with the one in
+Tracker doc revision 32. To check a vendored copy of this text, compare this number with the one in
 the `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale. The short `issue-tracker.md` a session opens has no revision line and is not a copy of this.
 
@@ -69,7 +69,7 @@ takes keys of your choosing.
 | Tool | Use when |
 | --- | --- |
 | `list_efforts` | Orient — list Efforts with Ticket counts, header doc kinds, and Frontier size; `excluded=N` and `unmarked=N` when an Effort holds files that are not Tickets, and `unread=N` only while it holds no Ticket at all (see [Diagnostics](#diagnostics)). Below them, the unfinished Tickets of every Effort: up to 40 as their Board lines, `>` on the takeable ones; more than 40 as their number and the first ten takeable ones. A repository with no `.scratch/` at all gets `no tracker here`, the marker that located the root, and a `start one` line to copy; an empty `.scratch/` still reads `(no efforts)`. The `root:` line ends with the server version (see [Workspace](#workspace)). |
-| `get_board` | See the whole Effort cheaply — Destination, one summary line per Ticket, Frontier marked. Never returns bodies. |
+| `get_board` | See the whole Effort cheaply — Destination, one summary line per Ticket, Frontier marked. The line of an `open` or `claimed` Ticket shows in `blocked_by=` only the Edges that still hold it, here and in `list_efforts`; `get_tickets` shows every Edge. Never returns bodies. |
 | `get_tickets` | Fetch full bodies for specific Tickets, by name or id, after the Board tells you which matter. The header's `blocks=` lists the Tickets naming it in `blocked_by`. `sections` (e.g. `["Acceptance criteria"]`) returns only the `##` sections with those headings, case ignored, under the same header; a Ticket lacking one says `no section: ## <name>`. Text above the first heading is left out, and `Unimported frontmatter` is kept only when named. Given the name of an excluded file, returns its diagnostics. |
 | `create_tickets` | Publish a breakdown in one call. You give each Ticket its `name`, and optionally `tags` and `extra` keys; Edges may name a sibling from the same call. All are written or none. |
 | `update_ticket` | Claim, resolve, drop, reopen, release, set title/kind/type, set triage, replace Edges or add and remove some (`add_blocked_by`, `remove_blocked_by`), replace tags, comment, `add_criteria` to append unticked acceptance criteria, tick them, set `extra` keys, or `drop_keys` to delete Unimported frontmatter keys. One Ticket per call. |
@@ -141,9 +141,10 @@ it stands for, not the escapes. A title, gist, reason or time holding one has it
 to single spaces instead.
 
 **Change one Edge without restating the rest.** `update_ticket` `blocked_by` replaces the whole
-list: `blocked_by: ["x"]` on a Ticket holding five leaves one. To add or remove, pass
-`add_blocked_by` or `remove_blocked_by` instead, each a non-empty list; the two combine with each
-other, never with `blocked_by`. Every Edge they do not name keeps its name and place. An added
+list: `blocked_by: ["x"]` on a Ticket holding five leaves one, and a list copied from a Board line
+drops the satisfied Edges that line leaves out. To add or remove, pass `add_blocked_by` or
+`remove_blocked_by` instead, each a non-empty list; the two combine with each other, never with
+`blocked_by`. Every Edge they do not name keeps its name and place. An added
 Edge is judged as above and appended; one the Ticket already holds, in any spelling, is not stored
 twice and the call still succeeds. An Edge removed and added in one call moves to the end.
 `remove_blocked_by` takes an Edge as stored, or any name that resolves to its Ticket, never a
@@ -162,8 +163,9 @@ wrote nothing. That includes `blocked_by: []` on a Ticket whose `blocked_by` is 
 empty: the key stays as it is. An empty list removes the key only from a Ticket that held Edges.
 
 Every call passing `blocked_by`, `add_blocked_by` or `remove_blocked_by` carries `blocked_by=…`
-on the line after the status fields, before any `now takeable` line and the warnings: the Edges
-it left as a Board shows them, empty after the last is removed. That line is display: pass
+on the line after the status fields, before any `now takeable` line and the warnings: every
+Edge it left, satisfied ones too, each in the form a Board names a blocker, empty after the last is
+removed. That line is display: pass
 `remove_blocked_by` the stored name, not its `T9@beta` or `name?` rendering.
 
 **Edges are followed both ways.** A `get_tickets` header shows `blocks=`, the Tickets whose

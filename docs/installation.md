@@ -35,6 +35,30 @@ Claude Code stores user and local scope in `~/.claude.json`; Codex stores user s
 `~/.codex/config.toml`. `enabledMcpjsonServers` in Claude Code settings only approves a server
 already defined in `.mcp.json`; it never defines one.
 
+### Tools Claude Code loads at session start
+
+This section applies with tool search on, which is Claude Code's default. With it off, for example by
+`ENABLE_TOOL_SEARCH=false`, all eight schemas load at session start whatever you set here.
+
+Claude Code loads an MCP tool's schema only when the agent looks the tool up. Releases after 4.3.0 ask it
+to load four of the eight at session start instead, `list_efforts`, `get_tickets`, `update_ticket` and
+`create_tickets`, where a Ticket is open or claimed by then. That saves requests while an agent works on
+Tickets, and adds about 3,100 input tokens to the first request of every session that starts so. To keep
+all eight deferred, add `"alwaysLoad": false` to the `frontier` entry in the file Claude Code reads. This
+needs Claude Code 2.1.287 or later:
+
+```json
+{
+  "mcpServers": {
+    "frontier": {
+      "command": "npx",
+      "args": ["-y", "frontier-mcp@<version>"],
+      "alwaysLoad": false
+    }
+  }
+}
+```
+
 ### Per-repository configuration
 
 User scope is recommended. A team that wants one pin committed per repository can instead put the

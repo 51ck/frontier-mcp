@@ -271,14 +271,15 @@ for 8 to 33 times fewer tokens than reading the Effort's Ticket files (median 12
 directory of Tickets under `.scratch/`, and a Board is its listing. This was measured in November 2026
 on version 2.0.0, and all eleven Efforts have one author.
 
-A hand-written grep over the frontmatter returns the same fields for about the same tokens, and the
-server adds about 2,300 tokens of tool schemas to every session that loads them at the start. For
-4.3.0 that is about 2,700. Claude Code
-[defers tool schemas by default](https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search) on
-current models, so there a schema costs tokens only once the agent looks the tool up. The instructions
-the server sends when a session starts are never deferred: in Claude Code they cost every session about
-345 input tokens, or 540 where a Ticket is open or claimed at the start. What the server gives over grep
-is a computed answer, not fewer tokens.
+A hand-written grep over the frontmatter returns the same fields for about the same tokens. What the
+server gives over it is a computed answer, not fewer tokens, and it lengthens the first request of every
+session. In Claude Code with
+[tool search](https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search) on, which is the default,
+the server's instructions add about 345 input tokens. Where a Ticket is open or claimed at the start they
+add about 540 with 4.3.0. Later releases add about 508 there, and about 3,100 more for four of the eight
+tool schemas, unless you
+[turn that off](docs/installation.md#tools-claude-code-loads-at-session-start). Any other schema costs
+tokens only once the agent looks the tool up.
 
 ## Stability
 
