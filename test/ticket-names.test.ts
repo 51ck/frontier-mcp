@@ -549,6 +549,7 @@ describe('Tickets that carry ids', () => {
     expect((await frontier.call('get_board', { effort: 'alpha' })).split('\n')).toContain(
       '> cache  Cache  build/open',
     );
+    expect(await frontier.call('get_tickets', { ids: ['cache'] })).toContain('blocked_by=T1  ');
     expect(await frontier.call('get_board', { effort: 'beta' })).toContain(
       'T3  Third  build/open  blocked_by=alpha.cache',
     );

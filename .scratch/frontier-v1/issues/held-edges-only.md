@@ -27,6 +27,6 @@ The prototype uses `holding` from `src/frontier.ts` in `renderLine` of `src/tool
 
 No result, schema, description or instruction got new text. A `blocked_by` replace built from a line therefore drops the satisfied Edges. The Frontier stays as it was, `blocks=` on those blockers loses the Ticket, and reopening one no longer holds it. The write's `blocked_by=` line shows what is left, not what went. The tracker reference, revision 32, says so and points to `add_blocked_by`, whose schema already says it keeps the others.
 
-Measured: the pinned all-open Boards did not change (354 and 371 tokens). The same fifteen Tickets with the first five resolved take 224 tokens in `list_efforts`, 280 with every Edge. This repository's 40 unfinished Tickets take 1,397, 1,498 before. Rendering a Board of 1,000 Tickets with three Edges each, half of them resolved, takes 2.6 ms before and after, the scan not counted.
+Measured: the pinned all-open Boards did not change (354 and 371 tokens). The same fifteen Tickets with the first five resolved take 224 tokens in `list_efforts`, 280 with every Edge. This repository's 40 unfinished Tickets at `999e0d5` take 1,389, 1,490 before: the `list_efforts` text from the first blank line, bytes over four. Rendering a Board of 1,000 Tickets with three Edges each, half of them resolved, takes 2.6 ms before and after, the scan not counted.
 
 The Haiku 5.5 sessions were not run again on this build; the counts above are the prototype's.
