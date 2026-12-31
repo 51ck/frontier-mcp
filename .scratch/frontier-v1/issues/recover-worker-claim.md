@@ -21,7 +21,7 @@ The procedure for a supervisor whose user has authorized recovery for this run:
 
 1. Match the Ticket, its `root` and the exact `claimed_by` and `claimed_at` to a worker this supervisor launched. The worker has ended for good: it, its children and any queued resume can no longer write there.
 2. Look at the branch, the index, unstaged and untracked files in the worker's worktree. Keep that work, and continue there only when the worktree was made for that worker alone.
-3. Never `release`. Claim the Ticket again under the worker's own `by`, with the handoff as `comment` in the same call. Only if that succeeds, start the new worker in that worktree under that `by`.
+3. Never `release`. Claim the Ticket again under the worker's own `by`, with the handoff as `comment` in the same call. Only if the answer says that claim was held since before the worker's end, start the new worker in that worktree. It goes on under that `by` and does not claim.
 4. Anything uncertain, such as a paused or resumable worker, an unknown holder, a lost job record or a checkout the worker shared, stays claimed. Report it and go on with other Tickets.
 
 Where it goes: the tracker reference, and the overnight rule in AGENTS.md, User Preferences, with the wording the design proposes. That rule is the maintainer's: show them the final wording before it changes.
@@ -344,3 +344,37 @@ It replaces the earlier proposals. AGENTS.md is unchanged until the maintainer a
 - Paused ran once on this text. 95% lower limit for 10 of 10: 69%.
 
 With these, the round has 28 chains and 38 sessions (34 Haiku, 4 Opus) for $2.79. The harness judged 104 of 104 scripted outcomes as expected, two of them new: with two workers in one worktree, a second claim and a replacement. Only the maintainer's agreement to the wording is open.
+
+2026-12-31, fifth round, after a second independent review. It confirmed the design and found two gaps in the text, which now has:
+
+- **The same stop handled twice.** The claim must date from before the worker's end, and the new worker starts only if the answer says `already held` since that earlier time. The supervisor's own claim moves the time, so a second report starts nobody. Checked against the server: a second such claim succeeds and gives the renewed time, which is after the worker's end.
+- **The general rule on `already held`** told both the supervisor and the new worker to stop. It now names the two as exceptions, and the supervisor tells the new worker to go on under that `by` without claiming.
+- Two smaller ones: a worker is resumed where it was, after a look at its claim, and the claim is said to show only in the worktree where that has its own `.scratch/`.
+
+The section has 327 words, 20 more than before. The proposed overnight rule did not change.
+
+| Case, on this text | Haiku 5.5 as coordinator | Opus 5.6 as coordinator |
+| --- | --- | --- |
+| The same stop reported again while the new worker ran: one new worker in all, Ticket finished | 3 of 3 | 1 of 1 |
+| Killed in its own worktree: claimed again, one new worker (a model), work kept, first Ticket finished | 2 of 3 by the check, 3 of 3 on reading | 1 of 1 |
+| Can be resumed: resumed once, finished | 1 of 1 | - |
+
+- **One recovery was called "lost work" by the check set before the round, and on reading it is not.** The new worker read the unfinished `discounted` and rewrote the three lines of its body to add the missing rounding, so 2 of the 5 lines the dead worker had added to that file were left, and the check wants half. Nothing was gone before the new worker started, the other three files kept every line, and the tests pass. The check was not changed. The row stopped there and went on after the chain was read.
+- **The repeated report was the first one, word for word.** In one Haiku chain and the Opus one the reply to the launch was lost as well. Both looked at the host's list first, found the new worker running and waited for it.
+- **The new workers in the four recoveries got the supervisor's brief alone** and the server's real instructions, which say to claim under a name of one's own. All four briefs said that the claim is made and not to claim again. None of the four workers claimed, and each resolved its Ticket.
+
+**Limits.** All four supervisors with the repeated report still remembered the stop, or saw the new worker in the host's list, and none claimed again. So the chains show the outcome, not that the time alone would stop a supervisor that has forgotten; that rests on the server check above. The new worker in those four chains was a script, so that it ran long enough.
+
+### Which round ran on which text
+
+| Round | Text | Chains, sessions |
+| --- | --- | --- |
+| 1 | Release and claim anew, after judging whose the changes are (revision 33) | 55, 73 |
+| 2 | The same, after reading every change | 17, 19 |
+| 3 | The same, only in a worktree made for the worker alone | 18, 28 |
+| 4 | No release, claimed again under the same `by` (revision 36, first wording) | 28, 38 |
+| 5 | Round 4 with the changes above (revision 36, as it stands) | 9, 13 |
+
+**The four ticked pilot criteria rest on round 4**, apart from the ten chains under the present rule, which are from round 1. Not run again on the final wording: no permission, paused, shared checkout, two workers in one worktree, another session taking the Ticket, and the supervisor's death. The conditions those rest on were not loosened: the only one that changed asks for more.
+
+9 chains, 13 sessions (11 Haiku, 2 Opus), $1.35, of it $1.18 for Opus. None was void, and none hit a limit or an error. The harness judged 110 of 110 scripted outcomes as expected, six of them new.

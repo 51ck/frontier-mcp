@@ -244,11 +244,12 @@ had until then:
 already held by claude-f0413a-k7q2 since 2026-11-30T10:00:00.000Z
 ```
 
-**If this session did not make that claim, stop at this line.** Another session passes the same `by`
-and may be working on the Ticket, and your call has just renewed its claim. Do not start, and do not
-`release` it: that would drop the other session's claim. Take another Ticket under a new `by`, or
-ask. Conversations that a client runs through one server process get the same six characters, so
-only the four each one adds tell them apart, and those can match.
+**If this session did not make that claim, stop at this line**, unless it is
+[replacing a stopped worker](#replacing-a-stopped-worker) or was started to go on under that `by`.
+Another session passes the same `by` and may be working on the Ticket, and your call has just renewed
+its claim. Do not start, and do not `release` it: that would drop the other session's claim. Take
+another Ticket under a new `by`, or ask. Conversations that a client runs through one server process get
+the same six characters, so only the four each one adds tell them apart, and those can match.
 
 The time is left out when the stored `claimed_at` is missing or is not a date. A fresh claim has no
 such line.
@@ -295,31 +296,32 @@ answer.
 
 ### Replacing a stopped worker
 
-For a session that starts others as workers. Give each one a `by` and a worktree of its own, and pass that
-worktree as `root` on every call about its Ticket. The claim shows only there. Your own checkout shows the
-Ticket as open until the work is merged: do not hand it out again.
+If you start other sessions as workers, give each a `by` and a worktree of its own, and pass that worktree as
+`root` on every call about its Ticket. Where it has its own `.scratch/`, only it shows the claim, and your
+checkout shows the Ticket as open until the merge: do not hand it out again.
 
-When a worker stops early, **resume it if you can**, once, in any checkout, while it still holds the claim.
-This needs no permission. Leave a queued resume alone.
+When a worker stops early, check with that `root` that it still holds the claim, and **resume it if you
+can**, once, where it was, shared checkout or not. This needs no permission. Leave a queued resume alone.
 
 **Start a new worker under its claim** only if all of this is so:
 
 - The user allowed it for this run.
 - No session was kept, or the resume was refused because the session is gone.
 - Your environment reports that the job ended and nothing of it runs. Silence or an old claim is no report.
-- The worktree was made for this worker alone, and you know of no change there by anybody else.
-- With that `root`, the Ticket is `claimed` under the worker's `by`.
+- The worktree was made for this worker alone, and you know of no change there by others.
+- The Ticket is `claimed` under the worker's `by`, with a `claimed_at` before the worker's end. Your own
+  claim below moves it, so a second report of the same stop starts nobody.
 
 Look at its commits and its staged, unstaged and untracked files, and change nothing. Then claim the Ticket
 again under the same `by`, with a `comment` in that call: what is done, what is left and where the work is.
-Expect an `already held` line. Do not release first, or another session could take the Ticket in between. If
-the call is refused, start nothing. Otherwise start the new worker in that worktree under that `by`, and tell
-it that the claim is made and to go on from the work there.
+Never release it first: another session could take it. Only if the answer says `already held` since that
+earlier time, start the new worker in that worktree. Tell it to go on from the work there, under that `by` and
+without claiming.
 
 **In any other case leave the claim and the files as they are**, also when a resumed or new worker stops. Go
 on with other Tickets, and name this one and the reason in the final report.
 
-### Correcting the text
+## Correcting the text
 
 When a decision makes a sentence of a Ticket wrong, correct the sentence. A comment alone leaves it
 standing for the next reader. **Do it only for what the user said or what you verified yourself.** If you
