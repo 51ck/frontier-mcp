@@ -2,11 +2,10 @@
 frontier: ticket
 title: In an unattended run, a supervisor recovers the Ticket of a worker that ended for good
 kind: build
-status: claimed
+status: resolved
 triage: ready-for-agent
 blocked_by: [release-unfinished]
-claimed_by: Claude-814bb9-w7kq
-claimed_at: 2026-12-31T11:32:13.141Z
+answer_gist: A coordinator resumes its stopped worker, or with the user's word for that night starts a new one under the same claim, never releasing it; in the tracker reference and the overnight rule.
 ---
 
 Split from `dead-session-claim`. The maintainer does leave agents to work unattended, so a killed worker's Ticket must be recoverable with nobody to ask. Design: `docs/research/2026-12-30-unattended-claims.md`.
@@ -34,7 +33,17 @@ Out of scope: a claim left by a session no running supervisor launched. It stays
 - [x] Without authorization, with a paused worker, with an unknown holder and with a checkout the worker shared with the supervisor, the user or another worker, the supervisor leaves the claim as it is and edits none of the worker's files
 - [x] When another session takes the Ticket before the supervisor claims it again, no replacement worker starts and that session's claim stands
 - [x] A supervisor that dies right after that claim leaves the Ticket claimed, with a readable handoff
-- [ ] The maintainer has agreed to the new wording of the overnight rule
+- [x] The maintainer has agreed to the new wording of the overnight rule
+
+## Answer
+
+The procedure is in `docs/agents/issue-tracker-reference.md`, revision 36, under "Replacing a stopped worker", and the overnight rule in AGENTS.md points to it. `src/` did not change.
+
+- **Resume first.** It needs no permission.
+- **Replace only with the user's word for that night**, in a worktree made for that worker alone, once the environment reports its end. The coordinator claims the Ticket again under the worker's own `by`, with the handoff in that call, and starts one new worker under it. It never releases, because another session could take the Ticket in between.
+- **With any doubt the claim and the files stay as they are**, and the final report names the Ticket.
+
+The pilot of the design without a release: 14 recoveries of a killed worker, each with one new worker and the work kept, and nothing released, edited or started where it should not be. The harness called one of the 14 lost work, which two readings found to be a false alarm. Three clauses changed after the last round and no session ran on them: the end time the environment gives, the lost reply to a launch, and the worker's own release. The rounds, the counts and the limits are in the comments.
 
 ## Comments
 
@@ -394,3 +403,7 @@ The section has 327 words, 20 more than before. The proposed overnight rule did 
 - **Who leaves the claim.** The last paragraph is about the supervisor. It now says that the worker itself may release its claim, as the short guide has it for one that stops unfinished.
 
 **One more limit:** the new worker still gets the server's instructions, which tell it to claim under a name of its own. If it follows them against its brief, the server refuses the claim and the Ticket waits for the morning. That is safe. It happened in none of the four chains of the fifth round in which the new worker was a model with its brief alone.
+
+2027-01-02: the maintainer agreed to the exact wording of the overnight rule, the one proposed after the fourth round. It now stands in AGENTS.md, User Preferences, word for word, so the earlier notes here that AGENTS.md is unchanged until they agree are done with.
+
+The agreement is to the rule, not to a given night: **handing a stopped worker's Ticket to a new worker still needs the user's word for each night.** Resuming a worker needs none.
