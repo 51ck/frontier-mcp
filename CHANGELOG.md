@@ -2,6 +2,13 @@
 
 Package release notes for `frontier-mcp` (npm). Not part of the `.scratch/` issue tracker.
 
+## [4.5.0](https://github.com/51ck/frontier-mcp/compare/v4.4.0...v4.5.0) (2027-01-01)
+
+### Features
+
+* **tools:** tell an agent to send a write and its commit in one message ([#97](https://github.com/51ck/frontier-mcp/issues/97)) ([146a6f4](https://github.com/51ck/frontier-mcp/commit/146a6f49d89c4a54a16db9a76a333516983513d6))
+* **update_ticket:** correct a Ticket's text in place with edit_text ([#96](https://github.com/51ck/frontier-mcp/issues/96)) ([8102e94](https://github.com/51ck/frontier-mcp/commit/8102e945f223318dfe6197156646fdc5d1954180))
+
 ## [4.4.0](https://github.com/51ck/frontier-mcp/compare/v4.3.0...v4.4.0) (2026-12-31)
 
 ### Features
