@@ -5,7 +5,7 @@ kind: build
 status: resolved
 triage: ready-for-agent
 blocked_by: [held-edges-only]
-answer_gist: Where a Ticket is open or claimed, list_efforts, get_tickets, update_ticket and create_tickets load at session start in Claude Code, for 3,127 input tokens a session; the user can switch it off
+answer_gist: Where a Ticket is open or claimed, list_efforts, get_tickets, update_ticket and create_tickets load at session start in Claude Code, for about 3,400 input tokens a session, 3,127 with 4.4.0; the user can switch it off
 ---
 
 Claude Code defers an MCP server's tools. Each one needed for the first time costs a request, `ToolSearch`, and in a long session every request reads the whole context again. A server can exempt a tool: `_meta: { 'anthropic/alwaysLoad': true }` in its `tools/list` entry (https://code.claude.com/docs/en/mcp.md, per-tool alwaysLoad).
@@ -39,6 +39,8 @@ The measurements of that wording belong to `unfinished-list`. Its combination wi
 
 ### What a session pays
 
+The figures in this section are those of 4.4.0. The four schemas have grown since, and the key now costs about 3,400 tokens: the measurement is in the comments.
+
 Input tokens of the first request, Claude Code 2.1.358:
 
 | Setup | Haiku 5.5, three sessions | Opus 5.6, one session |
@@ -49,7 +51,7 @@ Input tokens of the first request, Claude Code 2.1.358:
 | **New text and the key** | **22,989 each** | **22,443** |
 | The same, `"alwaysLoad": false` in the client | 19,862, one session | not run |
 
-So on both models the key costs 3,127 tokens and the text 508, was 536. A session that never touches the tracker pays them too, and reads them again with every request. By bytes over four the four entries are 2,145, so that measure is a third too low here.
+So on both models the key costs 3,127 tokens with 4.4.0 and the text 508, was 536. A session that never touches the tracker pays them too, and reads them again with every request. By bytes over four the four entries are 2,145, so that measure is a third too low here.
 
 Method: `claude -p` with one prompt that asks for one word and no tool, one turn, project settings only, `--strict-mcp-config`, a disposable repository with one open Ticket. Input is `input_tokens` plus both cache counts of the first answer. All sessions listed the same number of tools. The setups are copies of the compiled server with the key or the text taken out, and the random part of the holder was the same in all, so sessions of one setup agree to the token. 17 sessions, $0.34. The text for a workspace without an unfinished Ticket did not change, and its 345 was not measured again.
 
@@ -98,3 +100,15 @@ The changed handshake text is still **not measured** in working sessions. Nothin
 | README request: the tracker not called | 10 of 10 | not run |
 
 The small request no Ticket describes cost Haiku 154,196 tokens, against 144,439 in 10 sessions on `ca766b3`: 7% more, which is the price of the loaded schemas.
+
+2026-12-31, the cost measured again by the analyst, because the four schemas grew after 4.4.0 with `edit_text` and the commit sentences. Claude Code 2.1.358, input tokens of the first request, sessions that ask for one word in a repository with an open Ticket. "Deferred" is the same build with `"alwaysLoad": false` in the client.
+
+| Build | Model | Loaded | Deferred | Difference |
+| --- | --- | --- | --- | --- |
+| `146a6f4` | Haiku 5.5 | 37,688 / 37,689 / 37,694 | 34,283 | 3,405 to 3,411 |
+| `146a6f4` | Opus 5.6 | 37,145 | 33,743 | 3,402 |
+| `11acb4a`, the code of 4.4.0 | Haiku 5.5 | 37,418 | 34,284 | 3,134 |
+
+The last row checks the method: 3,127 is recorded above for that code. Sessions of one setup differ by up to 6 tokens, so the figure to quote is **about 3,400**. The totals are higher than in the answer because the environment was fuller, in both columns alike.
+
+The handshake text is unchanged to the byte, so its 508 stands. AGENTS.md, the README and `docs/installation.md` now say about 3,400.

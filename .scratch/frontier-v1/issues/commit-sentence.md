@@ -67,3 +67,5 @@ Previous answer:
 Both sentences now end "what it lists was left out", which claims nothing about an empty output. The first ticked criterion says "measured wording": that holds for the text before the colon alone until the counts on the new ending are in.
 
 The four tools loaded at session start are 2,355 tokens by bytes over four, 2,356 with the older ending; the two entries keep their pins, 1,380 and 589.
+
+2026-12-31: what Claude Code pays for the four schemas with this sentence and `edit_text` is measured now, about 3,400 input tokens in the first request. The measurement is a comment on `load-main-tools`. It replaces "Not measured" in the answer.

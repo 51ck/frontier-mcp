@@ -276,7 +276,7 @@ server gives over it is a computed answer, not fewer tokens, and it lengthens th
 session. In Claude Code with
 [tool search](https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search) on, which is the default,
 the server's instructions cost about 345 input tokens, or about 508 in all where a Ticket is open or
-claimed at the start. Only then do four of the eight tool schemas add about 3,100, unless you
+claimed at the start. Only then do four of the eight tool schemas add about 3,400, unless you
 [turn that off](docs/installation.md#tools-claude-code-loads-at-session-start). Any other schema costs
 tokens only once the agent looks the tool up.
 

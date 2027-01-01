@@ -2,9 +2,10 @@
 frontier: ticket
 title: Whether a write can commit its own tracker files
 kind: decision
-status: open
+status: resolved
 triage: ready-for-human
 blocked_by: []
+answer_gist: "No: the server runs no git. Two tool descriptions ask the agent to send its write and its own git commit in one message, in commit-sentence"
 ---
 
 Where a repository commits its tracker, an agent that writes through FrontierMCP spends one more request on `git commit`. A file edit and its commit fit in one shell call.
@@ -24,6 +25,16 @@ To settle before it is built:
 - Which files: only those the write changed. The prototype takes all of `.scratch/`, another session's edits included.
 - Hooks that are slow or refuse, a repository in the middle of a merge or rebase, a tracker that git ignores.
 - A claim, a note and a close become three commits where a person may want one.
+
+## Answer
+
+The server does not commit, and has no `commit` argument.
+
+The maintainer did not accept a commit by the server, calling it very debatable: what if there is no Git repository, or something else? A server that runs git has to answer that for hooks, signing, a merge under way, an ignored tracker and other version control. The agent answers it already, because it commits the way the repository asks.
+
+Instead the descriptions of `update_ticket` and `create_tickets` ask for the write and its `git commit` in one message (`commit-sentence`). On Opus 5.6 that took all tokens against stock files from 1.36 to 1.21 on the small tracker; the server's own commit had reached 1.17 in an earlier run. Haiku 5.5 mostly ignores the sentence and stays where it was, so on Haiku the server's commit would have saved more: 0.75 against about 0.95.
+
+The maintainer chose what not to build; the sentence is the analyst's proposal to them, built under their mandate. If they want the server's commit after all, the second prototype and its awkward cases are in the comments.
 
 ## Comments
 
