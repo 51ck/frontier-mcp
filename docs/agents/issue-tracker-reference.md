@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 35. To check a vendored copy of this text, compare this number with the one in
+Tracker doc revision 36. To check a vendored copy of this text, compare this number with the one in
 the `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale. The short `issue-tracker.md` a session opens has no revision line and is not a copy of this.
 
@@ -244,11 +244,12 @@ had until then:
 already held by claude-f0413a-k7q2 since 2026-11-30T10:00:00.000Z
 ```
 
-**If this session did not make that claim, stop at this line.** Another session passes the same `by`
-and may be working on the Ticket, and your call has just renewed its claim. Do not start, and do not
-`release` it: that would drop the other session's claim. Take another Ticket under a new `by`, or
-ask. Conversations that a client runs through one server process get the same six characters, so
-only the four each one adds tell them apart, and those can match.
+**If this session did not make that claim, stop at this line**, unless it is
+[replacing a stopped worker](#replacing-a-stopped-worker) or was started to go on under that `by`.
+Another session passes the same `by` and may be working on the Ticket, and your call has just renewed
+its claim. Do not start, and do not `release` it: that would drop the other session's claim. Take
+another Ticket under a new `by`, or ask. Conversations that a client runs through one server process get
+the same six characters, so only the four each one adds tell them apart, and those can match.
 
 The time is left out when the stored `claimed_at` is missing or is not a date. A fresh claim has no
 such line.
@@ -291,18 +292,37 @@ was. A `drop` shows a replaced `dropped_reason` the same way. The line ends afte
 text was replaced, and is left out when the call changed neither the Status nor the stored gist, reason or
 answer.
 
-If your session started another one and saw it end for good, release the claim it left:
+`release` does not check whose claim it clears. Ask the user before you release one that is not your own.
 
-1. Read the Ticket. Go on only if it is `claimed` and `claimed_by` is the name that session used. Note
-   `claimed_at`.
-2. Look at the half-done work.
-3. Read the Ticket again right before you release. If it is no longer `claimed`, or `claimed_by` or
-   `claimed_at` has changed, release nothing: somebody else has dealt with it.
-4. Call `update_ticket` once with `release` and a `comment` that says what is left and where the work is.
+### Replacing a stopped worker
 
-`release` does not check whose claim it clears, so a claim taken between that last read and the release
-is lost. A session that is paused or can be resumed has not ended. Anyone else asks the user before
-releasing a claim that is not their own.
+If you start other sessions as workers, give each a `by` and a worktree of its own, and pass that worktree as
+`root` on every call about its Ticket. Where it has its own `.scratch/`, only it shows the claim, and your
+checkout shows the Ticket as open until the merge: do not hand it out again.
+
+When a worker stops early, check with that `root` that it still holds the claim, and **resume it if you
+can**, once, where it was, shared checkout or not. This needs no permission. Leave a queued resume alone.
+
+**Start a new worker under its claim** only if all of this is so:
+
+- The user allowed it for this run.
+- No session was kept, or the resume was refused because the session is gone.
+- Your environment reports that the job ended and nothing of it runs. Silence or an old claim is no report.
+- The worktree was made for this worker alone, and you know of no change there by others.
+- The Ticket is `claimed` under the worker's `by`, with a `claimed_at` before the end time your environment
+  gives for the worker; the time of a report is none. Your own claim below moves `claimed_at`, so a second
+  report of the same stop starts nobody.
+
+Look at its commits and its staged, unstaged and untracked files, and change nothing. Then claim the Ticket
+again under the same `by`, with a `comment` in that call: what is done, what is left and where the work is.
+Never release it first: another session could take it. Only if the answer says `already held` since that
+earlier time, start the new worker in that worktree, once. Tell it to go on from the work there, under that
+`by` and without claiming. If the launch gives no answer, look for the worker in your environment's list of
+jobs. If that does not settle whether it started, start nobody and leave the claim.
+
+**In any other case leave the worker's claim and files as they are**, also when a resumed or new one stops. The
+worker itself may release its claim. Go on with other Tickets, and name this one and the reason in the final
+report.
 
 ### Correcting the text
 

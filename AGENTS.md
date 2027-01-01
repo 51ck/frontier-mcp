@@ -1386,7 +1386,12 @@ When the user requests a durable behavior change, record it here or in the relev
 
 - Overnight auto shipping processes takeable `ready-for-agent` Tickets sequentially, using builders,
   reviewers, required checks, and commits. Re-evaluate the Frontier after each Ticket; leave existing
-  claims and human decisions pending.
+  claims and human decisions pending. The coordinator resumes a stopped worker of its own if it can.
+  Only when the user says so for that night does it hand the Ticket of a stopped worker to a new one,
+  under the same claim: a worker it launched itself in a worktree made for that worker alone, once the
+  environment reports that it has ended and cannot be resumed. Both go by
+  [the tracker reference](./docs/agents/issue-tracker-reference.md#replacing-a-stopped-worker). With
+  any doubt the claim stays for the morning, and the final report names it.
 - Runtime setup must preserve the consumer project's Node version, discover existing version
   managers, and recommend fnm when no manager or suitable Node is available. Prefer a project's
   Bun or Deno only after FrontierMCP compatibility is verified. Recommend automated setup in the
