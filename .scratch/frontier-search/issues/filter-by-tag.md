@@ -3,7 +3,7 @@ frontier: ticket
 title: A Board can be narrowed to the Tickets carrying a tag
 kind: build
 status: open
-triage: needs-triage
+triage: ready-for-agent
 blocked_by: [tag-filter-rules, Tik4z0t, ticket-contract.tags-list]
 ---
 
@@ -13,7 +13,7 @@ blocked_by: [tag-filter-rules, Tik4z0t, ticket-contract.tags-list]
 
 One call returns the Tickets that carry a given tag, alone or combined with the Status, kind and Triage role filters of [[Tik4z0t]], within one Effort or across all of them. The example that must work: open Tickets tagged `hotfix`.
 
-Not startable yet. It waits on the rules in `tag-filter-rules`, on the cross-Effort narrowed read of [[Tik4z0t]], and on the Ticket schema gaining an optional `tags` list, which has no Ticket of its own yet and is under discussion around [[T79]]. Add that Edge when the schema Ticket exists.
+The rules are the answer of `tag-filter-rules`, and the whole specification is the answer of `search-capabilities`.
 
 ## Acceptance criteria
 
@@ -22,3 +22,4 @@ Not startable yet. It waits on the rules in `tag-filter-rules`, on the cross-Eff
 - [ ] A filter that matches nothing returns a zero count, not an error
 - [ ] A call without the filter is byte-identical to before
 - [ ] The added schema cost is measured and recorded with the read-path measurements
+- [ ] A given tag that no Ticket of the Efforts read carries is named, with the tags in use there

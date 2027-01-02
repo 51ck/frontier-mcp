@@ -561,6 +561,11 @@ Rendering rules that are load-bearing, not cosmetic:
   driver caches exactly what a Board is built from. `readTickets()` opens the named files and
   is the only route to a body — it walks fresh rather than reading the cached scan, which is why
   neither can serve prose another process has already rewritten.
+  - **A search result may carry one excerpt** (`frontier-v1.Tu3qzvu`): only on a call that searches
+    text, one for each Ticket that needed its body to hit, at most 160 characters of whole words, never
+    across the edge of a section. It comes from a fresh read through the driver's own search method, and
+    nothing read is cached. No call returns a whole body or section on a Board-shaped result; a wider
+    excerpt is a new decision.
 - **A write names the workspace it resolved; a read does not** ([T11](./.scratch/frontier-v1/issues/11-T11-should-a-mutating-call-report-the-workspace-it-r.md)).
   A Ticket's name is unique within a repository, not across repositories, so `T10 updated` is as plausible
   against the wrong repository as the right one, and it is the one result a caller cannot check from
