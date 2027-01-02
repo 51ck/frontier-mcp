@@ -18,12 +18,12 @@ Measured on 2027-01-02 on this tracker at `66474b2`, 210 Tickets, tokens as byte
 
 | Answer | Tokens |
 | --- | --- |
-| One Ticket by `get_tickets`, median | 974 |
+| One Ticket by `get_tickets`, median | 975 |
 | One Ticket, 90th percentile | 2,478 |
 | The largest Ticket | 10,340 |
 | The Board of `frontier-v1`, 133 Tickets | 10,405 |
 | The next largest Board | 1,706 |
-| The Spec of `frontier-v1` | 7,005 |
+| The Spec of `frontier-v1` | 7,004 |
 
 - `get_tickets` has no limit on how many Tickets one call returns. A text search of `get_board` shows 20 at most and counts the rest.
 - Claude Code, by its documentation read that day: a warning past 10,000 tokens, which the documentation describes in the transcript viewer. A result past 25,000 tokens or 50,000 characters goes into a file, and the model gets the path.
