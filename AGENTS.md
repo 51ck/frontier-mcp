@@ -366,6 +366,16 @@ Design decisions settled and binding until an ADR revises them:
     change it only with the sessions of `frontier-v1.server-instructions` run again, and the three parts
     with the chains of `frontier-v1.unfinished-list`: a near variant left the asked-for Ticket open in 5
     of 24.
+  - **A bullet that names the text search was tried in two runs and is not kept, for good.** For "which
+    Tickets mention X" it named `get_board` with `match_any`, 22 tokens more. The wording, the rules, written
+    down before each run, and all counts are in `frontier-search.search-instructions`.
+    - Its gain: asked about Tickets, Haiku 5.5 asked for whole Boards before a search, or without ever
+      searching, in 9 of 16 sessions without the bullet and in 0 of 16 with it.
+    - Both runs failed on a small code change that no Ticket describes. In the first, each model's median of
+      input tokens had to lie within the range of the sessions without the bullet. Haiku's lay above it. Opus
+      5.6's lay below it: fewer tokens, and still a failure by the letter of the rule. In the second, 20 Haiku
+      sessions each, the cost was the same (0.99), but 3 sessions with the bullet looked into the tracker for
+      nothing, where the rule allowed 2.
 - **Scope stops at `.scratch/`.** `CONTEXT.md` and `docs/adr/` are out — they have no graph and low
   volume. Tickets reference ADRs as plain links.
 - **Never fork the engineering skills.** They update upstream. Adapt them through

@@ -31,6 +31,7 @@ Measured on 2026-11-24 for `Tu3qzvu`, 148 Tickets: to judge the 19 body-only hit
 - [filter-by-tag — A Board can be narrowed to the Tickets carrying a tag](issues/filter-by-tag.md) — get_board takes tags: every one must be carried, whole and case ignored, with every other filter; a tag nobody carries is named with the tags in use
 - [search-capabilities — Which search and retrieval capabilities Frontier agent workflows actually need](issues/search-capabilities.md) — get_board gains optional status, kind, triage, tags, match and match_any over every Effort; text search always reads bodies; narrowed lines show blocks=
 - [search-docs — The documents say how to search and narrow Tickets](issues/search-docs.md) — The tracker reference has a section Finding Tickets on the filters and the text search, checked against the built server; the short tracker file and the README are unchanged
+- [search-instructions — An agent learns from the server's instructions that it can search](issues/search-instructions.md) — The instructions stay as they are, for good: a bullet naming match_any stopped Haiku 5.5 from reading whole Boards first (0 of 16 against 9 of 16), but it failed the rule on a small code change without a Ticket twice, first on cost, then on needless look-ups (3 of 20, 2 allowed)
 - [tag-filter-rules — How a tag filter matches, combines and is discovered](issues/tag-filter-rules.md) — tags on get_board is a list: every tag required, whole and case ignored, no exclusion; never on a Board line; an unknown tag lists those in use
 <!-- /GENERATED -->
 
