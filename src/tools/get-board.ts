@@ -9,6 +9,11 @@ import { flat, onOneLine, onOneLineOrFlat } from '../one-line.ts';
 import { groupedDiagnostics } from './diagnostics.ts';
 import { unreadLine } from './unread.ts';
 
+const texts = z
+  .array(z.string().refine(text => text.trim() !== '', 'a text must not be blank'))
+  .min(1)
+  .optional();
+
 export const getBoardInputSchema = z.strictObject({
   effort: z
     .string()
@@ -21,13 +26,17 @@ export const getBoardInputSchema = z.strictObject({
     .describe('Any of these; takeable is what a Board marks >.'),
   kind: z.enum(KINDS).optional(),
   triage: z.enum(TRIAGE_ROLES).optional(),
+  match: texts.describe(
+    'Literal texts, case ignored, that must all occur in the Ticket, e.g. ["token cache","stale"].',
+  ),
+  match_any: texts.describe('Of these, one is enough: several wordings of one thing.'),
   root: z.string().optional().describe('Workspace directory. Defaults to the session workspace.'),
 });
 
 export const getBoardDescription =
   "An Effort's Destination, then one line per Ticket — name, title, kind, status, Edges — with the " +
   'Frontier marked. With a filter, only the Tickets that fit, across every Effort if effort is ' +
-  'omitted: what is takeable by kind or triage. ' +
+  'omitted: what is takeable by kind or triage, or every Ticket about X by text, as before filing one. ' +
   'Never returns bodies; fetch those with get_tickets. ' +
   'For what was done or decided; what to work on next is in list_efforts.';
 

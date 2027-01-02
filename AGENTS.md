@@ -533,6 +533,7 @@ Source layout:
 | `src/names.ts` | How a string names a Ticket: Edge and tool-input resolution, duplicate claimants, the form a supplied Edge is stored in or refused for, and the graph nodes cycle checks walk. The Frontier, the Board, the tool lookups and the markdown driver's file lookup all resolve through it. |
 | `src/board-order.ts` | Board order, derived from the Edges on each Board, and the prefix-then-name tie-break the driver's scan also sorts by. |
 | `src/sections.ts` | How a Ticket body divides into `##` sections and which lines sit in a code fence. Above the seam because the body crosses it as one string; the `get_tickets` section read and `add_criteria`'s placement both ask it. |
+| `src/text-match.ts` | Whether a text occurs in another, as `get_board` `match` means it. Outside `src/tools/` because a driver that searches bodies asks it too. |
 | `src/one-line.ts` | How stored text is shown on one line: `onOneLine` quotes, `proseOnOneLine` folds. Outside `src/tools/` because `names.ts`, `edges.ts` and the failures raised below the seam show the same text. |
 | `src/edges.ts` | Cycle detection over the Edge graph. Above the seam, because a cycle is a rule about the domain rather than about storage — the same reason the Status model is checked in the tool layer. |
 | `src/storage/driver.ts` | The ADR 0001 seam, its edit vocabulary, and its typed failures. A driver is the workspace cached and live, so `close()` sits here beside the reads and writes. |
@@ -588,6 +589,18 @@ Rendering rules that are load-bearing, not cosmetic:
     read, and the unread ones by the rule of the unread line. Nothing found is a zero count, not an error.
   - The one takeable Ticket of three Efforts costs 31 tokens against 1,164 for the three Boards, pinned in
     `test/read-path-cost.test.ts` with the schema, which a client that defers loads on first use only.
+- **`match` and `match_any` find a literal text** (`frontier-v1.Tiovvu9`). Every text of `match` occurs in
+  the Ticket, and at least one of `match_any`. The rule is `src/text-match.ts`, above the seam, so that a
+  driver asks the same question: a substring, case folded character by character, each whitespace run one
+  space on both sides; no regex, fuzzy match or ranking. A space at the end of a text belongs to it.
+  - Looked up in what a Board line opens with (the id, or the bare name of a Ticket without one, never
+    `<effort>.<name>` nor the filename of a Ticket with an id), the title, `answer_gist` and
+    `dropped_reason`. No text is found across two of them. Tags, other keys, Maps and Specs are not searched.
+  - At most 20 Tickets are shown, unfinished before finished, then Board order; what is shown stands in
+    Board order. One line counts the rest.
+  - With nothing found, each text of `match` has its own count among the Tickets every argument but
+    `match` and `match_any` lets through, a phrase also the count of its words apart, and one line says
+    that Maps and Specs were not searched.
 - **A write names the workspace it resolved; a read does not** ([T11](./.scratch/frontier-v1/issues/11-T11-should-a-mutating-call-report-the-workspace-it-r.md)).
   A Ticket's name is unique within a repository, not across repositories, so `T10 updated` is as plausible
   against the wrong repository as the right one, and it is the one result a caller cannot check from

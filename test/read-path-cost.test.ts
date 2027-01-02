@@ -402,11 +402,12 @@ describe('the cost of telling get_board from list_efforts', () => {
 
     // Both show the unfinished Tickets. Measured: 155 without the sentence, 173
     // with it. The filters and the sentence that says what they find took the
-    // entry to 295, paid only in a session that loads the schema.
+    // entry to 295, match and match_any to 388, paid only in a session that
+    // loads the schema.
     expect(entry?.description).toMatch(
       / For what was done or decided; what to work on next is in list_efforts\.$/,
     );
-    expect(tokens(JSON.stringify(entry))).toBe(295);
+    expect(tokens(JSON.stringify(entry))).toBe(388);
   });
 });
 

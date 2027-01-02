@@ -192,7 +192,7 @@ describe('get_board narrowed by Status, kind and Triage role', () => {
       // oxlint-disable-next-line no-await-in-loop -- two calls, each its own message
       const error = await frontier.callExpectingError('get_board', args);
       expect(error).toContain('list_efforts');
-      expect(error).toContain('status, kind, triage');
+      expect(error).toContain('status, kind, triage, match, match_any');
     }
     expect(await frontier.callExpectingError('get_board', { status: [] })).toContain('status');
     expect(await frontier.callExpectingError('get_board', { status: 'open' })).toContain('status');
@@ -208,7 +208,9 @@ describe('get_board narrowed by Status, kind and Triage role', () => {
     expect(all[0]).toBe('55 Tickets  kind=build');
     expect(all.filter(line => line.startsWith('> '))).toHaveLength(25);
     expect(all.filter(line => line.includes('build/resolved'))).toHaveLength(20);
-    expect(all.at(-1)).toBe('and 10 more, none unfinished; narrow with effort, status, triage');
+    expect(all.at(-1)).toBe(
+      'and 10 more, none unfinished; narrow with effort, status, triage, match',
+    );
 
     const one = await board({ effort: 'beta', kind: 'build' });
     expect(one.split('\n').filter(line => line.includes('Many'))).toHaveLength(40);
