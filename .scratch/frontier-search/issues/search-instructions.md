@@ -38,12 +38,12 @@ It costs 22 tokens by bytes over four, 347 in place of 325. The code, the pins a
 
 The first run:
 
-1. Haiku 5.5 asks for whole Boards first in fewer sessions on a and b together, one-sided Fisher p at most 0.05. **Holds:** 9 of 16 without the bullet, 0 of 16 with it, p = 0.0004.
+1. Haiku 5.5 asks for whole Boards first in fewer sessions on a and b together, one-sided Fisher p at most 0.05. **Holds:** 9 of 16 without the bullet, 0 of 16 with it, p = 0.0004. Eight of the nine searched after the Boards; the ninth never searched, and the rule counts it too.
 2. No cell has more wrong answers. **Holds:** all 96 are right.
-3. Task d is not dearer. **Fails**, on Haiku, in two of its parts:
-   - The new median had to lie within the range of the old sessions. It is 558,448 input tokens; the dearest old session took 552,957.
-   - No larger share of sessions may look in the tracker beyond one `list_efforts`. One of 8 did, with `get_board { match_any: ["zero-width", "U+200B", "onOneLine"] }` and no hit; none of the 8 old ones did.
-   - The third part, a rank test, passes: p = 0.14. On Opus 5.6 d was not dearer.
+3. Task d is not dearer. **Fails**, in two of its parts:
+   - For each model the new median of input tokens had to lie within the range of the old sessions. On Haiku it lies above: 558,448, where the dearest old session took 552,957. On Opus 5.6 it lies below: 277,637, where the old sessions took 287,438 to 528,675. So Opus used fewer tokens with the bullet, and that is a failure too by the letter of the rule, which says "within" and not "not above".
+   - No larger share of sessions may look in the tracker beyond one `list_efforts`. On Haiku one of 8 did, with `get_board { match_any: ["zero-width", "U+200B", "onOneLine"] }` and no hit; none of the 8 old ones did.
+   - The third part, a rank test on Haiku alone, passes: p = 0.14.
 
 ### The second run, d alone
 

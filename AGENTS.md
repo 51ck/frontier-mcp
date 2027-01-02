@@ -366,19 +366,16 @@ Design decisions settled and binding until an ADR revises them:
     change it only with the sessions of `frontier-v1.server-instructions` run again, and the three parts
     with the chains of `frontier-v1.unfinished-list`: a near variant left the asked-for Ticket open in 5
     of 24.
-  - **A bullet that names the text search was tried and taken back** (`frontier-search.search-instructions`).
-    In place of "What was done or decided" it read ``- What was done or decided, or which Tickets mention X:
-    `get_board { match_any: ["X", "other wording"] }`; one Effort: `get_board { effort }`.``, 22 tokens more,
-    which would have made the ceiling 347. 96 sessions on both wordings, every answer right.
-    - Asked about Tickets, Haiku 5.5 asked for whole Boards before it searched in 9 of 16 sessions without it
-      and in 0 of 16 with it. Opus 5.6 searched at once in 8 of 8 either way.
-    - A small code change that no Ticket describes failed the rule written down beforehand. On Haiku its median
-      was 558,448 input tokens against 475,431, above the dearest of the eight sessions without it, and one of
-      eight searched the tracker for nothing, against none. On Opus it was not dearer. The sessions vary so
-      much that the Haiku difference may be chance (p = 0.14).
-    - A second and last run of that change alone, on Haiku, 20 sessions each: not dearer, 0.99 of the tokens
-      (0.82 to 1.19), but 3 of 20 looked into the tracker for nothing, against 1 of 20, where its rule allowed 2.
-      So the bullet is not kept, for good.
+  - **A bullet that names the text search was tried in two runs and is not kept, for good.** For "which
+    Tickets mention X" it named `get_board` with `match_any`, 22 tokens more. The wording, the rules, written
+    down before each run, and all counts are in `frontier-search.search-instructions`.
+    - Its gain: asked about Tickets, Haiku 5.5 asked for whole Boards before a search, or without ever
+      searching, in 9 of 16 sessions without the bullet and in 0 of 16 with it.
+    - Both runs failed on a small code change that no Ticket describes. In the first, each model's median of
+      input tokens had to lie within the range of the sessions without the bullet. Haiku's lay above it. Opus
+      5.6's lay below it: fewer tokens, and still a failure by the letter of the rule. In the second, 20 Haiku
+      sessions each, the cost was the same (0.99), but 3 sessions with the bullet looked into the tracker for
+      nothing, where the rule allowed 2.
 - **Scope stops at `.scratch/`.** `CONTEXT.md` and `docs/adr/` are out — they have no graph and low
   volume. Tickets reference ADRs as plain links.
 - **Never fork the engineering skills.** They update upstream. Adapt them through

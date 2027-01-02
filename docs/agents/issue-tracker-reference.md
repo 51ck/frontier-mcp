@@ -483,8 +483,8 @@ links. Over several Efforts it is one line with the total; `list_efforts` puts e
 count beside it as `unread=N`, and `check_tracker` without `effort` names each with its count.
 FrontierMCP opens these files only to tell that they are not Tickets, and shows nothing of them but
 the number, so its answer about that Effort may be incomplete: read them directly. A `get_board` call with
-a filter or without `effort` counts them, and what is excluded or looks like a Ticket, on one line for all
-the Efforts it read. Once the Effort
+a filter, with or without `effort`, counts them, and what is excluded or looks like a Ticket, on one
+line for all the Efforts it read. Once the Effort
 holds a Ticket, whatever its Status, nothing is said of them. The contract below lists them under
 `ignored, no diagnostic` either way: the count is not a diagnostic.
 
