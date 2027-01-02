@@ -45,6 +45,7 @@ import {
   getBoardInputSchema,
   renderBoard,
 } from './tools/get-board.ts';
+import { assertNarrowed, hasFilter, renderFound } from './tools/find-tickets.ts';
 import {
   getTicketsDescription,
   getTicketsInputSchema,
@@ -365,24 +366,23 @@ function buildServer(
       inputSchema: getBoardInputSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ effort: slug, root }) => {
+    async ({ effort: slug, root, ...filters }) => {
+      assertNarrowed(slug, filters);
       const workspace = resolveWorkspace(root, context);
       const driver = registry.forWorkspace(workspace);
       const [efforts, tickets] = await Promise.all([driver.listEfforts(), driver.listTickets()]);
 
       const effort = efforts.find(candidate => candidate.slug === slug);
-      if (effort === undefined) {
+      if (slug !== undefined && effort === undefined) {
         throw unknownEffort(slug, workspace, efforts);
       }
 
-      return {
-        content: [
-          {
-            type: 'text',
-            text: renderBoard(boardFor(effort, tickets, driver.workspaceWarnings())),
-          },
-        ],
-      };
+      const warnings = driver.workspaceWarnings();
+      const text =
+        effort === undefined || hasFilter(filters)
+          ? renderFound({ efforts, tickets, warnings }, effort, filters)
+          : renderBoard(boardFor(effort, tickets, warnings));
+      return { content: [{ type: 'text', text }] };
     },
   );
 

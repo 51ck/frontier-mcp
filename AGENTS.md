@@ -540,6 +540,7 @@ Source layout:
 | `src/workspace.ts` | Workspace resolution — the only module above the driver that reads a *served* repository, and only to locate its root. `.scratch` is a marker only as a directory; `.git` counts as a file too, so a worktree or submodule resolves to itself rather than to the repository enclosing it. `workspaceDirectory` names the directory a root reaches — `realpathSync.native`, so a symlink is followed and case folds exactly where the volume folds it, measured: the JavaScript `realpathSync` keeps the given case on a case-insensitive APFS volume — and a path that does not exist yet is its nearest existing ancestor's real path with the rest as given, so a write creating it does not move it to a second driver. |
 | `src/driver-registry.ts` | One driver per workspace directory, keyed on and built with `workspaceDirectory`'s answer, which it is handed rather than importing `node:fs`, and the `closeAll()` that shuts them. Built with the directory rather than the first spelling, so a link repointed later cannot carry a driver away from its key. A lookup, not a layer: it hands back the driver itself, so no read or write passes through it. |
 | `src/tools/` | One module per tool: its input schema, its description, and how its result renders. `workspace-line.ts`, `diagnostics.ts`, `unread.ts`, `tags.ts` and `extra.ts` are the exceptions — the single renderings of which repository a call served, shared by `list_efforts` and every write, of Diagnostics, shared by the Board, `list_efforts`, `get_tickets` and `update_ticket`, of the unread line, shared by the Board, `list_efforts` and `check_tracker`, of tags, whose input rule `create_tickets` and `update_ticket` share, and of the `extra` input with its reserved-key refusals, likewise shared. |
+| `src/tools/find-tickets.ts` | What `get_board` returns when it is narrowed: which Tickets fit, which are shown, and the lines around them. `get-board.ts` keeps the schema, the Board and the line both show. |
 | `src/server.ts` | Wires the above into an `McpServer`, and holds the `instructions` its handshake sends, chosen by the warm-up scan. |
 | `src/tracker-doc.ts` | Loads the shipped tracker reference, `docs/agents/issue-tracker-reference.md`, for the `tracker-doc` MCP resource, from beside `dist/` in the installed package rather than from the working directory. |
 | `src/index.ts` | The package's library surface. Deliberately narrow — below-seam modules are not exported. |
@@ -566,6 +567,27 @@ Rendering rules that are load-bearing, not cosmetic:
     across the edge of a section. It comes from a fresh read through the driver's own search method, and
     nothing read is cached. No call returns a whole body or section on a Board-shaped result; a wider
     excerpt is a new decision.
+- **`get_board` narrowed by a filter reads every Effort** (`frontier-v1.Tik4z0t`; the specification is the
+  answer of `frontier-search.search-capabilities`). `status` is a list, any of which fits; `kind` and
+  `triage` are one value; different arguments combine with AND. `takeable` is a filter value, exactly what
+  a Board marks `>`, and never a Status: it is in the input schema and in `src/tools/find-tickets.ts`, and
+  reaches neither the domain type nor a file. `effort` alone is the plain Board, byte-identical to the one
+  before filters, pinned in `test/find-tickets.test.ts`. Neither `effort` nor a filter is refused, naming
+  `list_efforts`: every Board at once was about 18,000 tokens here on 2027-01-02.
+  - The first line is the exact count and the filters. There is no Destination and no Spec opening. Lines
+    stand under `<slug>:`, in `list_efforts` and Board order; an Effort with none to show is left out.
+  - A line is the Board line, and on an `open` or `claimed` Ticket also `blocks=` after `blocked_by=`, its
+    `open` and `claimed` dependents as `get_tickets` shows them, ten and a count. A plain Board and
+    `list_efforts` never show it.
+  - Every unfinished Ticket is shown. Finished ones are cut at 20, only when `effort` is left out, and one
+    line counts the rest, says how many of it are unfinished and names the arguments still free.
+  - The Frontier, `blocks=` and the warnings are computed over the whole workspace before anything is
+    filtered. Kept are the workspace's own warnings and those about the Tickets shown: dangling Edges,
+    dropped blockers, `wontfix`, stale claims. They name a Ticket as a call takes it (`Names.addressOf`),
+    since two Efforts may share a bare name. `files no filter saw` counts the excluded files of the Efforts
+    read, and the unread ones by the rule of the unread line. Nothing found is a zero count, not an error.
+  - The one takeable Ticket of three Efforts costs 31 tokens against 1,164 for the three Boards, pinned in
+    `test/read-path-cost.test.ts` with the schema, which a client that defers loads on first use only.
 - **A write names the workspace it resolved; a read does not** ([T11](./.scratch/frontier-v1/issues/11-T11-should-a-mutating-call-report-the-workspace-it-r.md)).
   A Ticket's name is unique within a repository, not across repositories, so `T10 updated` is as plausible
   against the wrong repository as the right one, and it is the one result a caller cannot check from

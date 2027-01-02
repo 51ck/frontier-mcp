@@ -4,7 +4,7 @@ id: Tik4z0t
 title: One read answers what is takeable, across Efforts and filtered by kind and Triage role
 kind: build
 status: open
-triage: ready-for-agent
+triage: ready-for-human
 blocked_by: [frontier-search.tag-filter-rules]
 ---
 
@@ -31,15 +31,15 @@ Constraint: eight tools, permanently. This is an optional argument on an existin
 
 ## Done when
 
-- [ ] One call returns the takeable Tickets of every Effort in the workspace, each line saying which Effort it belongs to
-- [ ] A Board can be narrowed to the Frontier only, so resolved and dropped Tickets and their gists are not rendered
-- [ ] A Board can be narrowed by several Statuses at once, by kind and by Triage role, and the filters combine
-- [ ] A narrowed result still carries the warnings that would change whether a listed Ticket is safe to take
-- [ ] An unfiltered `get_board { effort }` is byte-identical to today's
-- [ ] The token cost of the narrowed read is measured and pinned beside the existing read-path measurements
+- [x] One call returns the takeable Tickets of every Effort in the workspace, each line saying which Effort it belongs to
+- [x] A Board can be narrowed to the Frontier only, so resolved and dropped Tickets and their gists are not rendered
+- [x] A Board can be narrowed by several Statuses at once, by kind and by Triage role, and the filters combine
+- [x] A narrowed result still carries the warnings that would change whether a listed Ticket is safe to take
+- [x] An unfiltered `get_board { effort }` is byte-identical to today's
+- [x] The token cost of the narrowed read is measured and pinned beside the existing read-path measurements
 - [ ] The `get_board` description says in its one line that it answers what is takeable across every Effort, and the tracker doc's Skill mapping gains a row for that question; the description's added tokens are measured and pinned
-- [ ] A call with neither `effort` nor a filter is refused, naming `list_efforts` and the filters
-- [ ] An `open` or `claimed` line of a narrowed result shows `blocks=` with its unfinished dependents, and a plain Board and `list_efforts` do not
+- [x] A call with neither `effort` nor a filter is refused, naming `list_efforts` and the filters
+- [x] An `open` or `claimed` line of a narrowed result shows `blocks=` with its unfinished dependents, and a plain Board and `list_efforts` do not
 
 ## Comments
 
@@ -48,6 +48,14 @@ Constraint: eight tools, permanently. This is an optional argument on an existin
 2026-11-30, orchestrator: held by an Edge to `frontier-search.tag-filter-rules`. The argument shape in this Ticket's brief (typed `status`/`kind`/`triage`) is contested by `docs/research/2026-11-24-search-request-language.md`, which proposes one query string `q`. The maintainer deferred that choice on 2026-11-30 until the research was restored and independently reviewed; the review is recorded on `tag-filter-rules`. Do not build until that Ticket resolves. Remove the Edge if the decision lands elsewhere.
 
 2027-01-02, orchestrator: the argument shape is decided, so the hold is over. Against the brief above: `status` is a list, `tags`, `match` and `match_any` join it, a call with neither `effort` nor a filter is refused, and `blocks=` shows on narrowed lines.
+
+2027-01-02, builder: built on branch `t3/build-ticket-search-in-get_board`, in the commit that carries this comment. `src/tools/find-tickets.ts` decides which Tickets fit and renders them; `get-board.ts` keeps the schema, the Board and the line both show.
+
+One criterion is unticked, because half of it is a document: the row in the tracker reference's Skill mapping belongs to `frontier-search.search-docs`. Its other half is done: the description of `get_board` says it, and its cost is pinned.
+
+- The plain results were compared with the version before: `list_efforts`, all eleven Boards, a read of four Tickets and the refusal of an unknown Effort are byte-identical on a copy of this tracker, and a test pins all three tools on a small workspace.
+- "Takeable, build, `ready-for-agent`" returned three Tickets here in one call.
+- `files no filter saw` counts unread files only in an Effort without a Ticket, which is the rule of the unread line.
 
 ## Agent Brief
 

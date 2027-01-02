@@ -363,17 +363,50 @@ describe('the cost of check_tracker', () => {
   });
 });
 
+describe('the cost of a narrowed Board', () => {
+  it('is its lines and one more, a fraction of the Boards it stands for', async () => {
+    const root = await makeMarkedWorkspace({
+      telegram: 'sobrina-telegram',
+      'ship-0-5-0': 'tag-customizer-ship-0-5-0',
+    });
+    const frontier = await connectFrontier({ cwd: root, env: {} });
+    await createNamedTelegram(frontier);
+    const boards = await Promise.all(
+      ['telegram', 'ship-0-5-0', 'telegram-named'].map(async effort =>
+        frontier.call('get_board', { effort }),
+      ),
+    );
+
+    // Measured: 31 tokens for the one takeable Ticket of three Efforts, whose
+    // three Boards are 1164.
+    const takeable = await frontier.call('get_board', { status: ['takeable'] });
+    expect(takeable.split('\n').slice(2)).toEqual([
+      'telegram-named:',
+      '> group-boot  Grammy group boot  build/open  blocks=identity-bridge,outbound-send',
+    ]);
+    expect(tokens(takeable)).toBe(31);
+    expect(tokens(boards.join(''))).toBeCloseTo(1164, -1.5);
+
+    // What the fifteen unfinished lines pay for blocks=. Measured: 116 tokens,
+    // on a breakdown where nearly every Ticket blocks another.
+    const open = await frontier.call('get_board', { status: ['open'] });
+    expect(tokens(open) - tokens(withoutBlocks(open))).toBeCloseTo(116, -1);
+  });
+});
+
 describe('the cost of telling get_board from list_efforts', () => {
   it('is one sentence in the description of get_board', async () => {
     const root = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
     const { client } = await connectFrontier({ cwd: root, env: {} });
     const entry = (await client.listTools()).tools.find(tool => tool.name === 'get_board');
 
-    // Both show the unfinished Tickets. Measured: 155 without the sentence.
+    // Both show the unfinished Tickets. Measured: 155 without the sentence, 173
+    // with it. The filters and the sentence that says what they find took the
+    // entry to 295, paid only in a session that loads the schema.
     expect(entry?.description).toMatch(
       / For what was done or decided; what to work on next is in list_efforts\.$/,
     );
-    expect(tokens(JSON.stringify(entry))).toBe(173);
+    expect(tokens(JSON.stringify(entry))).toBe(295);
   });
 });
 
