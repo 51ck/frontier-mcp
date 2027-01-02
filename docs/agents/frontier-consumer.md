@@ -25,14 +25,16 @@ A suggestion earns its place when it would move at least one goal for the next a
 2. **Name the goal.** Tag the capture with `usable`, `effective`, `fast`, and/or `token-effective`.
    Done when at least one goal is named.
 3. **Scan before filing.** Look for a Ticket that already covers this friction, in every Effort.
-   - Unfinished Tickets: `get_board { status: ["open", "claimed"] }`. Judge by the titles, and read near
-     matches with `get_tickets`.
-   - If none matches, closed ones: `get_board { status: ["resolved", "dropped"], match_any: [...] }` with
-     several short phrasings of the friction. It searches the bodies too. If one covers it, comment
-     on it, or `reopen` it when it was resolved and the friction is still there.
+   - `get_board { status: ["open", "claimed"] }` lists the unfinished Tickets. Judge by the titles, and
+     read near matches with `get_tickets`. Skip this call if `list_efforts` has just listed them all.
+   - If none matches, `get_board { match_any: [...] }` with several wordings of the friction, each a word
+     or two, and rare ones, since it shows 20 at most. It searches the bodies of all Tickets, closed ones
+     too. If one covers it, comment on it, or `reopen` it when it was resolved and the friction is still
+     there.
+   - The first call costs about 1,400 tokens on this repository, the second up to about 2,700 (2027-01-02).
    - Versions 4.5 and older refuse these calls. There, read the Board of each Effort that could hold it.
 
-   Done when you either have a matching Ticket or both calls showed none.
+   Done when you have a matching Ticket, or neither read showed one.
 4. **Land the signal.**
    - Match found → append a comment with your capture (tool, args, expectation, result, goal tags).
    - No match → `create_tickets` on `frontier-v1`: a `name` for what it covers, `kind: build`,

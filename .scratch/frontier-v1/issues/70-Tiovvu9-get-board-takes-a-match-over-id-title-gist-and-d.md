@@ -3,9 +3,10 @@ frontier: ticket
 id: Tiovvu9
 title: get_board takes match and match_any over id, title, gist and dropped reason
 kind: build
-status: open
+status: resolved
 triage: ready-for-human
 blocked_by: [Tik4z0t]
+answer_gist: get_board takes match (every text must occur) and match_any (one must), literal and case ignored, with every filter; at most 20 Tickets are shown, and a zero says what each text of match finds alone
 ---
 
 goals: fast, token-effective, effective
@@ -40,7 +41,16 @@ Summary fields miss most hits, so this never ships without `T1g1ezn`. Measured i
 - [x] With no hit, each term of `match` has its own count, and one with spaces also the count of its words apart
 - [x] Order is deterministic, Board order within each Effort; two identical calls over unchanged files return identical text
 - [x] `get_board` with no `match` is byte-identical to today's
-- [ ] An agent is told how to search: the `get_board` description names finding a Ticket by text, and the tracker doc's Skill mapping gains a row for `find a Ticket about X / check for a duplicate before filing`; the added tokens are measured and pinned
+- [x] An agent is told how to search: the `get_board` description names finding a Ticket by text, and the tracker doc's Skill mapping gains a row for `find a Ticket about X / check for a duplicate before filing`; the added tokens are measured and pinned
+
+## Answer
+
+`match` and `match_any` are lists of literal texts, looked up in the id or bare name, title, `answer_gist` and `dropped_reason`, and in the body through `T1g1ezn`, which ships with this.
+
+- Case is ignored and a run of whitespace counts as one space. No regex, fuzzy matching or ranking.
+- The first line gives the filters, the exact count, and how many Tickets needed their body. At most 20 are shown, unfinished ones first, then the exact number left out and how to narrow.
+- With no hit, each text of `match` has its own count, and one with spaces also the count of its words apart. `match_any` gets no such counts.
+- The code is `src/text-match.ts` and `src/tools/find-tickets.ts`. The tracker reference has a row for the duplicate check in its Skill mapping.
 
 ## Comments
 

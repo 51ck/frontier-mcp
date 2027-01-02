@@ -3,9 +3,10 @@ frontier: ticket
 id: Tik4z0t
 title: One read answers what is takeable, across Efforts and filtered by kind and Triage role
 kind: build
-status: open
+status: resolved
 triage: ready-for-human
 blocked_by: [frontier-search.tag-filter-rules]
+answer_gist: get_board reads every Effort when effort is left out and narrows by status (takeable included), kind and triage; narrowed lines show blocks=; a call with neither effort nor a filter is refused
 ---
 
 goals: fast, token-effective, effective
@@ -37,9 +38,18 @@ Constraint: eight tools, permanently. This is an optional argument on an existin
 - [x] A narrowed result still carries the warnings that would change whether a listed Ticket is safe to take
 - [x] An unfiltered `get_board { effort }` is byte-identical to today's
 - [x] The token cost of the narrowed read is measured and pinned beside the existing read-path measurements
-- [ ] The `get_board` description says in its one line that it answers what is takeable across every Effort, and the tracker doc's Skill mapping gains a row for that question; the description's added tokens are measured and pinned
+- [x] The `get_board` description says in its one line that it answers what is takeable across every Effort, and the tracker doc's Skill mapping gains a row for that question; the description's added tokens are measured and pinned
 - [x] A call with neither `effort` nor a filter is refused, naming `list_efforts` and the filters
 - [x] An `open` or `claimed` line of a narrowed result shows `blocks=` with its unfinished dependents, and a plain Board and `list_efforts` do not
+
+## Answer
+
+`get_board { status: ["takeable"], kind: "build", triage: "ready-for-agent" }` returns in one call the Tickets an unattended run may take, grouped by Effort.
+
+- `status` is a list of the four Statuses and `takeable`, which is a filter value and never a Status. `kind` and `triage` take one value. Filters combine by AND.
+- A narrowed result opens with the exact count and the filters, leaves out the Destination, shows `blocks=` on unfinished lines, and keeps the warnings that bear on the Tickets shown. Without `effort`, finished Tickets stop at 20 and the rest are counted.
+- A call with `effort` alone is as before. One with neither `effort` nor a filter is refused.
+- The code is `src/tools/find-tickets.ts`. The tracker reference says how to use it under "Finding Tickets", with a row in its Skill mapping.
 
 ## Comments
 

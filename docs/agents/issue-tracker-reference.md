@@ -85,8 +85,8 @@ takes keys of your choosing.
    or `triage=ready-for-human`. Where two Efforts show the same name, claim it in full: the group's
    slug, a dot and the name.
 2. `get_board` on an Effort — for what was done or decided, for its warnings, or when `list_efforts`
-   says that more than 40 Tickets are unfinished. Without an Effort, to find Tickets by Status, Triage
-   role, tag or text (see [Finding Tickets](#finding-tickets)).
+   says that more than 40 Tickets are unfinished. Without an Effort, to find Tickets by Status, kind,
+   Triage role, tag or text (see [Finding Tickets](#finding-tickets)).
 3. `get_tickets` only to read a Ticket you are not about to claim: step 4 returns the text of the one
    you claim.
 4. `update_ticket` with `claim` before starting work, `by` naming this session alone (see
@@ -103,7 +103,8 @@ takes keys of your choosing.
 | publish to the issue tracker | `create_tickets` |
 | fetch the relevant ticket | `get_tickets` |
 | what can I work on / frontier | `list_efforts` |
-| find Tickets by Status, Triage role, tag or text; check for a duplicate | `get_board` with filters (see [Finding Tickets](#finding-tickets)) |
+| which Tickets can start, by kind, Triage role or tag | `get_board` with `status: ["takeable"]` and the filter (see [Finding Tickets](#finding-tickets)) |
+| find a Ticket about X, or check for a duplicate before filing | `get_board` with `match_any`, or `match` if every text must occur |
 | claim before work | `update_ticket` with `claim` |
 | resolve with an answer | `update_ticket` with `resolve` |
 | correct what a Ticket says | `update_ticket` with `edit_text` (see [Correcting the text](#correcting-the-text)) |
@@ -141,7 +142,8 @@ get_board { status: ["takeable"], triage: "ready-for-agent" }
 ```
 
 Whether a Ticket for a problem exists already, in any Status. You do not know which words its author
-used, so give several in `match_any`; `match` would ask for all of them in one Ticket:
+used, so give several in `match_any`; `match` would ask for all of them in one Ticket. Keep each to a
+word or two: `append to notes` does not find `appends to Notes`.
 
 ```
 get_board { match_any: ["orphan", "zombie", "still running", "disconnect"] }
@@ -157,8 +159,10 @@ get_board { status: ["open", "claimed"], tags: ["hotfix"] }
 Spaces count, so `token cache` finds only the two words in that order. Any run of spaces and line breaks
 counts as one space. There are no wildcards, regular expressions, similar spellings or ranking.
 
-- Searched: the id or name, `title`, `answer_gist`, `dropped_reason` and the whole body, with its comments
-  and code. The body is read from disk on every call.
+- Searched: the id, or the bare name of a Ticket without one, `title`, `answer_gist`, `dropped_reason`
+  and the whole body, with its comments and code. The body is read from disk on every call.
+- A full name such as `auth.token-cache` is found only where a Ticket's text contains it. To read the
+  Ticket it names, use `get_tickets`.
 - One text may be in the title and another in the body. A single text must stand whole in one field or in
   one section of the body.
 - Not searched: tags, which have their own argument, other frontmatter keys, Maps, Specs, and files that
@@ -176,8 +180,8 @@ the Destination:
 - A search by text shows at most 20 Tickets. Without a text, all unfinished ones are shown, and `resolved`
   and `dropped` ones stop at 20 when `effort` is left out. One line then gives the exact number left out.
   There is no next page: add a filter.
-- `>`, `blocked_by=` and `blocks=` take the whole workspace into account, whatever you filter. The Ticket
-  warnings are only those of the Tickets shown.
+- `>`, `blocked_by=` and `blocks=` take the whole workspace into account, whatever you filter. The
+  warnings about Edges, `wontfix` and stale claims cover only the Tickets shown.
 
 **When nothing is found**, the result helps you change the call. For `match` it gives the count of each
 text alone, and for a text with spaces how many Tickets hold its words apart. For a tag that no Ticket
@@ -185,7 +189,8 @@ there carries, it names the tags in use.
 
 Before you conclude that no Ticket exists, try other words in `match_any`. Maps and Specs need a separate
 read, with `edit_map` and `edit_spec`. If a line counts excluded or unread files, no filter saw those:
-`check_tracker` lists the excluded ones and the Efforts with unread ones.
+`check_tracker` lists the excluded ones and the Efforts with unread ones. That line does not count files
+that look like Tickets but lack the marker: `list_efforts` shows them as `unmarked=N`.
 
 ### Names and references
 

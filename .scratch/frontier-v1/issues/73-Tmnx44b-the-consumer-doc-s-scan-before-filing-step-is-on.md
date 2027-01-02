@@ -3,9 +3,10 @@ frontier: ticket
 id: Tmnx44b
 title: The consumer doc's scan-before-filing step is one cross-Effort read of open Tickets
 kind: build
-status: open
+status: resolved
 triage: ready-for-agent
 blocked_by: [Tik4z0t, Tiovvu9]
+answer_gist: Step 3 reads the unfinished Tickets of every Effort (1,426 tokens here), then searches every Status with match_any (35 to 2,672); both calls stay, since the search alone missed 2 of 10
 ---
 
 goals: fast, token-effective, usable
@@ -23,7 +24,19 @@ The research doc's finding is that the duplicate check is mostly a filter, not a
 - [x] Step 3 tells the consumer to make one cross-Effort read of open Tickets, with the exact arguments
 - [x] It then names `match_any`, with several phrasings of the friction, as the follow-up for resolved and dropped Tickets, and says to comment or reopen on a hit
 - [x] It no longer names a single Effort to scan
-- [ ] The step's cost on this repository is stated, measured after `Tik4z0t` lands
+- [x] The step's cost on this repository is stated, measured after `Tik4z0t` lands
+
+## Answer
+
+Step 3 of `docs/agents/frontier-consumer.md` is two calls: `get_board { status: ["open", "claimed"] }`, then `get_board { match_any: [...] }` over every Status.
+
+Measured on 2027-01-02 on this repository at `4af2eae`, 212 Tickets of which 39 unfinished, by bytes over four, through an MCP client on the built server:
+
+- **First call:** 1,426 tokens. `list_efforts` shows the same lines while at most 40 Tickets are unfinished, so the step says to skip the call if it has just listed them all.
+- **Second call:** ten trials of four wordings each, every one for an open Ticket here, cost 35 to 2,501 tokens, median 1,046. Two more trials cost 1,993 and 2,672.
+- **Is the first call worth it:** yes. In two of the ten trials the search found nothing: `append to notes` does not occur in "appends to Notes". Both Tickets are plain to see among the titles. Shorter texts found both, so the step asks for a word or two each.
+
+The wordings were chosen by someone who had seen the titles, so they flatter the search. No model session was run.
 
 ## Comments
 
@@ -36,6 +49,8 @@ The research doc's finding is that the duplicate check is mostly a filter, not a
 Version 4.5.0, which `.agents/mcp.json` pins, refuses both calls. The step says what to do there until the pin moves.
 
 Left: run both calls against the built server, then measure the step's cost on this repository and state it.
+
+2027-01-02, documents agent: the second criterion and the brief are superseded in one point, settled by the orchestrator today. The `match_any` call searches every Status, not resolved and dropped Tickets alone, so that a duplicate visible only in an open Ticket's body is found. The criterion is ticked, and `edit_text` does not change a ticked one, so this comment holds the change.
 
 ## Agent Brief
 
