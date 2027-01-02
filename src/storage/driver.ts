@@ -12,6 +12,7 @@ import type {
   TrackerContract,
 } from '../domain.ts';
 import { onOneLine, quoted } from '../one-line.ts';
+import type { Place } from '../text-match.ts';
 
 export type { MapDocument, MapEdit, SpecDocument, TicketDraft, TicketEdit };
 
@@ -44,12 +45,24 @@ export interface HeaderDocOptions {
   readonly createEffort: boolean;
 }
 
+/** One fresh read of the workspace, and where its bodies hold the texts looked for. */
+export interface BodySearch {
+  /** As {@link StorageDriver.listEfforts} and {@link StorageDriver.listTickets} give them. */
+  readonly efforts: readonly Effort[];
+  readonly tickets: readonly TicketSummary[];
+  /** As {@link StorageDriver.workspaceWarnings} words them, but about this read and no cached one. */
+  readonly warnings: readonly string[];
+  /** Keyed by the Tickets of {@link tickets}. One whose body holds none of the texts is left out. */
+  readonly places: ReadonlyMap<TicketSummary, readonly Place[]>;
+}
+
 /**
  * The seam from ADR 0001. Every read and write reaches storage through this
  * interface, and the tool layer never touches a filesystem.
  *
  * Nothing markdown-shaped may cross it — no file paths, no frontmatter, no
- * section names. A driver is constructed already bound to its workspace (the
+ * section names, but for the `##` section of a search's {@link Place}: a body
+ * crosses as one string, and its sections are divided above the seam. A driver is constructed already bound to its workspace (the
  * markdown driver takes a directory, a SQLite driver would take a connection),
  * so no method ever takes or returns a location. The planned SQLite driver, and
  * the `md <-> db` conversion either side of it, are only writable if this holds.
@@ -156,6 +169,22 @@ export interface StorageDriver {
     readonly diagnostics: ReadonlyMap<string, readonly Diagnostic[]>;
     readonly all: readonly TicketSummary[];
   }>;
+
+  /**
+   * Where each Ticket's body holds these texts, each first place once. What a
+   * text is found in, and the excerpt, are `placesIn` of `text-match.ts`, which
+   * a driver calls or answers exactly as: a literal substring, case ignored, a
+   * whitespace run one space, never across two sections. The summary fields
+   * are the caller's to search.
+   *
+   * Every body is read for the call and none is kept or returned. The Efforts,
+   * the Tickets and the warnings come from the same read, so a title and a body
+   * are never of two moments, and a caller needs no other method beside this.
+   *
+   * Left out by a driver that cannot search, and then a call with a text is
+   * refused rather than answered from the summary fields alone.
+   */
+  searchBodies?(texts: readonly string[]): Promise<BodySearch>;
 
   /**
    * Apply an edit to one Ticket and return it as written.

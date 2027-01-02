@@ -4,9 +4,10 @@ id: Tu3qzvu
 title: Whether a search result may carry one bounded excerpt of a Ticket body
 kind: decision
 type: grilling
-status: open
+status: resolved
 triage: ready-for-human
 blocked_by: []
+answer_gist: "Amended: a text search may carry one excerpt per Ticket that needed its body, at most 160 characters of whole words, never across a section edge"
 ---
 
 ## Question
@@ -26,9 +27,20 @@ From `docs/research/2026-11-13-ticket-search.md`, sections 4 and 5:
 
 ## Done when
 
-- [ ] The rule in AGENTS.md either stands as written or is reworded to say exactly what a search result may carry and how wide
-- [ ] If amended, the bound is a number, and the read-path constraint (fresh read, nothing cached, never a whole body) is written beside it
-- [ ] The body-search Ticket's criteria are updated to match the answer
+- [x] The rule in AGENTS.md either stands as written or is reworded to say exactly what a search result may carry and how wide
+- [x] If amended, the bound is a number, and the read-path constraint (fresh read, nothing cached, never a whole body) is written beside it
+- [x] The body-search Ticket's criteria are updated to match the answer
+
+## Answer
+
+The rule is amended. The maintainer's answers of 2026-11-24 are in the comments, and on 2027-01-02 the maintainer decided that a text search always reads bodies.
+
+- An excerpt stands only on a call with `match` or `match_any`, one for each Ticket whose summary fields alone do not satisfy the search.
+- At most 160 characters, the marks for cut text included. It starts and ends at whole words; only one word longer than the limit is cut inside.
+- It never crosses the edge of a section. Its section is named, and above the first heading there is none to name.
+- The read is fresh, nothing read is cached, and no call returns a whole body or section on a Board-shaped result, except that one shorter than the limit fits its excerpt whole, which is accepted because the rule protects cost. A wider excerpt needs a new decision.
+
+Whole words were the proposal that the maintainer's question of 2026-11-24 led to. The maintainer has not confirmed that one point by itself; the build follows it.
 
 ## Comments
 

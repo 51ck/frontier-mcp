@@ -504,6 +504,14 @@ exactly that, so the number is representative rather than an artifact. The volum
 this starts to matter is ~1000 Tickets, thirty times every Ticket in this repo put together and
 forty times its largest single Effort.
 
+**A text search costs a fresh walk and the matching: 22.86ms median / 25.66ms p95 at this repo's size on
+2027-01-02**, 212 Tickets and 1129KB, beside 13.21ms / 14.87ms for a cold scan of the same files, on the
+machine above at a core index of 7ms. On its efficiency cores (`taskpolicy -b`, index 57ms) it is 139.65ms /
+248.66ms beside 79.98ms / 160.94ms. At 1000 synthesized Tickets, 3213KB, it is 80.65ms, and 565.18ms on
+the efficiency cores. Measured is the real driver's `searchBodies` alone, with no rendering, for four words
+of which 171 of the 212 bodies hold one: `pnpm run bench:scan --group=search`, n=30. It walks rather than
+reading the bodies alone, because the Tickets and their text must be of one moment.
+
 **Every number above is a floor, not a typical value**, because the machine is a fast one. What the
 scan is actually spending is CPU on parsing, not time on disk: re-run under `UV_THREADPOOL_SIZE=1`,
 which serializes every file read, and the numbers do not move (9.94ms cold at this repo's size
@@ -533,6 +541,7 @@ Source layout:
 | `src/names.ts` | How a string names a Ticket: Edge and tool-input resolution, duplicate claimants, the form a supplied Edge is stored in or refused for, and the graph nodes cycle checks walk. The Frontier, the Board, the tool lookups and the markdown driver's file lookup all resolve through it. |
 | `src/board-order.ts` | Board order, derived from the Edges on each Board, and the prefix-then-name tie-break the driver's scan also sorts by. |
 | `src/sections.ts` | How a Ticket body divides into `##` sections and which lines sit in a code fence. Above the seam because the body crosses it as one string; the `get_tickets` section read and `add_criteria`'s placement both ask it. |
+| `src/text-match.ts` | Whether a text occurs in another, as `get_board` `match` means it, and where a body holds it with the excerpt around it. Outside `src/tools/` because the driver searches bodies by it. |
 | `src/one-line.ts` | How stored text is shown on one line: `onOneLine` quotes, `proseOnOneLine` folds. Outside `src/tools/` because `names.ts`, `edges.ts` and the failures raised below the seam show the same text. |
 | `src/edges.ts` | Cycle detection over the Edge graph. Above the seam, because a cycle is a rule about the domain rather than about storage — the same reason the Status model is checked in the tool layer. |
 | `src/storage/driver.ts` | The ADR 0001 seam, its edit vocabulary, and its typed failures. A driver is the workspace cached and live, so `close()` sits here beside the reads and writes. |
@@ -540,6 +549,7 @@ Source layout:
 | `src/workspace.ts` | Workspace resolution — the only module above the driver that reads a *served* repository, and only to locate its root. `.scratch` is a marker only as a directory; `.git` counts as a file too, so a worktree or submodule resolves to itself rather than to the repository enclosing it. `workspaceDirectory` names the directory a root reaches — `realpathSync.native`, so a symlink is followed and case folds exactly where the volume folds it, measured: the JavaScript `realpathSync` keeps the given case on a case-insensitive APFS volume — and a path that does not exist yet is its nearest existing ancestor's real path with the rest as given, so a write creating it does not move it to a second driver. |
 | `src/driver-registry.ts` | One driver per workspace directory, keyed on and built with `workspaceDirectory`'s answer, which it is handed rather than importing `node:fs`, and the `closeAll()` that shuts them. Built with the directory rather than the first spelling, so a link repointed later cannot carry a driver away from its key. A lookup, not a layer: it hands back the driver itself, so no read or write passes through it. |
 | `src/tools/` | One module per tool: its input schema, its description, and how its result renders. `workspace-line.ts`, `diagnostics.ts`, `unread.ts`, `tags.ts` and `extra.ts` are the exceptions — the single renderings of which repository a call served, shared by `list_efforts` and every write, of Diagnostics, shared by the Board, `list_efforts`, `get_tickets` and `update_ticket`, of the unread line, shared by the Board, `list_efforts` and `check_tracker`, of tags, whose input rule `create_tickets` and `update_ticket` share, and of the `extra` input with its reserved-key refusals, likewise shared. |
+| `src/tools/find-tickets.ts` | What `get_board` returns when it is narrowed: which Tickets fit, which are shown, and the lines around them. `get-board.ts` keeps the schema, the Board and the line both show. |
 | `src/server.ts` | Wires the above into an `McpServer`, and holds the `instructions` its handshake sends, chosen by the warm-up scan. |
 | `src/tracker-doc.ts` | Loads the shipped tracker reference, `docs/agents/issue-tracker-reference.md`, for the `tracker-doc` MCP resource, from beside `dist/` in the installed package rather than from the working directory. |
 | `src/index.ts` | The package's library surface. Deliberately narrow — below-seam modules are not exported. |
@@ -559,8 +569,68 @@ Rendering rules that are load-bearing, not cosmetic:
   for the Tickets actually being worked. The read path is built that way and not merely rendered so:
   `listTickets` yields `TicketSummary`, so a scan parses frontmatter and keeps no prose, and the
   driver caches exactly what a Board is built from. `readTickets()` opens the named files and
-  is the only route to a body — it walks fresh rather than reading the cached scan, which is why
+  is the only route to a whole body — it walks fresh rather than reading the cached scan, which is why
   neither can serve prose another process has already rewritten.
+  - **A search result may carry one excerpt** (`frontier-v1.Tu3qzvu`): only on a call that searches
+    text, one for each Ticket that needed its body to hit, at most 160 characters of whole words, never
+    across the edge of a section. It comes from a fresh read through the driver's own search method, and
+    nothing read is cached. No call returns a whole body or section on a Board-shaped result, except that
+    one shorter than the limit fits its excerpt whole, accepted because the rule protects cost; a wider
+    excerpt is a new decision. An excerpt is `placesIn` of `src/text-match.ts`: a word is cut inside only
+    when it does not fit by itself, the `…` marks and the escapes of a control character count, and the
+    heading is left out of an excerpt from below it, since the line names the section.
+- **`get_board` narrowed by a filter reads every Effort** (`frontier-v1.Tik4z0t`; the specification is the
+  answer of `frontier-search.search-capabilities`). `status` is a list, any of which fits; `kind` and
+  `triage` are one value; `tags` is a list, every one of which the Ticket carries, compared whole with case
+  folded as a text search folds it and nothing trimmed; different arguments combine with AND. `takeable` is a filter value, exactly what
+  a Board marks `>`, and never a Status: it is in the input schema and in `src/tools/find-tickets.ts`, and
+  reaches neither the domain type nor a file. `effort` alone is the plain Board, byte-identical to the one
+  before filters, pinned in `test/find-tickets.test.ts`. Neither `effort` nor a filter is refused, naming
+  `list_efforts`: every Board at once was about 18,000 tokens here on 2027-01-02.
+  - The first line is the exact count and the filters. There is no Destination and no Spec opening. Lines
+    stand under `<slug>:`, in `list_efforts` and Board order; an Effort with none to show is left out.
+  - A line is the Board line, and on an `open` or `claimed` Ticket also `blocks=` after `blocked_by=`, its
+    `open` and `claimed` dependents as `get_tickets` shows them, ten and a count. A plain Board and
+    `list_efforts` never show it.
+  - Every unfinished Ticket is shown. Finished ones are cut at 20, only when `effort` is left out, and one
+    line counts the rest, says how many of it are unfinished and names the arguments still free.
+  - The Frontier, `blocks=` and the warnings are computed over the whole workspace before anything is
+    filtered. Kept are the workspace's own warnings and those about the Tickets shown: dangling Edges,
+    dropped blockers, `wontfix`, stale claims. They name a Ticket as a call takes it (`Names.addressOf`),
+    since two Efforts may share a bare name. `files no filter saw` counts, of the Efforts
+    read, the excluded files, the look-alikes as `unmarked`, since one can hold the text while the search
+    says zero, and the unread ones by the rule of the unread line. Nothing found is a zero count, not an error.
+  - A tag no Ticket of the Efforts read carries is named, with the tags in use there, most used first, ten
+    and a count (`frontier-search.filter-by-tag`), since an agent can only guess which tags exist.
+  - The one takeable Ticket of three Efforts costs 31 tokens against 1,164 for the three Boards. The
+    filters and what the description says of them took the tool entry from 173 tokens to 402, which
+    Claude Code loads on first use only. Both are pinned in `test/read-path-cost.test.ts`.
+- **`match` and `match_any` find a literal text** (`frontier-v1.Tiovvu9`, `frontier-v1.T1g1ezn`). Every
+  text of `match` occurs in the Ticket, and at least one of `match_any`. The rule is `src/text-match.ts`,
+  above the seam, so that a driver asks the same question: a substring, case folded character by character,
+  each whitespace run one space on both sides; no regex, fuzzy match or ranking. A space at the end of a
+  text belongs to it, and the line break or blank lines ending a section or the body satisfy it.
+  - Looked up in what a Board line opens with (the id, or the bare name of a Ticket without one, never
+    `<effort>.<name>` nor the filename of a Ticket with an id), the title, `answer_gist`, `dropped_reason`,
+    and always the body, comments and code included: most of what was looked for here stands in bodies
+    alone. Title and body count together. No text is found across two fields or two `##` sections; a
+    heading belongs to its section, so a text may run from it into the paragraph below. Tags, other keys,
+    Maps and Specs are not searched.
+  - Tickets their summary fields alone satisfy come first. Under `in the text:` stand those that needed
+    the body, each with an indented line below it: its section, and the excerpt around the body's first
+    place of a text the summary fields lack. The first line counts both.
+  - At most 20 Tickets are shown, the first group before the second, in each unfinished before finished,
+    then Board order; what is shown stands in Board order. One line counts the rest.
+  - **The body search crosses the seam as `StorageDriver.searchBodies`**, which is optional, as the package
+    exports the interface: a driver without it refuses a call with a text and is never answered from the
+    summary fields alone. It returns places, never a body, the Efforts and Tickets of the same walk,
+    and the workspace's warnings about that walk, which the whole result is built from: a call with a text
+    asks the driver for nothing else. So each file is opened once, in a workspace not scanned before too, a
+    title and a body are of one moment, and a duplicate or a linked Effort made just before the call is
+    shown with the warning that explains it. Nothing read is kept.
+  - With nothing found, each text of `match` and `match_any` alike has its own count among the Tickets that
+    every other argument lets through, one with spaces also the count of its words apart, and one line says
+    that Maps and Specs were not searched.
 - **A write names the workspace it resolved; a read does not** ([T11](./.scratch/frontier-v1/issues/11-T11-should-a-mutating-call-report-the-workspace-it-r.md)).
   A Ticket's name is unique within a repository, not across repositories, so `T10 updated` is as plausible
   against the wrong repository as the right one, and it is the one result a caller cannot check from
@@ -862,7 +932,7 @@ Rendering rules that are load-bearing, not cosmetic:
   verbatim between `check_tracker contract` markers, pinned by `test/check-tracker.test.ts`; its
   Diagnostics table is pinned to the contract's codes. A clean result is ~1350 tokens and the tool
   entry 177, against `migrate_effort`'s 181, pinned in `test/read-path-cost.test.ts`.
-- **A Board line never shows tags** — showing and filtering them belongs to `frontier-search`.
+- **A Board line never shows tags**, a narrowed one included: `get_board` filters by them, `get_tickets` shows them.
   Two tags on each of the 15 lines of the named Board would cost 81 tokens (354 to 435), pinned in
   `test/read-path-cost.test.ts`. `get_tickets` shows them in its header line as `tags=a,b`, a tag
   holding a comma, whitespace, a quote, a control character or U+2028/U+2029 JSON-quoted, with no

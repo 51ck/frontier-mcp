@@ -1,21 +1,45 @@
 import { z } from 'zod';
 
+import { KINDS, STATUSES, TRIAGE_ROLES } from '../domain.ts';
 import type { Effort, Status, TicketSummary } from '../domain.ts';
 import { boardOrder } from '../board-order.ts';
 import { frontierOf, holding } from '../frontier.ts';
 import { fullNameOf, indexNames, type Names } from '../names.ts';
 import { flat, onOneLine, onOneLineOrFlat } from '../one-line.ts';
 import { groupedDiagnostics } from './diagnostics.ts';
+import { tagsWanted } from './tags.ts';
 import { unreadLine } from './unread.ts';
 
+const texts = z
+  .array(z.string().refine(text => text.trim() !== '', 'a text must not be blank'))
+  .min(1)
+  .optional();
+
 export const getBoardInputSchema = z.strictObject({
-  effort: z.string().describe('Effort slug, as reported by list_efforts.'),
+  effort: z
+    .string()
+    .optional()
+    .describe('Effort slug, as reported by list_efforts. Optional with a filter.'),
+  status: z
+    .array(z.enum([...STATUSES, 'takeable']))
+    .min(1)
+    .optional()
+    .describe('Any of these; takeable is what is marked >.'),
+  kind: z.enum(KINDS).optional(),
+  triage: z.enum(TRIAGE_ROLES).optional(),
+  tags: tagsWanted.describe('Must carry them all. Case ignored.'),
+  match: texts.describe(
+    'Must all occur in the Ticket, body included. Literal, case ignored, e.g. ["token cache","stale"].',
+  ),
+  match_any: texts.describe('At least one must occur: several wordings of one thing.'),
   root: z.string().optional().describe('Workspace directory. Defaults to the session workspace.'),
 });
 
 export const getBoardDescription =
   "An Effort's Destination, then one line per Ticket — name, title, kind, status, Edges — with the " +
-  'Frontier marked. Never returns bodies; fetch those with get_tickets. ' +
+  'Frontier marked. Or, with filters, the Tickets that fit in every Effort: by text, as before ' +
+  'filing one, or what is takeable by kind, triage or tag. ' +
+  'Never returns bodies; fetch those with get_tickets. ' +
   'For what was done or decided; what to work on next is in list_efforts.';
 
 export interface Board {
@@ -90,18 +114,22 @@ export function renderBoard(board: Board): string {
   return lines.join('\n');
 }
 
-/** Tickets as a Board lists them, `>` on the takeable ones. */
+/**
+ * Tickets as a Board lists them, `>` on the takeable ones. `blocks` adds what an
+ * unfinished Ticket holds up, which a Board itself does not show.
+ */
 export function ticketLines(
   tickets: readonly TicketSummary[],
   { frontier, names }: Pick<Board, 'frontier' | 'names'>,
+  { blocks = false }: { readonly blocks?: boolean } = {},
 ): string[] {
   return tickets.map(ticket => {
-    const line = renderLine(ticket, names);
+    const line = renderLine(ticket, names, blocks);
     return frontier.has(ticket) ? `> ${line}` : line;
   });
 }
 
-function appendWarnings(lines: string[], warnings: readonly string[]): void {
+export function appendWarnings(lines: string[], warnings: readonly string[]): void {
   if (warnings.length > 0) lines.push('', 'warnings:', ...warnings.map(entry => `  ${entry}`));
 }
 
@@ -126,12 +154,17 @@ function isStaleClaim(ticket: TicketSummary): boolean {
   return Date.now() - taken > STALE_AFTER_HOURS * 60 * 60 * 1000;
 }
 
-/** The Board's warning for one Effort's stale claims: one line, or none. */
-export function staleClaims(tickets: readonly TicketSummary[]): string[] {
+/** How a warning names a Ticket: bare on a Board, which is one Effort's. */
+type Label = (ticket: TicketSummary) => string;
+
+const bareName: Label = ticket => ticket.name;
+
+/** The Board's warning for stale claims: one line, or none. */
+export function staleClaims(tickets: readonly TicketSummary[], label: Label = bareName): string[] {
   const stale = new Set(
     tickets
       .filter(isStaleClaim)
-      .map(ticket => `${onOneLine(ticket.name)} (${onOneLine(ticket.claimedBy ?? '?')})`),
+      .map(ticket => `${onOneLine(label(ticket))} (${onOneLine(ticket.claimedBy ?? '?')})`),
   );
   if (stale.size === 0) return [];
   return [
@@ -156,26 +189,33 @@ export function cell(prose: string): string {
   return onOneLine(flat(prose));
 }
 
+export function isUnfinished({ status }: TicketSummary): boolean {
+  return status === 'open' || status === 'claimed';
+}
+
 /**
  * An unfinished Ticket shows only the Edges that still hold it: agents were
  * measured to read a satisfied one as a block, against the `>` beside it. A
  * finished one shows them all, being a record.
  */
 function shownEdges(ticket: TicketSummary, names: Names): readonly string[] {
-  if (ticket.status !== 'open' && ticket.status !== 'claimed') {
+  if (!isUnfinished(ticket)) {
     return ticket.blockedBy.map(edge => renderEdge(edge, ticket, names));
   }
   return holding(ticket, names).map(hold => shownEdge(hold.edge, hold.claimants, ticket.effort));
 }
 
-function renderLine(ticket: TicketSummary, names: Names): string {
+function renderLine(ticket: TicketSummary, names: Names, blocks: boolean): string {
   const edges = shownEdges(ticket, names);
+  const waiting =
+    blocks && isUnfinished(ticket) ? names.dependents(ticket).filter(isUnfinished) : [];
   const parts = [
     onOneLine(ticket.name),
     cell(ticket.title),
     `${ticket.kind}/${ticket.status}`,
     ticket.triage === undefined ? undefined : `triage=${ticket.triage}`,
     edges.length > 0 ? `blocked_by=${edges.join(',')}` : undefined,
+    waiting.length > 0 ? `blocks=${renderNamedFrom(waiting, ticket.effort, ',')}` : undefined,
     ticket.answerGist === undefined ? undefined : `gist=${cell(ticket.answerGist)}`,
     ticket.droppedReason === undefined ? undefined : `dropped=${cell(ticket.droppedReason)}`,
     ticket.claimedBy === undefined ? undefined : `claimed_by=${onOneLineOrFlat(ticket.claimedBy)}`,
@@ -245,32 +285,37 @@ const LIFECYCLE_FIELDS: readonly (readonly [
 ];
 
 /**
- * Broken Edges surface here rather than through a separate validation tool,
- * because a validation tool nobody calls is a validator that does not exist.
+ * What would change whether one of these Tickets is safe to take. Broken Edges
+ * surface here rather than through a separate validation tool, because a
+ * validation tool nobody calls is a validator that does not exist.
  *
  * Every warning is grouped, never itemized per Ticket or per file. A warnings
  * block longer than the Board it annotates would undo the saving the Board
  * exists to deliver.
  */
-function collectWarnings(board: Board): string[] {
-  const warnings: string[] = [...board.workspaceWarnings];
+export function ticketWarnings(
+  tickets: readonly TicketSummary[],
+  names: Names,
+  label: Label = bareName,
+): string[] {
+  const warnings: string[] = [];
   const dangling = new Set<string>();
   const orphaned = new Set<string>();
   const declined = new Set<string>();
 
-  for (const ticket of board.tickets) {
+  for (const ticket of tickets) {
     for (const edge of ticket.blockedBy) {
-      const [blocker] = board.names.edge(edge, ticket.effort);
+      const [blocker] = names.edge(edge, ticket.effort);
 
       if (blocker === undefined) dangling.add(onOneLine(edge));
-      else if (blocker.status === 'dropped') orphaned.add(onOneLine(ticket.name));
+      else if (blocker.status === 'dropped') orphaned.add(onOneLine(label(ticket)));
     }
 
     // Still takeable as far as the graph is concerned — a Triage role never
     // moves the Frontier — but somebody has declined it, which is worth saying
     // before an agent picks it up.
     if (ticket.status === 'open' && ticket.triage === 'wontfix') {
-      declined.add(onOneLine(ticket.name));
+      declined.add(onOneLine(label(ticket)));
     }
   }
 
@@ -292,7 +337,13 @@ function collectWarnings(board: Board): string[] {
         [...declined].toSorted().join(' '),
     );
   }
-  warnings.push(...staleClaims(board.tickets));
+  warnings.push(...staleClaims(tickets, label));
+
+  return warnings;
+}
+
+function collectWarnings(board: Board): string[] {
+  const warnings = [...board.workspaceWarnings, ...ticketWarnings(board.tickets, board.names)];
 
   const unimported = board.tickets.filter(ticket => ticket.hasUnimportedKeys);
   if (unimported.length > 0) {

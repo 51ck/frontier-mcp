@@ -3,9 +3,10 @@ frontier: ticket
 title: Which search and retrieval capabilities Frontier agent workflows actually need
 kind: decision
 type: research
-status: open
+status: resolved
 triage: ready-for-human
 blocked_by: []
+answer_gist: get_board gains optional status, kind, triage, tags, match and match_any over every Effort; text search always reads bodies; narrowed lines show blocks=
 ---
 
 ## Context
@@ -49,11 +50,57 @@ is built from it directly.
 ## Acceptance criteria
 
 - [x] A dated research document in `docs/research/` names this Ticket and lists the capabilities with evidence from real workflows
-- [ ] Each capability is marked must-have or optional, with a real query and its result
+- [x] Each capability is marked must-have or optional, with a real query and its result
 - [x] The dependents requirement is checked against what `get_tickets` and `get_board` return today
-- [ ] Tool boundaries and token costs are stated
-- [ ] Proposed Tickets or changes to existing ones are listed, none created without the maintainer
-- [ ] The maintainer has decided which capabilities are in
+- [x] Tool boundaries and token costs are stated
+- [x] Proposed Tickets or changes to existing ones are listed, none created without the maintainer
+- [x] The maintainer has decided which capabilities are in
+
+## Answer
+
+Decided by the maintainer on 2027-01-02. This is the one specification of search. Where the text or the brief of `Tik4z0t`, `Tiovvu9`, `T1g1ezn`, `filter-by-tag` or `Tmnx44b` says otherwise, this holds. Points marked (build) are the orchestrator's detail within the decision, and a builder who finds one wrong says so.
+
+**Arguments of `get_board`, all optional**
+
+- `effort`: one Effort. Left out, every Effort in the workspace.
+- `status`: a list of `open`, `claimed`, `resolved`, `dropped`, `takeable`; a Ticket fits when one of them does. `takeable` is exactly what a Board marks `>`. It is a filter value and never a Status: it reaches neither the domain type nor a file.
+- `kind`, `triage`: one value each.
+- `tags`: a list. The Ticket carries every one, compared whole, case ignored.
+- `match`: a list of texts. Every one occurs in the Ticket.
+- `match_any`: a list of texts. At least one occurs in the Ticket.
+- Different arguments combine with AND, `match` with `match_any` included. An empty list, a blank entry and a bare string in place of a list are refused.
+- With neither `effort` nor a filter the call is refused, and the message names `list_efforts` and the filters: every Board at once is about 18,000 tokens.
+- With `effort` alone the result is byte-identical to the one before.
+
+**What a text matches**
+
+- A literal, case-insensitive substring; spaces belong to it. Each run of whitespace, line breaks included, counts as one space on both sides. No regex, fuzzy matching or ranking.
+- It is looked up in the id or name, title, `answer_gist`, `dropped_reason`, and always in the body, comments and code included. The title and the body count together: one term may be in the one and another in the other. One term never spans two fields or two sections. (build)
+- The id or name is what a Board line opens with: the id, or for a Ticket without one its bare name. Not the full `<effort>.<name>`, because then a word of an Effort's slug would hit every Ticket in it, and not the filename of a Ticket that has an id.
+- A heading line belongs to its own section for matching, as a `get_tickets` section read returns it. So a text may run from the heading into the paragraph below, and never across the next `##` heading.
+- Tags, other frontmatter keys, Maps and Specs are not searched. (build)
+- Bodies are read fresh on every call, and nothing read is kept.
+
+**A narrowed result**, meaning any call with a filter or without `effort`
+
+- The opening line gives the exact count and the filters. With text it also gives how many hit on id, name, title, gist or reason alone and how many needed the body.
+- No Destination and no Spec opening. Lines are grouped under `<slug>:`, in `list_efforts` order and Board order, and an Effort with nothing to show is left out.
+- A line is the Board line, `>` included, and for an `open` or `claimed` Ticket also `blocks=` after `blocked_by=`: its `open` and `claimed` dependents as `get_tickets` shows them, ten and then a count, absent when there are none. A plain Board and `list_efforts` do not show it.
+- With text there are two groups: first the Tickets whose summary fields alone satisfy the whole search, then, under `in the text:`, those that needed the body. Each of the second has one indented line below it: its section when it has one, and the excerpt `Tu3qzvu` allows, around the first place in the body of a term its summary fields lack.
+- With text, 20 Tickets at most are shown, then one line with the exact number left out, how many of those are unfinished, and how to narrow. Places go to the first group before the second, and in each to unfinished Tickets before finished ones, then by Board order. (build)
+- Without text every unfinished Ticket is shown. Finished ones are cut at 20, with the same line, only when `effort` is left out. (build)
+- The Frontier, `blocks=` and warnings are computed over the whole workspace before anything is filtered.
+- Warnings kept: the workspace's own, and dangling Edges, dropped blockers, `wontfix` and stale claims of the Tickets shown. One more line, only when it applies, counts the files of the Efforts read that no filter saw: the excluded ones, the unmarked look-alikes, which `list_efforts` names `unmarked`, because such a file can hold the text while the search says zero, and the unread ones, those only while their Effort holds no Ticket, because beside Tickets they are notes.
+
+**Nothing found is an answer, not an error**
+
+- With text, every term given, in `match` and in `match_any` alike, with its own count under the filters that are not text, and for a term with spaces also how many Tickets hold its words apart.
+- With text, a word that Maps and Specs were not searched.
+- A given tag that no Ticket of the Efforts read carries is named, with the tags in use there, most used first, ten and then a count, or that there are none.
+
+**Across the seam** the body search is one optional method of `StorageDriver`: the exported interface is implemented by others, so without it a call with text is refused, and never answered from the summary fields alone. It returns excerpts and sections, never a body.
+
+**Tool boundary:** all of this is `get_board`. Eight tools stay eight, and `list_efforts` and `get_tickets` do not change. The server's instructions do not mention search; their wording is measured, so that is `frontier-search.search-instructions`.
 
 ## Comments
 
@@ -105,3 +152,11 @@ Still unrecorded: the maintainer's 2026-11-24 answers on `Tu3qzvu` exist only in
 5. Whether a Board line also shows what the Ticket blocks. Recommended: no, `get_tickets` shows it already.
 
 2027-01-02: the answers that the comment of 2026-11-30 calls unrecorded stand on `Tu3qzvu` since today.
+
+2027-01-02, orchestrator: before the maintainer decided, two researchers who did not know of each other, on Opus 5.6 and GPT Astra 6.3, judged the five recommendations above at `66474b2` (210 Tickets, 41 unfinished). They ran no model sessions. The orchestrator recounted the hit counts below with a script of its own, and all agreed.
+
+- **Recommendations 1, 2 and 4:** both agreed, with changes that are in the answer.
+- **Recommendation 3 changed.** `disconnect`, `orphan`, `zombie`, `exit`: 0 Tickets hold all four, 24 hold any. An agent looking for a duplicate does not know the wording, and a zero makes it file one. Astra asked for an any-of argument at once, Opus for counts of each term on a zero now and any-of later. Both are in. `worktree` and `claim`: 18 hold both, 108 either.
+- **Recommendation 5 changed.** It went against the requirement under "Given" above. Astra wanted dependents on every narrowed result, Opus on `takeable` alone. Cost on the 28 takeable lines: 28 tokens naming unfinished dependents, 56 naming all with full names. Whether an agent misreads the field is not tested.
+- **Schema cost**, by registering candidates: 173 tokens today, 344 to 373 with the arguments, 266 to 273 as one string `q`.
+- **Left out, and additive later:** an offset for paging, excluding a tag, any-of for tags, a title-only search, text search in Maps and Specs.

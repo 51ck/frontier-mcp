@@ -7,7 +7,13 @@ import type {
   UnimportedFrontmatter,
 } from '../../domain.ts';
 import { STATUSES } from '../../domain.ts';
-import { fenceText, readerKey, splitFrontmatter, withoutOuterBlankLines } from './frontmatter.ts';
+import {
+  fenceBounds,
+  fenceText,
+  readerKey,
+  splitFrontmatter,
+  withoutOuterBlankLines,
+} from './frontmatter.ts';
 import { FIELDS, MARKER_KEY, SCHEMA_KEYS } from './schema.ts';
 
 /**
@@ -256,7 +262,12 @@ function found(value: unknown): string {
  * ever read, and a Ticket always has a fence.
  */
 export function ticketBody(contents: string): string {
-  return withoutOuterBlankLines(splitFrontmatter(contents).body);
+  return withoutOuterBlankLines(belowFence(contents));
+}
+
+/** {@link ticketBody} with the blank lines around it, which a search takes for the spaces they are. */
+export function belowFence(contents: string): string {
+  return contents.slice(fenceBounds(contents)?.bodyStart ?? 0);
 }
 
 /**

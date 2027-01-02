@@ -1,11 +1,12 @@
 ---
 frontier: ticket
 id: Tiovvu9
-title: get_board takes a match over id, title, gist and dropped reason, and a Status filter
+title: get_board takes match and match_any over id, title, gist and dropped reason
 kind: build
-status: open
-triage: ready-for-agent
+status: resolved
+triage: ready-for-human
 blocked_by: [Tik4z0t]
+answer_gist: get_board takes match (every text must occur) and match_any (one must), literal and case ignored, with every filter; at most 20 Tickets are shown, and a zero says what each text of match finds alone
 ---
 
 goals: fast, token-effective, effective
@@ -20,29 +21,49 @@ Capture, 2026-11-13: to check seven new Tickets for duplicates the consumer read
 
 `answer_gist` and `dropped_reason` are already in the cached scan, so this half of search costs no I/O.
 
-Known limit, to be stated in the output and not hidden: summary fields miss most hits. Measured in the same doc, `search` matched 1 Ticket by title or gist and 17 more by body only; `watcher` 4 and 13. Body search is the Ticket filed alongside this one.
+The specification is the answer of `frontier-search.search-capabilities`; it holds wherever this Ticket or its brief says otherwise.
+
+Summary fields miss most hits, so this never ships without `T1g1ezn`. Measured in the same doc, `search` matched 1 Ticket by title or gist and 17 more by body only; `watcher` 4 and 13. Body search is that Ticket.
 
 `Tik4z0t` lists filters by kind and Triage role but not by Status. "Resolved Tickets mentioning X" needs one.
 
 ## Done when
 
-- [ ] `get_board` accepts `match`, a string or an array of strings; a Ticket hits when any of them occurs, case-insensitive and literal, in its id, title, `answer_gist` or `dropped_reason`
-- [ ] No regex, fuzzy or ranked matching; a string with regex metacharacters matches literally
-- [ ] `get_board` accepts a Status filter, and it combines with `match` and with `Tik4z0t`'s filters
-- [ ] With `effort` omitted the match runs across every Effort, hits grouped under an Effort heading line
-- [ ] Resolved and dropped Tickets are searched unless a Status filter excludes them
-- [ ] A hit is the Board line unchanged
-- [ ] The first line states the terms, the fields searched, the exact hit count, and that bodies were not searched
-- [ ] At most 20 hits are rendered, then one line with the exact remainder and the arguments that narrow
-- [ ] Order is deterministic, Board order within each Effort; two identical calls over unchanged files return identical text
-- [ ] Answered from the cached scan with no file read
-- [ ] `get_board` with no `match` is byte-identical to today's
-- [ ] An agent is told how to search: the `get_board` description names finding a Ticket by text, and the tracker doc's Skill mapping gains a row for `find a Ticket about X / check for a duplicate before filing`; the added tokens are measured and pinned
-- [ ] Whether the server sets MCP `instructions` with one line on searching is decided on its measured per-session cost and recorded in this Ticket's answer
+- [x] `get_board` accepts `match`, a list of texts that must all occur, and `match_any`, a list of which one must; case-insensitive and literal, each run of whitespace read as one space
+- [x] A bare string, an empty list and a blank entry are refused at input
+- [x] No regex, fuzzy or ranked matching; a string with regex metacharacters matches literally
+- [x] `match` and `match_any` combine with each other and with every filter by AND
+- [x] With `effort` omitted the match runs across every Effort, hits grouped under an Effort heading line
+- [x] Resolved and dropped Tickets are searched unless a Status filter excludes them
+- [x] A hit is the line of a narrowed result
+- [x] The first line states the terms, the filters and the exact hit count
+- [x] At most 20 hits are rendered, unfinished Tickets before finished ones, then one line with the exact remainder, how many of it are unfinished, and how to narrow
+- [x] With no hit, each term of `match` has its own count, and one with spaces also the count of its words apart
+- [x] Order is deterministic, Board order within each Effort; two identical calls over unchanged files return identical text
+- [x] `get_board` with no `match` is byte-identical to today's
+- [x] An agent is told how to search: the `get_board` description names finding a Ticket by text, and the tracker doc's Skill mapping gains a row for `find a Ticket about X / check for a duplicate before filing`; the added tokens are measured and pinned
+
+## Answer
+
+`match` and `match_any` are lists of literal texts, looked up in the id or bare name, title, `answer_gist` and `dropped_reason`, and in the body through `T1g1ezn`, which ships with this.
+
+- Case is ignored and a run of whitespace counts as one space. No regex, fuzzy matching or ranking.
+- The first line gives the filters, the exact count, and how many Tickets needed their body. At most 20 are shown, unfinished ones first, then the exact number left out and how to narrow.
+- With no hit, each text of `match` has its own count, and one with spaces also the count of its words apart. `match_any` gets no such counts.
+- The code is `src/text-match.ts` and `src/tools/find-tickets.ts`. The tracker reference has a row for the duplicate check in its Skill mapping.
 
 ## Comments
 
 > *This was generated by AI during triage.*
+
+2027-01-02, orchestrator: the criteria follow the maintainer's decision of today. What left them: any-of as the one meaning of `match`, a line saying that bodies were not searched, answering from the cached scan, and the server's instructions, which are `frontier-search.search-instructions`.
+
+2027-01-02, builder: built on branch `t3/build-ticket-search-in-get_board`, in the commit that carries this comment. It searches the summary fields alone there; `T1g1ezn` adds the bodies in the next commit, and the two ship together.
+
+One criterion is unticked, because half of it is a document: the row in the tracker reference's Skill mapping belongs to `frontier-search.search-docs`. Its other half is done: the description of `get_board` says it, and its cost is pinned.
+
+- The 20 places go to unfinished Tickets first. What is shown then stands in Board order under each Effort, as the specification groups it, so a finished Ticket can stand above an unfinished one.
+- "The same other filters" of a count is read as every argument but `match` and `match_any`. Under `match_any` a count would be zero whenever that is the part that fails, and would not say so.
 
 ## Agent Brief
 

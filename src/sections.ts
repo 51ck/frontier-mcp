@@ -76,19 +76,28 @@ export interface BodySection {
 
 /** Every `##` section of a body, in file order. Text above the first heading is in none. */
 export function sectionsOf(body: string): readonly BodySection[] {
-  const lines = body.split('\n');
+  return partsOf(body).flatMap(({ heading, text }) =>
+    heading === undefined ? [] : [{ heading, text: text.trimEnd() }],
+  );
+}
+
+/**
+ * The whole body in parts: the text above the first `##` heading, which has no
+ * heading, then each section. Put together they are the body, blank lines included.
+ */
+export function partsOf(
+  body: string,
+): readonly { readonly heading: string | undefined; readonly text: string }[] {
+  const lines = body.split(/(?<=\n)/);
   const starts = sectionStarts(lines);
-  const sections: BodySection[] = [];
-  for (let index = 0; index < lines.length; index += 1) {
-    if (starts[index] !== true) continue;
-    let end = index + 1;
-    while (end < lines.length && starts[end] !== true) end += 1;
-    sections.push({
-      heading: headingOf(lines[index] ?? ''),
-      text: lines.slice(index, end).join('\n').trimEnd(),
-    });
-  }
-  return sections;
+  const heads = lines.flatMap((_, index) => (starts[index] === true ? [index] : []));
+  return [
+    { heading: undefined, text: lines.slice(0, heads[0]).join('') },
+    ...heads.map((head, index) => ({
+      heading: headingOf(lines[head] ?? ''),
+      text: lines.slice(head, heads[index + 1]).join(''),
+    })),
+  ];
 }
 
 /** CommonMark's heading text: a closing `#` run counts only after whitespace, so `C#` keeps its `#`. */

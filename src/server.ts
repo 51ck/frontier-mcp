@@ -46,6 +46,13 @@ import {
   renderBoard,
 } from './tools/get-board.ts';
 import {
+  assertNarrowed,
+  hasFilter,
+  renderFound,
+  textsOf,
+  type Workspace,
+} from './tools/find-tickets.ts';
+import {
   getTicketsDescription,
   getTicketsInputSchema,
   renderExcluded,
@@ -221,6 +228,13 @@ function unknownEffort(
   );
 }
 
+/** The workspace as the driver holds it, for a call that looks nothing up in a body. */
+async function listedWorkspace(driver: StorageDriver): Promise<Workspace> {
+  const [efforts, tickets] = await Promise.all([driver.listEfforts(), driver.listTickets()]);
+  // Asked last: they are about the scan the two lists were read from.
+  return { efforts, tickets, warnings: driver.workspaceWarnings(), places: undefined };
+}
+
 /** What `get_tickets` returns for these names, and the read it was rendered from. */
 async function readText(
   driver: StorageDriver,
@@ -365,24 +379,33 @@ function buildServer(
       inputSchema: getBoardInputSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ effort: slug, root }) => {
+    async ({ effort: slug, root, ...filters }) => {
+      assertNarrowed(slug, filters);
       const workspace = resolveWorkspace(root, context);
       const driver = registry.forWorkspace(workspace);
-      const [efforts, tickets] = await Promise.all([driver.listEfforts(), driver.listTickets()]);
+      const texts = textsOf(filters);
+      if (texts.length > 0 && driver.searchBodies === undefined) {
+        throw new Error(
+          'Nothing was searched: the storage driver of this server cannot look a text up in ' +
+            'the bodies of Tickets. Leave out match and match_any.',
+        );
+      }
+      // One read either way: a search answers from its own, which the cached scan may lag behind.
+      const read =
+        (texts.length > 0 ? await driver.searchBodies?.(texts) : undefined) ??
+        (await listedWorkspace(driver));
+      const { efforts, tickets, warnings } = read;
 
       const effort = efforts.find(candidate => candidate.slug === slug);
-      if (effort === undefined) {
+      if (slug !== undefined && effort === undefined) {
         throw unknownEffort(slug, workspace, efforts);
       }
 
-      return {
-        content: [
-          {
-            type: 'text',
-            text: renderBoard(boardFor(effort, tickets, driver.workspaceWarnings())),
-          },
-        ],
-      };
+      const text =
+        effort === undefined || hasFilter(filters)
+          ? renderFound(read, effort, filters)
+          : renderBoard(boardFor(effort, tickets, warnings));
+      return { content: [{ type: 'text', text }] };
     },
   );
 
