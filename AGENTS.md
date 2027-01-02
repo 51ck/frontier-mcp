@@ -376,6 +376,9 @@ Design decisions settled and binding until an ADR revises them:
       was 558,448 input tokens against 475,431, above the dearest of the eight sessions without it, and one of
       eight searched the tracker for nothing, against none. On Opus it was not dearer. The sessions vary so
       much that the Haiku difference may be chance (p = 0.14).
+    - A second and last run of that change alone, on Haiku, 20 sessions each: not dearer, 0.99 of the tokens
+      (0.82 to 1.19), but 3 of 20 looked into the tracker for nothing, against 1 of 20, where its rule allowed 2.
+      So the bullet is not kept, for good.
 - **Scope stops at `.scratch/`.** `CONTEXT.md` and `docs/adr/` are out — they have no graph and low
   volume. Tickets reference ADRs as plain links.
 - **Never fork the engineering skills.** They update upstream. Adapt them through

@@ -5,7 +5,7 @@ kind: build
 status: resolved
 triage: ready-for-agent
 blocked_by: [T1g1ezn, filter-by-tag]
-answer_gist: "The instructions stay as they are: a bullet naming match_any stopped Haiku 5.5 from reading whole Boards first (0 of 16 against 9 of 16), but the small code change without a Ticket failed the cost rule written beforehand"
+answer_gist: "The instructions stay as they are, for good: a bullet naming match_any stopped Haiku 5.5 from reading whole Boards first (0 of 16 against 9 of 16), but it failed the rule on a small code change without a Ticket twice, first on cost, then on needless look-ups (3 of 20, 2 allowed)"
 ---
 
 ## Problem
@@ -23,7 +23,10 @@ The instructions stand at their token ceiling, and their wording was measured in
 
 ## Answer
 
-**The instructions stay as they are.** The bullet that names the search did what it was for, and it failed the third of three conditions written down before the first session: a small code change that no Ticket describes must not get dearer.
+**The instructions stay as they are, for good.** The bullet that names the search did what it was for, and it failed the conditions on a small code change that no Ticket describes, in two runs. Each run had its rule written down before its first session.
+
+- First run, 2027-01-02: that change was dearer on Haiku 5.5. Not kept. This is the verdict described under "The three conditions".
+- Second run, the same day, on that change alone, because eight sessions a build left the cost in doubt: not dearer, but 3 of 20 sessions looked into the tracker for nothing, where the rule allowed 2. Not kept. It was agreed beforehand that no third run follows.
 
 The wording tried, in place of ``What was done or decided: `get_board { effort }`.`` and only where a Ticket is unfinished:
 
@@ -33,6 +36,8 @@ It costs 22 tokens by bytes over four, 347 in place of 325. The code, the pins a
 
 ### The three conditions
 
+The first run:
+
 1. Haiku 5.5 asks for whole Boards first in fewer sessions on a and b together, one-sided Fisher p at most 0.05. **Holds:** 9 of 16 without the bullet, 0 of 16 with it, p = 0.0004.
 2. No cell has more wrong answers. **Holds:** all 96 are right.
 3. Task d is not dearer. **Fails**, on Haiku, in two of its parts:
@@ -40,9 +45,24 @@ It costs 22 tokens by bytes over four, 347 in place of 325. The code, the pins a
    - No larger share of sessions may look in the tracker beyond one `list_efforts`. One of 8 did, with `get_board { match_any: ["zero-width", "U+200B", "onOneLine"] }` and no hit; none of the 8 old ones did.
    - The third part, a rank test, passes: p = 0.14. On Opus 5.6 d was not dearer.
 
+### The second run, d alone
+
+Haiku 5.5, 20 fresh sessions a build, in turn, judged without the earlier 16. None lost, $0.61. A session could take 25 minutes instead of 10; none took more than 5.
+
+| Condition for keeping the bullet | Old | New | |
+| --- | --- | --- | --- |
+| Mean of input tokens, new at most 1.05 times old | 529,849 | 523,085 | 0.99, holds |
+| Median of input tokens, new at most 1.05 times old | 497,140 | 465,389 | 0.94, holds |
+| New sessions that look into the tracker needlessly, at most 2 | 1 of 20 | 3 of 20 | **fails** |
+| No more wrong answers | 0 | 0 | holds |
+
+The ratio of the means has a 95% interval of 0.82 to 1.19 (bootstrap). Requests, median: 11.5 old, 10.5 new.
+
+A needless look-up was defined beforehand as a tracker call other than one `list_efforts`, or a read or search aimed at `.scratch/`. Two of the three new ones are a `get_board` with `match_any`, the call the bullet names, 11 hits each. The third opened the file of `raw-text-lines` after a `grep` over the repository had named it, and the one old session did the same, so the bullet need not be the cause of that one. It counts all the same, as the definition says. In both runs together, 3 of 28 sessions with the bullet called the search on d, and none of 28 without it.
+
 ### The counts
 
-Old is the build without the bullet: the sessions of the first stage and 16 more on Haiku. Tasks, prompts and method are those of the first stage, in the comment below. 64 new sessions, the two builds in turn, none lost, $5.19.
+The first run. Old is the build without the bullet: the sessions of the first stage and 16 more on Haiku. Tasks, prompts and method are those of the first stage, in the comment below. 64 new sessions, the two builds in turn, none lost, $5.19.
 
 | Task | Model | Bullet | Right | Searched by text | Whole Boards first | Requests, median | Input tokens, median (range, thousands) | Output, median |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -65,7 +85,7 @@ Old is the build without the bullet: the sessions of the first stage and 16 more
 
 ### What the sessions on d show
 
-All 24 were read call by call. The requests that make the new Haiku sessions longer are spent on the code: reading and editing `test/one-line.test.ts`, running the suite, comparing with a clean tree. The one search took one request of eleven, and that session, at 415,272 tokens, was below the median of both builds. So the sessions do not show that the bullet made the others longer, and eight a build are too few to exclude it.
+All 24 of the first run were read call by call. The requests that make the new Haiku sessions longer are spent on the code: reading and editing `test/one-line.test.ts`, running the suite, comparing with a clean tree. The one search took one request of eleven, and that session, at 415,272 tokens, was below the median of both builds. The second run agrees: the higher cost did not come back.
 
 ### Besides the conditions
 
@@ -74,7 +94,6 @@ All 24 were read call by call. The requests that make the new Haiku sessions lon
 
 ### Not settled
 
-- Whether d gets dearer on Haiku. More sessions of d alone on both builds would tell; that needs a new rule written first, not a second reading of this one.
 - What the bullet adds to a session's first request in Claude Code. It was not measured, since the bullet is not kept.
 - The points under "Not known" in the comment below stand.
 
