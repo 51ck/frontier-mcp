@@ -368,6 +368,7 @@ async function protocolShutdownCheck(checkTemporary, node) {
     'get_tickets',
     'list_efforts',
     'check_tracker',
+    'edit_spec',
     'spec',
     'update_ticket',
   ];

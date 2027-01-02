@@ -326,7 +326,9 @@ three mutation points: the answer, the comment log, and the acceptance checkboxe
 
 Eight tools. The count is a design constraint, not an outcome: every tool schema is permanent context
 in every session, except where the client defers it until its first use, and a 24-tool surface would
-cost several thousand tokens against a project whose entire purpose is token cost.
+cost several thousand tokens against a project whose entire purpose is token cost. Until the next major
+`tools/list` shows a ninth entry: `spec`, the deprecated old name of `edit_spec`, by an exception of the
+maintainer that is no leave for another.
 
 | Tool | Contract |
 | --- | --- |
@@ -336,10 +338,10 @@ cost several thousand tokens against a project whose entire purpose is token cos
 | `create_tickets` | A whole set in one call, all written or none. The caller gives each Ticket its `name`, and Edges may name a sibling from the same call. This removes wayfinder's mandated create-then-wire second pass. |
 | `update_ticket` | One mutator taking any of status, triage, claim, answer, comment, criteria, title, Edges, or a correction of the prose above the Answer and the comment log. Claiming is compare-and-set and fails if another holder exists. Content is stored verbatim — nothing is injected, including `/triage`'s mandatory comment disclaimer, which is the skill's business to write. |
 | `edit_map` | A section operation on a Map: set Destination, set Notes, add or graduate a fog patch, rule something out of scope. |
-| `spec` | Get or put a Spec as a whole document. |
+| `edit_spec` | Get or put a Spec as a whole document. |
 | `check_tracker` | The Ticket frontmatter schema, the versioned layout contract, a valid example Ticket, and every diagnostic in the workspace or one Effort, itemized. Read-only. |
 
-`create_tickets`, `spec`, and `edit_map` will create an Effort that does not exist, but only when the
+`create_tickets`, `edit_spec`, and `edit_map` will create an Effort that does not exist, but only when the
 call passes an explicit `create` flag — so starting work is one call while a mistyped slug is not.
 
 The rewritten tracker configuration document is exposed as an **MCP resource**, not a tool — it is read

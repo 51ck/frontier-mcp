@@ -363,6 +363,34 @@ describe('the cost of check_tracker', () => {
   });
 });
 
+describe('the cost of telling get_board from list_efforts', () => {
+  it('is one sentence in the description of get_board', async () => {
+    const root = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
+    const { client } = await connectFrontier({ cwd: root, env: {} });
+    const entry = (await client.listTools()).tools.find(tool => tool.name === 'get_board');
+
+    // Both show the unfinished Tickets. Measured: 155 without the sentence.
+    expect(entry?.description).toMatch(
+      / For what was done or decided; what to work on next is in list_efforts\.$/,
+    );
+    expect(tokens(JSON.stringify(entry))).toBe(173);
+  });
+});
+
+describe('the cost of a deprecated tool name', () => {
+  it('is an entry less than half the size of the one that replaces it', async () => {
+    const root = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
+    const { client } = await connectFrontier({ cwd: root, env: {} });
+    const { tools } = await client.listTools();
+    const entry = (name: string) => tokens(JSON.stringify(tools.find(tool => tool.name === name)));
+
+    // Until the next major. Neither is loaded at session start in Claude Code; a
+    // client that defers nothing pays both in every session.
+    expect(entry('edit_spec')).toBe(310);
+    expect(entry('spec')).toBe(145);
+  });
+});
+
 describe('the cost of the unread line', () => {
   it('is paid only by an Effort with no Ticket, at a fixed price per result', async () => {
     const efforts = { telegram: 'sobrina-telegram', 'ship-0-5-0': 'tag-customizer-ship-0-5-0' };
@@ -383,9 +411,9 @@ describe('the cost of the unread line', () => {
         return tokens(text) - tokens(without);
       }),
     );
-    // Measured: 43 with two such Efforts, 34 and 38, rising by the digits of a
+    // Measured: 43 with two such Efforts, 34 and 39, rising by the digits of a
     // count and, in check_tracker, by each further Effort's slug.
-    expect(costs).toEqual([43, 34, 38]);
+    expect(costs).toEqual([43, 34, 39]);
   });
 });
 
@@ -494,11 +522,11 @@ describe('the cost of the server instructions', () => {
     const { client } = await connectFrontier({ cwd, env: {} });
     const { tools } = await client.listTools();
     const loaded = tools.filter(({ _meta: meta }) => meta?.['anthropic/alwaysLoad'] === true);
-    // Measured: 2,355 for the four entries, 2,319 without the mark. Claude Code
+    // Measured: 2,358 for the four entries, 2,322 without the mark. Claude Code
     // was observed to pay about 3,400: see AGENTS.md, Local Contracts.
     const cost = loaded.reduce((sum, tool) => sum + tokens(JSON.stringify(tool)), 0);
     expect(loaded).toHaveLength(4);
-    expect(cost).toBeCloseTo(2355, -1.5);
+    expect(cost).toBeCloseTo(2358, -1.5);
   });
 });
 
@@ -536,8 +564,9 @@ describe('the cost of extra', () => {
     // Declaring no additional properties took them to 540 and 1075; update_ticket
     // add_criteria took it to 1115, +40; add_blocked_by and remove_blocked_by
     // to 1209, +94; saying that a claim returns the text from 1207 to 1218, +11;
-    // edit_text to 1331, +113; the commit sentences to 589 and 1380, +49 each.
-    expect(entry('create_tickets')).toBeCloseTo(589, -1.5);
+    // edit_text to 1331, +113; the commit sentences to 589 and 1380, +49 each;
+    // saying how create starts an Effort took create_tickets to 591, +2.
+    expect(entry('create_tickets')).toBeCloseTo(591, -1.5);
     expect(entry('update_ticket')).toBeCloseTo(1380, -1.5);
   });
 });

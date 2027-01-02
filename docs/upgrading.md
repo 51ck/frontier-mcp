@@ -3,6 +3,24 @@
 What to do with the Tickets you already have when you come from 1.x or 2.x. Read the
 [changelog](https://github.com/51ck/frontier-mcp/blob/master/CHANGELOG.md) before moving the pin.
 
+## Before the next major: `spec` becomes `edit_spec`
+
+The tool `spec` is now called `edit_spec`. Both names work and do the same until the next major, which
+removes `spec`.
+
+First upgrade the server to a version that has `edit_spec`. Version 4.5.0 and older have only `spec`, and
+there the new name is an unknown tool. Then, before you move to the next major, change what names the old
+one:
+
+- **Copied tracker files.** A `docs/agents/issue-tracker.md` in your repository, copied from the package or
+  from the README, says `spec`. Write `edit_spec`, or replace the file with the one the installed version
+  ships.
+- **Permission rules.** In Claude Code, a rule for `mcp__frontier__spec` does not cover
+  `mcp__frontier__edit_spec`. Add the new name now, because agents already call it, and remove the old one
+  with the major. Other clients have allow lists of their own.
+
+No Spec changes: the file is still `spec.md`.
+
 ## Upgrading from 2.x
 
 **Existing Tickets stop being Tickets on upgrade.** In 3.0 a file is a Ticket only when its

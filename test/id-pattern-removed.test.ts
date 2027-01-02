@@ -60,12 +60,12 @@ async function writeWithEveryTool(frontier: ConnectedFrontier): Promise<void> {
     expected_revision: revisionIn(await frontier.call('edit_map', { effort: 'alpha' })),
   });
   await frontier.call('edit_map', { effort: 'gamma', destination: 'Elsewhere.' });
-  await frontier.call('spec', {
+  await frontier.call('edit_spec', {
     effort: 'alpha',
     content: '# Alpha, again\n',
-    expected_revision: revisionIn(await frontier.call('spec', { effort: 'alpha' })),
+    expected_revision: revisionIn(await frontier.call('edit_spec', { effort: 'alpha' })),
   });
-  await frontier.call('spec', { effort: 'gamma', content: '# Gamma\n' });
+  await frontier.call('edit_spec', { effort: 'gamma', content: '# Gamma\n' });
   expect(await frontier.call('check_tracker', { effort: 'beta' })).toContain('layout v1');
 }
 

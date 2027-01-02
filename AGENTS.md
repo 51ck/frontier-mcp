@@ -116,11 +116,12 @@ Design decisions settled and binding until an ADR revises them:
   schema drifts from.
 - **Every tool states the side effects that are meaningful for it.** `destructiveHint` and
   `openWorldHint` both default to *true* when omitted, so silence declared a purely-local `.scratch/`
-  editor open-world and the additive `create_tickets` destructive. All eight tools set
+  editor open-world and the additive `create_tickets` destructive. Every tool sets
   `openWorldHint: false`. The four writers also set `destructiveHint` — `false` on `create_tickets`
   alone, `true` out loud on the three that replace or remove, so that the one `false` reads as a
-  decision rather than an oversight. The four readers — `check_tracker` among them — set neither `destructiveHint` nor `idempotentHint`: both are meaningless under
-  `readOnlyHint: true`. Pinned in `test/ship.test.ts`.
+  decision rather than an oversight; the deprecated `spec` is annotated as `edit_spec` is. The four
+  readers — `check_tracker` among them — set neither `destructiveHint` nor `idempotentHint`: both are
+  meaningless under `readOnlyHint: true`. Pinned in `test/ship.test.ts`.
 - **Nothing is minted, and nothing configures an id**
   ([ADR 0008](./docs/adr/0008-a-ticket-is-named-by-its-path.md)). There is no id pattern, minting
   plan, id-shape predicate or guard file: whether a string is a Ticket's id is a lookup in
@@ -189,7 +190,7 @@ Design decisions settled and binding until an ADR revises them:
   any other directory under the storage directory: one holding a marked file is scanned only so
   that file is diagnosed `ticket-outside-issues` and found by name. It is not an Effort — never in
   `list_efforts`, never a Board, and no write lands in it, except that a write with `create: true`
-  and its exact spelling (`create_tickets`, `edit_map` or `spec`) starts the Effort there, creating
+  and its exact spelling (`create_tickets`, `edit_map` or `edit_spec`) starts the Effort there, creating
   `issues/`. The one symbolic link followed is the storage directory itself; a linked
   `frontier.yml` is not read. These link checks are made before each operation and are not atomic
   against a concurrent swap of a directory for a link, which is accepted for a local server running
@@ -197,7 +198,7 @@ Design decisions settled and binding until an ADR revises them:
   read or write follows it — a caller naming one gets `SymlinkedEffort` — and every Board names
   the links in one `symlinked-effort` warning line. A linked `issues` is never followed by a read, a write lookup or `create_tickets`, and is diagnosed
   `symlinked-issues`. A `map.md` or `spec.md` that is a link is neither read nor written by any
-  path, the resolve/drop Map refresh included: `spec` and `edit_map` refuse with
+  path, the resolve/drop Map refresh included: `edit_spec` and `edit_map` refuse with
   `SymlinkedHeaderDoc`, the refresh reports its stale-blocks warning, and the Board shows the
   Effort without that doc, diagnosed `symlinked-header-doc`. Linux's per-directory watcher watches exactly this set.
 - **Diagnostics are one shape, above the seam.** `Diagnostic` in `src/domain.ts`: `{ code, effect,
@@ -257,13 +258,21 @@ Design decisions settled and binding until an ADR revises them:
   removed argument fails the call in
   the SDK's validation, before the handler reads or writes anything, with a message naming each
   key and, when nested, its path (`resolve: Unrecognized key: "anwser"`), and the emitted JSON
-  Schema says `additionalProperties: false` on each. `extra` alone stays open. The 14 declarations
-  cost 101 tokens across the eight tool entries, paid every session. Pinned in `test/ship.test.ts`
+  Schema says `additionalProperties: false` on each. `extra` alone stays open. The 15 declarations
+  cost 109 tokens across the tool entries. Pinned in `test/ship.test.ts`
   and `test/unknown-arguments.test.ts`.
 - **Eight tools, permanently.** Every tool schema is context in every session, except where the client
   defers it until its first use, against a project whose whole purpose is token cost. A ninth tool is
   not a trade-off to weigh; an optional argument on an existing tool is the answer. The eight are named
   in the spec's Tool surface table.
+  - **`tools/list` shows nine until the next major, by the maintainer's word** (`frontier-v1.rename-spec`).
+    `spec` is the old name of `edit_spec`, kept beside it because renaming alone would be a break. It
+    ends with that major, `frontier-v1.remove-spec`, and is no leave for another ninth tool.
+  - Both names register one handler in `src/server.ts`, and `editSpecInputSchema` is built from the
+    arguments of `specInputSchema`; `test/edit-spec-alias.test.ts` compares the two. `spec` has to be listed, because a client
+    offers its model only what `tools/list` holds. Its entry carries no argument descriptions and costs
+    145 tokens against the 310 of `edit_spec`, pinned in `test/read-path-cost.test.ts`. Neither loads at
+    session start in Claude Code; a client that defers nothing pays both.
 - **The handshake tells an agent when to use the tools.** MCP `instructions` (`serverInstructions` in
   `src/server.ts`) say, in this order: call these tools instead of reading `.scratch/`; the first
   call for each kind of question, with its arguments, because a model may call a deferred tool
@@ -296,12 +305,12 @@ Design decisions settled and binding until an ADR revises them:
     sessions that open with about 90,000 tokens, this and `frontier-v1.held-edges-only` together took 0.81
     of the tokens of the build before them on Opus 5.6 and 0.93 on Haiku 5.5, 8 chains each. **On Opus that
     is still 1.40 times the tokens of stock files**, 1.72 before; on Haiku 0.95, no clear difference. These
-    four find, read, change and publish Tickets; no smaller set was tried. The other four stay deferred.
+    four find, read, change and publish Tickets; no smaller set was tried. The others stay deferred.
     - **It adds about 3,400 input tokens to the first request of every session that starts so**, one
       that never touches the tracker included, in Claude Code 2.1.358, on Haiku 5.5 and Opus 5.6 alike;
-      4.4.0 added 3,127. Every later request reads them again. By bytes over four the four entries are 2,355, pinned in
+      4.4.0 added 3,127. Every later request reads them again. By bytes over four the four entries are 2,358, pinned in
       `test/read-path-cost.test.ts`.
-    - `"alwaysLoad": false` on the server's entry in the user's configuration defers all eight again
+    - `"alwaysLoad": false` on the server's entry in the user's configuration defers every tool again
       (Claude Code 2.1.287+), checked on 2.1.358: that first request is as long as one without the key.
     - Claude Code cuts the description of a tool loaded so at 4,096 characters; the longest is 752.
     - To MCP the key is metadata. Codex 0.180.0 and the Cursor CLI 2026.11.19 listed all eight tools
@@ -557,7 +566,7 @@ Rendering rules that are load-bearing, not cosmetic:
   against the wrong repository as the right one, and it is the one result a caller cannot check from
   what it got back. A read needs no such line: the wrong repository returns visibly wrong content.
   What decides is *whether the call wrote*, not whether the tool can — `edit_map` with no section
-  fields, `spec` with no content, and `check_tracker` are reads, and pay nothing.
+  fields, `edit_spec` with no content, and `check_tracker` are reads, and pay nothing.
   Measured at ~10 tokens on a typical checkout; a forty-write session costs less than one Board.
   The line shows the caller's own spelling, resolved against the working directory, never the
   directory's real path: a root given through a symlink reads back as the link.
@@ -590,7 +599,7 @@ Rendering rules that are load-bearing, not cosmetic:
   driver interface and a driver written for 4.1.0 has none of them: left out, nothing is said. A field
   added there in a minor is optional for the same reason. One Ticket in the
   Effort, whatever its Status, and nothing is said. The condition and the text are
-  `src/tools/unread.ts`. 34 tokens on a Board, 38 in `check_tracker`, 43 in `list_efforts` with two
+  `src/tools/unread.ts`. 34 tokens on a Board, 39 in `check_tracker`, 43 in `list_efforts` with two
   such Efforts, pinned in `test/read-path-cost.test.ts`.
 - **The line of an `open` or `claimed` Ticket shows only the Edges that hold it**
   (`frontier-v1.held-edges-only`), on a Board and in `list_efforts` alike: what `holding` in
@@ -1027,7 +1036,7 @@ Write rules, equally load-bearing:
 - **`create_tickets` refuses an Effort that differs from an existing one only by case**, with
   `EffortSpelledDifferently` naming the spelling on disk, in the driver before anything is staged.
   A case-insensitive filesystem would open the existing directory while every rule keyed on the
-  slug was skipped. `edit_map` and `spec` do not check this.
+  slug was skipped. `edit_map` and `edit_spec` do not check this.
 - **The exclusive create sits on the Ticket file.** Each file is staged, then hard-linked into
   place: a link refuses an existing target where a rename would replace it, and publishes the file
   whole. Two processes creating one name leave one file and one `TicketAlreadyExists`, and no guard
@@ -1056,7 +1065,7 @@ Write rules, equally load-bearing:
   scan it renders them from fails.
 - **A caller's Effort slug is one directory name, or the call is refused.** `effortDir` in the
   markdown driver is the only place a caller's slug becomes a path, for `create_tickets`,
-  `edit_map` and `spec`, on reads as much as writes — the slug is joined under
+  `edit_map` and `edit_spec`, on reads as much as writes — the slug is joined under
   the storage directory, so `../../x` wrote outside the workspace. Empty, a leading dot (so `.` and
   `..`), `/` or `\`, or any control character (`\p{Cc}`: NUL, the rest of C0, DEL, C1) fails with
   `InvalidEffortSlug`, naming the slug, before a path is built. `get_board` looks a slug up among
@@ -1307,9 +1316,10 @@ The tracker document is two files, both in the package:
   without them it was false or unsafe: read a file when no tool shows it, since a file without the marker
   is not served, and edit by hand only while no other session writes, since a hand edit has no revision
   check.
-  The row for a spec is such an exception: publish one with `spec`, and write no label and no status.
+  The row for a spec is such an exception: publish one with `edit_spec`, and write no label and no status.
   `/to-spec` asks for `ready-for-agent`, and none of the ten Haiku 5.5 sessions that ran it with this file
-  opened the reference. The row's wording was counted in `frontier-v1.spec-no-label`.
+  opened the reference. The row's wording was counted in `frontier-v1.spec-no-label`, and again with the
+  name `edit_spec` in `frontier-v1.rename-spec`: 5 of 5, each calling `edit_spec` and none `spec`.
 - `docs/agents/issue-tracker-reference.md` is the full text, and what `frontier://tracker-doc` serves.
   The short file points to it by that resource and by its raw GitHub address on `master`, never by a
   relative path: a consumer copies the short file alone, and a session without the server cannot open a
@@ -1346,7 +1356,8 @@ typed lines under `First use`, that file and the lines pointing to it were run o
 on the 4.5.0 the README installs. In a repository without Tickets 4.5.0 sends an agent the same
 instructions as 4.2.0 and six of the eight tool entries unchanged. The other two differ: the descriptions
 of `create_tickets` and `update_ticket` end with a sentence about `git commit`, and `update_ticket` also
-has `edit_text` and names it in its description. Those sessions were not repeated on 4.5.0. The counts are
+has `edit_text` and names it in its description. Those sessions were not repeated on 4.5.0, nor with
+`edit_spec` in the file where it said `spec`. The counts are
 in `frontier-v1.release-pins`, those on 4.1.0 in `frontier-v1.readme-quick-start`, and changed wording is
 unmeasured. The example under the second line is a Board: in the session that created the Effort the
 server's instructions predate it and still name

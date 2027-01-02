@@ -9,7 +9,7 @@ MCP resource `frontier://tracker-doc`, or without the server
 ## Working on a Ticket
 
 1. `list_efforts` shows what is unfinished; `>` marks what can start. An Effort is a directory
-   under `.scratch/`.
+   in `.scratch/`.
 2. `update_ticket { id, claim: { by } }` before any work. `by` must be a string no other session
    uses; the server's instructions give its form. If another session holds it, take another or
    ask.
@@ -33,7 +33,7 @@ hand: `[x]`, `status: open`/`resolved`, `triage`, `answer_gist: "one line"`, `##
 | fetch the ticket | `get_tickets` |
 | what is done, decided or blocked | `get_board` |
 | comment, apply a triage label | `update_ticket` with `comment` or `triage` |
-| publish or read a spec | `spec`. It has no label and no status: write neither, even if asked for `ready-for-agent` |
+| publish or read a spec | `edit_spec`. It has no label and no status: write neither, even if asked for `ready-for-agent` |
 
 ## Wayfinding operations
 
@@ -62,5 +62,5 @@ blocked_by: [token-store]
 
 Quote text as above. `status` is `open`, `claimed` (with `claimed_at`, and as `claimed_by` your agent
 name and the output of `openssl rand -hex 4`), `resolved` (with `answer_gist`) or `dropped` (with
-`dropped_reason`). A Ticket can start when `open` and all in its `blocked_by` are `resolved`.
+`dropped_reason`). A Ticket can start when `open` and all its `blocked_by` are `resolved`.
 Edit by hand only while no other session writes.

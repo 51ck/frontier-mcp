@@ -30,11 +30,17 @@ These scripts provide runtime probes and setup helpers for T88–T91.
 - `frontier-setup.cjs` is a dependency-free Node 16 bootstrap. It reads the exact released pin's
   engine declaration, uses a resolved compatible Node plus its pnpm/Corepack JavaScript entry,
   installs directly into a unique immutable user-data directory, verifies real MCP initialization
-  and `tools/list` — eight tools, the eighth `migrate_effort` before 3.0 and `check_tracker` from
-  3.0, either accepted for any `--version` — then previews or applies Cursor or Claude Code user configuration. It never relocates that
+  and `tools/list`, then previews or applies Cursor or Claude Code user configuration. It never relocates that
   directory after pnpm runs because pnpm's Windows directory junctions retain their absolute target.
   It ships in the package as bootstrap revision 3 (0.5.0 shipped 2). Its private `testing` export exists solely for the
   adjacent process-level check to force races and protocol failures; it is not a supported interface.
+- `tools/list` must be exactly one of `TOOL_LISTS` in `frontier-setup.cjs`, whatever `--version` says:
+  eight tools with `migrate_effort` before 3.0, eight with `check_tracker` from 3.0 to 4.5, those with
+  `edit_spec` after that, and the eight planned for the next major, with `edit_spec` and without `spec`
+  (`frontier-v1.remove-spec`). A release that changes the tools adds its list and keeps the old ones,
+  because CI runs this bootstrap against an older published server. A published bootstrap refuses a
+  list it does not know and cannot learn one, so a planned list goes in ahead, and the installation
+  guide says to take the bootstrap of the version being installed.
 - Cursor configuration writes back up the previous file, refuse malformed JSON and changes detected
   by the final read, then replace by rename. The setup guard serializes cooperating setup processes;
   an unrelated editor can still write between that final read and rename. This accepted limit must
@@ -148,7 +154,8 @@ These scripts provide runtime probes and setup helpers for T88–T91.
   allowed runner starts exits with stderr guidance rather than starting Node after partial startup.
   Startup reads markers and runtime versions only; destructive compatibility probes stay in
   disposable verification fixtures.
-- `frontier-setup-offline-check.cjs` needs no registry and no real client. It covers the doctor
+- `frontier-setup-offline-check.cjs` needs no registry and no real client. It covers the
+  tool lists setup takes and refuses, the doctor
   cases against temporary repositories, the Windows shim refusal, and Claude Code apply (refusal,
   restore after a failed `add-json`, a failed restore, a failed `remove`, no backup, plain add,
   replace, idempotence) against a stand-in `claude` that edits a temporary `~/.claude.json`, and

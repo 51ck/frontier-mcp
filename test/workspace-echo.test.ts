@@ -79,10 +79,10 @@ describe('a write names the workspace it resolved', () => {
     const root = await makeFixtureTree(WORKSPACE);
     const frontier = await connectFrontier({ cwd: root, env: {} });
 
-    const before = await frontier.call('spec', { effort: 'demo' });
+    const before = await frontier.call('edit_spec', { effort: 'demo' });
     const revision = /spec revision: (\S+)/.exec(before)?.[1];
 
-    const text = await frontier.call('spec', {
+    const text = await frontier.call('edit_spec', {
       effort: 'demo',
       content: '---\nheader: spec\n---\n\n# Demo, rewritten\n',
       expected_revision: revision,
@@ -125,7 +125,7 @@ describe('a read does not, even through a tool that can write', () => {
     const root = await makeFixtureTree(WORKSPACE);
     const frontier = await connectFrontier({ cwd: root, env: {} });
 
-    const text = await frontier.call('spec', { effort: 'demo' });
+    const text = await frontier.call('edit_spec', { effort: 'demo' });
 
     expect(text.startsWith('effort: demo')).toBe(true);
     expect(text).not.toContain('root: ');

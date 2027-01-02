@@ -951,7 +951,7 @@ Keep slim.
   });
 });
 
-describe('spec', () => {
+describe('edit_spec', () => {
   it('gets and puts a Spec as a whole opaque document', async () => {
     const original = `---
 header: spec
@@ -967,7 +967,7 @@ Opening paragraph.
     });
     const frontier = await connectFrontier({ cwd: root, env: {} });
 
-    const got = await frontier.call('spec', { effort: 'alpha' });
+    const got = await frontier.call('edit_spec', { effort: 'alpha' });
     expect(got).toContain('header: spec');
     expect(got).toContain('Opening paragraph.');
 
@@ -980,7 +980,7 @@ header: spec
 Rewritten Spec body.
 `;
     const rev = revisionOf(got, 'spec');
-    await frontier.call('spec', {
+    await frontier.call('edit_spec', {
       effort: 'alpha',
       content: replacement,
       expected_revision: rev,
@@ -1001,11 +1001,11 @@ header: spec
 `,
     });
     const frontier = await connectFrontier({ cwd: root, env: {} });
-    const rev = revisionOf(await frontier.call('spec', { effort: 'alpha' }), 'spec');
+    const rev = revisionOf(await frontier.call('edit_spec', { effort: 'alpha' }), 'spec');
 
     // Opaque: caller bytes land as-is, including a leading BOM and no final \n.
     const opaque = '\uFEFF---\nheader: spec\n---\n\n# No trailing newline';
-    await frontier.call('spec', {
+    await frontier.call('edit_spec', {
       effort: 'alpha',
       content: opaque,
       expected_revision: rev,
@@ -1030,9 +1030,9 @@ Notes about header: spec in the body stay prose.
       '.scratch/alpha/spec.md': document,
     });
     const frontier = await connectFrontier({ cwd: root, env: {} });
-    const rev = revisionOf(await frontier.call('spec', { effort: 'alpha' }), 'spec');
+    const rev = revisionOf(await frontier.call('edit_spec', { effort: 'alpha' }), 'spec');
 
-    await frontier.call('spec', {
+    await frontier.call('edit_spec', {
       effort: 'alpha',
       content: document,
       expected_revision: rev,
@@ -1053,9 +1053,9 @@ header: spec
 `,
     });
     const frontier = await connectFrontier({ cwd: root, env: {} });
-    const rev = revisionOf(await frontier.call('spec', { effort: 'alpha' }), 'spec');
+    const rev = revisionOf(await frontier.call('edit_spec', { effort: 'alpha' }), 'spec');
 
-    await frontier.call('spec', {
+    await frontier.call('edit_spec', {
       effort: 'alpha',
       content: `---
 header: spec
@@ -1066,7 +1066,7 @@ header: spec
       expected_revision: rev,
     });
 
-    const error = await frontier.callExpectingError('spec', {
+    const error = await frontier.callExpectingError('edit_spec', {
       effort: 'alpha',
       content: `---
 header: spec
@@ -1098,7 +1098,7 @@ header: spec
     const mapView = await frontier.call('edit_map', { effort: 'gamma' });
     expect(mapView).toContain('destination: Chart gamma, then spec it.');
 
-    const specView = await frontier.call('spec', { effort: 'gamma' });
+    const specView = await frontier.call('edit_spec', { effort: 'gamma' });
     expect(specView).toContain('# Gamma');
 
     const efforts = await frontier.call('list_efforts');
@@ -1112,7 +1112,7 @@ header: spec
     });
     const frontier = await connectFrontier({ cwd: root, env: {} });
 
-    await frontier.call('spec', {
+    await frontier.call('edit_spec', {
       effort: 'beta',
       content: `---
 header: spec

@@ -38,13 +38,13 @@ already defined in `.mcp.json`; it never defines one.
 ### Tools Claude Code loads at session start
 
 This section applies with tool search on, which is Claude Code's default. With it off, for example by
-`ENABLE_TOOL_SEARCH=false`, all eight schemas load at session start whatever you set here.
+`ENABLE_TOOL_SEARCH=false`, every schema loads at session start whatever you set here.
 
 Claude Code loads an MCP tool's schema only when the agent looks the tool up. The server asks it
-to load four of the eight at session start instead, `list_efforts`, `get_tickets`, `update_ticket` and
+to load four of its tools at session start instead, `list_efforts`, `get_tickets`, `update_ticket` and
 `create_tickets`, where a Ticket is open or claimed by then. That saves requests while an agent works on
 Tickets, and adds about 3,400 input tokens to the first request of every session that starts so. To keep
-all eight deferred, add `"alwaysLoad": false` to the `frontier` entry in the file Claude Code reads. This
+every tool deferred, add `"alwaysLoad": false` to the `frontier` entry in the file Claude Code reads. This
 needs Claude Code 2.1.287 or later:
 
 ```json
@@ -165,6 +165,11 @@ commands above:
 ```sh
 node "$SETUP_DIR/package/scripts/frontier-setup.cjs" --doctor --project .
 ```
+
+**Take the bootstrap of the version you install.** Setup checks that the server lists the tools it knows.
+The bootstrap of 4.5.0 and older refuses a server that has `edit_spec`, with the message
+`MCP tools/list did not return FrontierMCP’s eight tools`. A newer bootstrap also installs the older
+versions.
 
 `--doctor` and `--client claude-code` need bootstrap revision 3, which every release from 1.0.0
 ships; the 0.5.0 and 0.6.0 bootstraps reject them. The revision number did not change when the doctor
@@ -364,9 +369,9 @@ unverified. Node is also the supported fallback for those cases.
 
 ## Update, recover, or remove
 
-To update, choose an exact published version after reading `CHANGELOG.md`, then rerun setup with that
-pin. Setup installs versions in separate directories and prints a new launcher entry; it does not
-move an existing pin. Restart the MCP client after applying the new entry.
+To update, choose an exact published version after reading `CHANGELOG.md`, then download that version's
+bootstrap and run it with that pin. Setup installs versions in separate directories and prints a new
+launcher entry; it does not move an existing pin. Restart the MCP client after applying the new entry.
 
 For the direct `npx` configuration, replace the `frontier-mcp@` version with the exact released pin and
 restart. For an absolute Node/`ENTRY` configuration, repeat the manual install recipe with the new

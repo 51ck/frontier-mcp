@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 36. To check a vendored copy of this text, compare this number with the one in
+Tracker doc revision 37. To check a vendored copy of this text, compare this number with the one in
 the `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale. The short `issue-tracker.md` a session opens has no revision line and is not a copy of this.
 
@@ -46,7 +46,7 @@ reports no Efforts — that is the worktree being served correctly, not the trac
 **Every call that writes opens with `root: <path>`**, naming the repository it just changed. Read it
 — a Ticket's name is unique within a repository, not across them, so `T10 updated` looks the same
 whichever repository answered, and this line is the only part of the result that tells you. Reads do not carry it, and neither do the
-read paths of write-capable tools: `edit_map` with no section fields and `spec` with no `content`.
+read paths of write-capable tools: `edit_map` with no section fields and `edit_spec` with no `content`.
 `check_tracker` never writes.
 
 **`list_efforts` names the server you are talking to.** Its `root:` line ends with
@@ -55,11 +55,13 @@ not. A launch such as `pnpm dlx frontier-mcp@latest` can start an older release 
 published; this is where to check which one is running. No other result carries it.
 
 A repo with no `.scratch/` yet is not an error. Create an Effort by writing to it with `create: true`
-on `create_tickets`, `edit_map`, or `spec`.
+on `create_tickets`, `edit_map`, or `edit_spec`.
 
 ## MCP tools
 
-Eight tools permanently. Optional arguments extend an existing tool; there is no ninth.
+Eight tools permanently. Optional arguments extend an existing tool; there is no ninth. `tools/list`
+shows nine until the next major, because `spec`, the old name of `edit_spec`, still works. It is
+deprecated: call `edit_spec`. Versions 4.5 and older have only `spec`.
 
 An argument a tool does not define — at the top level, inside `claim`, `resolve`, `drop`,
 `reopen` or an `edit_text` entry, or in a `create_tickets` entry — fails the call before anything is read or written, and
@@ -74,7 +76,7 @@ takes keys of your choosing.
 | `create_tickets` | Publish a breakdown in one call. You give each Ticket its `name`, and optionally `tags` and `extra` keys; Edges may name a sibling from the same call. All are written or none. |
 | `update_ticket` | Claim, resolve, drop, reopen, release, set title/kind/type, set triage, replace Edges or add and remove some (`add_blocked_by`, `remove_blocked_by`), replace tags, comment, `edit_text` to correct a passage of the text, `add_criteria` to append unticked acceptance criteria, tick them, set `extra` keys, or `drop_keys` to delete Unimported frontmatter keys. One Ticket per call. |
 | `edit_map` | Edit Map sections — Destination, Notes, fog, Out of scope. Decisions-so-far regenerates from resolved Tickets. A read returns the typed sections without Decisions-so-far or any generated block. |
-| `spec` | Read or write a Spec as a whole document. |
+| `edit_spec` | Read or write a Spec as a whole document: without `content` it reads. |
 | `check_tracker` | Learn how to write a Ticket and what is wrong with the files there: the frontmatter schema, the layout contract and its version, a valid example, and every diagnostic itemized with file, key, expected, found and fix. `effort` narrows the diagnostics to one Effort. Reads only; fix files by hand. |
 
 ### Typical agent flow
@@ -91,7 +93,7 @@ takes keys of your choosing.
    `get_tickets` returns it. If the last line says the text could not be read, the claim was still
    taken: call `get_tickets`.
 5. `update_ticket` with `resolve` or `drop` when done; `reopen` when a closed Ticket needs another pass; `release` when a claim should be dropped without closing; tick criteria and comment as you go.
-6. `create_tickets` when a skill publishes a new breakdown; `edit_map` / `spec` for header docs.
+6. `create_tickets` when a skill publishes a new breakdown; `edit_map` / `edit_spec` for header docs.
 
 ### Skill mapping
 
@@ -107,7 +109,7 @@ takes keys of your choosing.
 | reopen closed work | `update_ticket` with `reopen`; the old answer moves into the comment log |
 | release a stale claim | `update_ticket` with `{ release: true }` |
 | edit the Map | `edit_map` |
-| publish, write or read a Spec | `spec`. A Spec has no label and no status. Write neither, even where a skill asks for `ready-for-agent` |
+| publish, write or read a Spec | `edit_spec`. A Spec has no label and no status. Write neither, even where a skill asks for `ready-for-agent` |
 
 ### Names and references
 
@@ -378,7 +380,7 @@ and never satisfies an Edge. What the server noticed about it is a diagnostic:
 | `ticket-outside-issues` | excluded | a marked `.md` directly in an Effort directory, other than `map.md` and `spec.md` |
 | `directory-in-issues` | excluded | a directory inside `issues/`, never entered |
 | `symlinked-issues` | excluded | an `issues` that is a symbolic link, never followed, read or written through |
-| `symlinked-header-doc` | excluded | a `map.md` or `spec.md` that is a symbolic link; `spec` and `edit_map` refuse it, and a resolve or drop leaves the Map's generated blocks stale with a warning |
+| `symlinked-header-doc` | excluded | a `map.md` or `spec.md` that is a symbolic link; `edit_spec` and `edit_map` refuse it, and a resolve or drop leaves the Map's generated blocks stale with a warning |
 | `unreadable` | excluded | a `.md` in `issues/` the server cannot open, such as one at mode `000` |
 | `unmarked-ticket-like` | suggestion | an unmarked `.md` in `issues/` whose frontmatter holds the keys `title` and `status`, whatever their values |
 
@@ -423,7 +425,7 @@ looked at: `.scratch/`, each Effort directory, and each `issues/`. A subdirector
 any other directory of an Effort, is never read. `.scratch/` itself may be a symbolic link and is
 followed; a linked Effort directory, `issues/`, `map.md` or `spec.md` is not. A directory holding
 only a marked file outside `issues/` is not an Effort until a write with `create: true`
-(`create_tickets`, `edit_map` or `spec`) names it exactly, which creates its `issues/`.
+(`create_tickets`, `edit_map` or `edit_spec`) names it exactly, which creates its `issues/`.
 
 A marked file must also be valid: `title` and `status` present and not blank, and every value from
 the schema below where it is set. A missing `kind` reads as `build`; other missing fields stay
@@ -473,7 +475,7 @@ layout v1:
   .scratch/  storage root; holds Effort directories; may be a symbolic link
   .scratch/<effort>/  an Effort once it holds map.md, spec.md or issues/; the slug is one directory name: not empty, not starting ., no / or \, no control character, and a directory whose name breaks that is never one
   .scratch/<effort>/map.md  the Map: typed sections, edited with edit_map
-  .scratch/<effort>/spec.md  the Spec: one opaque document, written with spec
+  .scratch/<effort>/spec.md  the Spec: one opaque document, written with edit_spec
   .scratch/<effort>/issues/  Ticket files, listed and never recursed
   .scratch/<effort>/issues/<name>.md  a Ticket when marked and valid; named by its id when set, else by the stem less any <digits>- prefix, unless that leaves nothing
 unsupported, diagnosed:

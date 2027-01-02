@@ -45,6 +45,7 @@ const VALID: Readonly<Record<string, Record<string, unknown>>> = {
   create_tickets: { effort: 'alpha', tickets: [{ name: 'fresh', title: 'Fresh' }] },
   update_ticket: { id: 'T2', comment: 'A note.' },
   edit_map: { effort: 'alpha', notes: 'New notes.' },
+  edit_spec: { effort: 'alpha', content: '# Alpha\n\nNew.\n' },
   spec: { effort: 'alpha', content: '# Alpha\n\nNew.\n' },
   check_tracker: {},
 };
