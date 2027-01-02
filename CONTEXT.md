@@ -97,7 +97,7 @@ _Avoid_: status, label
 
 **Tag**:
 One string in a Ticket's optional `tags` list, kept exactly as written. A Tag never moves Status, an
-Edge or the Frontier; how tags compare and filter belongs to search.
+Edge or the Frontier. A filter compares whole Tags and ignores case.
 _Avoid_: label, category
 
 **Edge**:
@@ -107,7 +107,7 @@ _Avoid_: dependency, link, relation
 
 **Frontier**:
 The tickets takeable right now — open, unblocked, unclaimed. Computed, never stored. Always the set,
-never the product.
+never the product. `get_board` selects it with the filter value `takeable`, which is not a Status.
 _Avoid_: backlog, queue, ready list; using "Frontier" for the server
 
 **FrontierMCP**:
