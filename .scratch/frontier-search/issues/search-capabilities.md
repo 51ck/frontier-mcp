@@ -77,6 +77,7 @@ Decided by the maintainer on 2027-01-02. This is the one specification of search
 - A literal, case-insensitive substring; spaces belong to it. Each run of whitespace, line breaks included, counts as one space on both sides. No regex, fuzzy matching or ranking.
 - It is looked up in the id or name, title, `answer_gist`, `dropped_reason`, and always in the body, comments and code included. The title and the body count together: one term may be in the one and another in the other. One term never spans two fields or two sections. (build)
 - The id or name is what a Board line opens with: the id, or for a Ticket without one its bare name. Not the full `<effort>.<name>`, because then a word of an Effort's slug would hit every Ticket in it, and not the filename of a Ticket that has an id.
+- A heading line belongs to its own section for matching, as a `get_tickets` section read returns it. So a text may run from the heading into the paragraph below, and never across the next `##` heading.
 - Tags, other frontmatter keys, Maps and Specs are not searched. (build)
 - Bodies are read fresh on every call, and nothing read is kept.
 

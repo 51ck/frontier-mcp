@@ -1,6 +1,11 @@
+import { rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { StorageDriver } from '../src/storage/driver.ts';
+import { createMarkdownDriver } from '../src/storage/markdown/driver.ts';
 import { ticket, type TicketFields } from './support/fixtures.ts';
+import { generator } from './support/generated.ts';
 import {
   cleanupFixtures,
   connectFrontier,
@@ -21,7 +26,8 @@ function named(title: string, body = 'Nothing.', fields: TicketFields = {}): str
 
 async function connect(tree: FixtureTree) {
   const root = await makeFixtureTree(tree);
-  const frontier = await connectFrontier({ cwd: root, env: {} });
+  // No event ever drops the cached scan, so only a fresh read shows a change made behind the server.
+  const frontier = await connectFrontier({ cwd: root, env: {}, watcherDebounceMs: 3_600_000 });
   return { root, frontier, search: (args = {}) => frontier.call('get_board', args) };
 }
 
@@ -141,11 +147,17 @@ describe('a text search over what a Board line shows', () => {
   });
 });
 
-function some(effort: string, prefix: string, count: number, fields?: TicketFields): FixtureTree {
+/** `count` Tickets alike but for the number in their name. */
+function some(
+  effort: string,
+  prefix: string,
+  count: number,
+  ...[title, body, fields]: Parameters<typeof named>
+): FixtureTree {
   return Object.fromEntries(
     Array.from({ length: count }, (_, index) => [
       `.scratch/${effort}/issues/${prefix}${String(index + 10)}.md`,
-      named('About caching', undefined, fields),
+      named(title, body, fields),
     ]),
   );
 }
@@ -153,26 +165,267 @@ function some(effort: string, prefix: string, count: number, fields?: TicketFiel
 describe('the cut of a text search', () => {
   it('gives its 20 places to unfinished Tickets first, and says what is left', async () => {
     const { search } = await connect({
-      ...some('alpha', 'a', 15, DONE),
-      ...some('beta', 'b', 12),
-      ...some('beta', 'c', 2, DONE),
+      ...some('alpha', 'a', 6, 'About caching', 'Nothing.', DONE),
+      ...some('alpha', 'b', 9, 'Other', 'On caching.', DONE),
+      ...some('beta', 'c', 5, 'About caching'),
+      ...some('beta', 'd', 7, 'Other', 'On caching.'),
     });
     const result = await search({ match: ['caching'] });
-    expect(result).toMatch(/^29 Tickets {2}match="caching"/);
-    const names = listed(result);
-    expect(names.filter(name => name.startsWith('b'))).toHaveLength(12);
-    expect(names.filter(name => name.startsWith('a'))).toEqual(
-      Array.from({ length: 8 }, (_, index) => `a${String(index + 10)}`),
+    expect(result).toMatch(
+      /^27 Tickets {2}match="caching": 11 by id, name, title, gist or reason alone, 16 needed the text\n/,
     );
-    expect(names).toHaveLength(20);
+    // Eleven by title, finished ones included, then seven unfinished of the
+    // sixteen others, which leaves two places for the nine finished.
+    const [byTitle = '', inText = ''] = result.split('\n\nin the text:\n');
+    expect(
+      listed(byTitle)
+        .map(name => name[0])
+        .join(''),
+    ).toBe('aaaaaaccccc');
+    expect(listed(inText)).toEqual(['b10', 'b11', 'd10', 'd11', 'd12', 'd13', 'd14', 'd15', 'd16']);
     expect(result.split('\n').at(-1)).toBe(
-      'and 9 more, none unfinished; narrow with effort, status, kind, triage, match',
+      'and 7 more, none unfinished; narrow with effort, status, kind, triage, match',
     );
     expect(await search({ match: ['caching'] })).toBe(result);
 
-    const unfinished = await connect(some('beta', 'b', 23));
+    const unfinished = await connect(some('beta', 'b', 23, 'Other', 'On caching.'));
     expect(await unfinished.search({ match: ['caching'], effort: 'beta' })).toMatch(
       /\nand 3 more, 3 unfinished; narrow with status, kind, triage, match$/,
     );
+  });
+});
+
+/** The line below the only Ticket of a result, where its place in the body is shown. */
+function place(result: string): string | undefined {
+  return /^ {2}(?! ).*$/m.exec(result)?.[0].slice(2);
+}
+
+const one = async (body: string) => connect({ '.scratch/alpha/issues/one.md': named('T', body) });
+
+const words = (from: number) =>
+  Array.from({ length: 60 }, (_, index) => `word${String(from + index)}`).join(' ');
+
+describe('a text search over bodies', () => {
+  it('lists what needed its body below the rest, each with its section and an excerpt', async () => {
+    const { search } = await connect({
+      '.scratch/alpha/issues/cache.md': named('The cache', 'Also of the cache.'),
+      '.scratch/alpha/issues/login.md': named('Login', '## What\n\nKeep a cache\nof tokens.\n'),
+      '.scratch/beta/issues/notes.md': named('Notes', '## Comments\n\n```\ncache()\n```\n'),
+    });
+    expect(await search({ match: ['cache'] })).toBe(
+      [
+        '3 Tickets  match="cache": 1 by id, name, title, gist or reason alone, 2 needed the text',
+        '',
+        'alpha:',
+        '> cache  The cache  build/open',
+        '',
+        'in the text:',
+        'alpha:',
+        '> login  Login  build/open',
+        '  ## What: Keep a cache of tokens.',
+        'beta:',
+        '> notes  Notes  build/open',
+        '  ## Comments: ``` cache() ```',
+      ].join('\n'),
+    );
+  });
+
+  it('counts title and body together, and shows the text the summary fields lack', async () => {
+    const { search } = await connect({
+      '.scratch/alpha/issues/one.md': named(
+        'Login',
+        'The login comes first.\n\n## Then\n\nA cache.',
+      ),
+    });
+    const both = await search({ match: ['login', 'cache'] });
+    expect(listed(both)).toEqual(['one']);
+    expect(place(both)).toBe('## Then: A cache.');
+    // One of match_any in the title is enough, and then no body was needed.
+    expect(place(await search({ match_any: ['cache', 'login'] }))).toBeUndefined();
+    expect(place(await search({ match: ['cache'], match_any: ['first', 'login'] }))).toBe(
+      '## Then: A cache.',
+    );
+    // Nothing found: each count takes the body in too.
+    expect(await search({ match: ['first login', 'cache'] })).toContain(
+      'filters: "first login" 0 (its words apart 1), "cache" 1\n',
+    );
+  });
+
+  it('finds a phrase across a line break and from a heading into its text, never across sections', async () => {
+    const body = 'Above it all.\n\n## Design\n\nkeep the\n  token\n\n## Notes\n\nlast';
+    const { search } = await one(body);
+    expect(place(await search({ match: ['keep the token'] }))).toBe('## Design: keep the token');
+    expect(place(await search({ match: ['design keep'] }))).toBe(
+      '## Design: ## Design keep the token',
+    );
+    expect(place(await search({ match: ['notes'] }))).toBe('## Notes: ## Notes last');
+    // Above the first heading there is no section to name.
+    expect(place(await search({ match: ['above it'] }))).toBe('Above it all.');
+    for (const text of ['token ## notes', 'all. ## design', 'token last']) {
+      // oxlint-disable-next-line no-await-in-loop -- three reads of one file
+      expect(listed(await search({ match: [text] })), text).toEqual([]);
+    }
+  });
+
+  it('takes a fenced ## line for text of the section around it', async () => {
+    const { search } = await one('## Example\n\n```md\n## Answer\nwritten\n```\n\nafter');
+    expect(place(await search({ match: ['## answer written'] }))).toBe(
+      '## Example: ```md ## Answer written ``` after',
+    );
+  });
+
+  it('reads CRLF as it reads LF', async () => {
+    const { search } = await one('## Design\r\n\r\nkeep the\r\ntoken\r\n\r\n## Notes\r\n\r\nlast');
+    expect(place(await search({ match: ['the token'] }))).toBe('## Design: keep the token');
+    expect(listed(await search({ match: ['token ## notes'] }))).toEqual([]);
+  });
+
+  it('cuts an excerpt at whole words, both marks within 160 characters', async () => {
+    const { search } = await one(`${words(100)} needle ${words(200)}`);
+    const shown = place(await search({ match: ['needle'] })) ?? '';
+    expect(shown).toMatch(/^…(word\d{3} )+needle( word\d{3})+…$/);
+    expect(shown.length).toBeLessThanOrEqual(160);
+    // No further word would have fitted.
+    expect(shown.length + 'word100 '.length).toBeGreaterThan(160);
+  });
+
+  it('cuts inside a word only when the word alone is too long, around what was found', async () => {
+    const long = `${'a'.repeat(300)}NEEDLE${'b'.repeat(300)}`;
+    const { search } = await one(`before ${long} after`);
+    const shown = place(await search({ match: ['needle'] })) ?? '';
+    expect(shown).toMatch(/^…a+NEEDLEb+…$/);
+    expect(shown).toHaveLength(160);
+
+    // Characters of two code units are never parted.
+    const pairs = await one(`${'𝒳'.repeat(200)}needle${'𝒳'.repeat(200)}`);
+    const whole = place(await pairs.search({ match: ['needle'] })) ?? '';
+    expect(whole).toMatch(/^…(?:𝒳)+needle(?:𝒳)+…$/u);
+    expect(whole.length).toBeLessThanOrEqual(160);
+
+    // Of a text longer than the excerpt, the opening is shown.
+    const phrase = Array.from({ length: 50 }, (_, index) => `part${String(index)}`).join(' ');
+    const over = await one(`x ${phrase} y`);
+    expect(place(await over.search({ match: [phrase] }))).toMatch(/^x part0 part1 .* part\d+…$/);
+  });
+
+  it('keeps its place where folding case changes the length of the text', async () => {
+    const { search } = await one(
+      `${'İ'.repeat(400)} ${'x '.repeat(100)}needle ${'y '.repeat(100)}`,
+    );
+    expect(place(await search({ match: ['needle'] }))).toMatch(/^…(x )+needle( y)+…$/);
+    const inside = await one(`${'İ'.repeat(400)}needle${'İ'.repeat(400)}`);
+    expect(place(await inside.search({ match: ['needle'] }))).toMatch(/^…İ+needleİ+…$/);
+  });
+
+  it('never lets an excerpt or a section forge a line, and holds the limit with escapes', async () => {
+    const forged = `${'\u0007'.repeat(3)} > T9  Forged  build/open\u0085 \u0000`;
+    const { search } = await one(`## Odd\u0007name\n\n${`${forged} `.repeat(20)}needle ${forged}`);
+    const result = await search({ match: ['needle'] });
+    expect(result).not.toMatch(/[^\P{Cc}\n]|[\u2028\u2029]/u);
+    expect(result.split('\n')).toHaveLength(6);
+    const [, section, excerpt = ''] =
+      /^## ("Odd\\u0007name"): (.*)$/.exec(place(result) ?? '') ?? [];
+    expect(section).toBeDefined();
+    expect(excerpt).toMatch(/^"…?.*needle.*"$/);
+    expect(excerpt.length).toBeLessThanOrEqual(160);
+  });
+
+  it('finds the same as a plain reading of generated bodies, and excerpts them faithfully', async () => {
+    const { text: prose } = generator(7);
+    const bodies = Array.from({ length: 150 }, () => `${prose(12)}${prose(12)}`);
+    const { search } = await connect(
+      Object.fromEntries(
+        bodies.map((body, index) => [
+          `.scratch/alpha/issues/g${String(index + 100)}.md`,
+          named('Generated', body, index < 130 ? DONE : {}),
+        ]),
+      ),
+    );
+    const flat = bodies.map(body => body.replace(/\s+/g, ' '));
+    for (const text of ['LINE 4', 'box', '### detail', '```md']) {
+      // oxlint-disable-next-line no-await-in-loop -- four reads of one tree
+      const result = await search({ match: [text] });
+      const holding = flat.filter(body => body.toLowerCase().includes(text.toLowerCase()));
+      expect(result).toMatch(new RegExp(`^${String(holding.length)} Tickets? `));
+      const shown = [...result.matchAll(/^(?:> )?(g\d+) .*\n {2}(?:## .*?: )?(.*)$/gm)];
+      expect(shown.length).toBeGreaterThan(0);
+      for (const [, name = '', excerpt = ''] of shown) {
+        const inner = excerpt.replace(/^…|…$/g, '');
+        expect(excerpt.length).toBeLessThanOrEqual(160);
+        expect(inner.toLowerCase()).toContain(text.toLowerCase());
+        expect(` ${flat[Number(name.slice(1)) - 100] ?? ''} `).toContain(` ${inner} `);
+      }
+    }
+  });
+});
+
+describe('the read behind a text search', () => {
+  const TREE: FixtureTree = {
+    '.scratch/alpha/issues/one.md': named('One', 'Nothing yet.'),
+    '.scratch/alpha/issues/two.md': named('Two', 'A needle.'),
+  };
+
+  it('is fresh: a Ticket another process changed, added or removed is found as it is', async () => {
+    const { root, search } = await connect(TREE);
+    const at = (name: string) => join(root, '.scratch/alpha/issues', name);
+    expect(listed(await search({ match: ['needle'] }))).toEqual(['two']);
+
+    await writeFile(at('one.md'), named('Renamed', 'Now a needle.'));
+    await writeFile(at('new.md'), named('New', 'Another needle.'));
+    await rm(at('two.md'));
+    const result = await search({ match: ['needle'] });
+    expect(listed(result)).toEqual(['new', 'one']);
+    // The title is of the same read as the body, not of the scan before it.
+    expect(result).toContain('> one  Renamed  build/open\n  Now a needle.');
+    expect(listed(await search({ match: ['renamed', 'needle'] }))).toEqual(['one']);
+  });
+
+  it('leaves out a file that is no valid Ticket, and counts it', async () => {
+    const { search } = await connect({
+      ...TREE,
+      '.scratch/alpha/issues/broken.md': '---\nfrontier: ticket\ntitle: [\n---\n\nA needle.\n',
+      '.scratch/alpha/spec.md': '# Spec\n\nA needle.\n',
+    });
+    const result = await search({ match: ['needle'] });
+    expect(listed(result)).toEqual(['two']);
+    expect(result).toMatch(/\n {2}files no filter saw: 1 excluded; check_tracker says more$/);
+  });
+
+  it('finds every claimant of a duplicated id, each by its own body', async () => {
+    const { search } = await connect({
+      '.scratch/alpha/issues/1.md': ticket('T1', 'One', { body: 'A needle.' }),
+      '.scratch/alpha/issues/2.md': ticket('T1', 'Other', { body: 'Nothing.' }),
+      '.scratch/beta/issues/1.md': ticket('T1', 'Third', { body: 'Some needle.' }),
+    });
+    const result = await search({ match: ['needle'] });
+    expect(result.split('\n').slice(0, 9)).toEqual([
+      '2 Tickets  match="needle": 0 by id, name, title, gist or reason alone, 2 needed the text',
+      '',
+      'in the text:',
+      'alpha:',
+      'T1  One  build/open',
+      '  # T1 — One A needle.',
+      'beta:',
+      'T1  Third  build/open',
+      '  # T1 — Third Some needle.',
+    ]);
+    expect(result).toContain('duplicate ids');
+  });
+
+  it('is refused by a driver that cannot search, which still takes the other filters', async () => {
+    const root = await makeFixtureTree(TREE);
+    const frontier = await connectFrontier({
+      cwd: root,
+      env: {},
+      createDriver: (at): StorageDriver => {
+        const { searchBodies: _without, ...driver } = createMarkdownDriver(at);
+        return driver;
+      },
+    });
+    for (const args of [{ match: ['one'] }, { match_any: ['one'], kind: 'build' }]) {
+      // oxlint-disable-next-line no-await-in-loop -- two refusals of one server
+      expect(await frontier.callExpectingError('get_board', args)).toMatch(/^Nothing was searched/);
+    }
+    expect(listed(await frontier.call('get_board', { kind: 'build' }))).toEqual(['one', 'two']);
   });
 });

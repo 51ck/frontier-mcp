@@ -26,6 +26,7 @@ import { compareByOrderHint } from '../../board-order.ts';
 import type { TicketEdit } from '../../domain.ts';
 import { duplicateKindOf, fullNameOf, indexNames } from '../../names.ts';
 import { onOneLine } from '../../one-line.ts';
+import { placesIn, type Place } from '../../text-match.ts';
 import {
   EffortSpelledDifferently,
   InvalidEffortSlug,
@@ -166,12 +167,12 @@ export function createMarkdownDriver(
   // Beside `duplicates`, for the same reason: the cached scan's, read synchronously.
   let linkedEfforts: readonly string[] = [];
 
-  const walk = async (): Promise<ScannedEffort[]> => {
+  const walk = async (visit?: VisitTicket): Promise<ScannedEffort[]> => {
     // A repo that has never used the tracker is a supported starting state,
     // not an error: it simply holds no Efforts.
     const slugs = await readDirectories(storage);
     const scanned = await Promise.all(
-      slugs.map(slug => readEffort(storage, slug, relativeStorage)),
+      slugs.map(slug => readEffort(storage, slug, relativeStorage, visit)),
     );
 
     return scanned
@@ -244,7 +245,7 @@ export function createMarkdownDriver(
 
   return {
     async listEfforts(): Promise<readonly Effort[]> {
-      return (await scan()).filter(entry => !entry.diagnosticOnly).map(entry => entry.effort);
+      return effortsOf(await scan());
     },
 
     async listTickets(): Promise<readonly TicketSummary[]> {
@@ -307,6 +308,17 @@ export function createMarkdownDriver(
         diagnostics: diagnosticsIn(scanned, missed),
         all: scanned.flatMap(summariesOf),
       };
+    },
+
+    async searchBodies(texts) {
+      // Fresh, as readTickets is, and in one walk: each file is opened once, so
+      // a Ticket's title and body are of one moment and no body outlives its visit.
+      const places = new Map<TicketSummary, readonly Place[]>();
+      const scanned = await walk((ticket, contents) => {
+        const found = placesIn(ticketBody(contents), texts);
+        if (found.length > 0) places.set(ticket, found);
+      });
+      return { efforts: effortsOf(scanned), tickets: scanned.flatMap(summariesOf), places };
     },
 
     appliesTextEdits: true,
@@ -1058,6 +1070,14 @@ interface IssuesListing {
   readonly unread: number;
 }
 
+/** Called with each Ticket of a walk and its file's text, while both are in hand. */
+type VisitTicket = (ticket: TicketSummary, contents: string) => void;
+
+/** What a scan found that is an Effort, a directory scanned for a stray file aside. */
+function effortsOf(scanned: readonly ScannedEffort[]): readonly Effort[] {
+  return scanned.filter(entry => !entry.diagnosticOnly).map(entry => entry.effort);
+}
+
 /** The Tickets of one scanned Effort, without the files behind them. */
 function summariesOf(scanned: ScannedEffort): readonly TicketSummary[] {
   return scanned.entries.map(entry => entry.ticket);
@@ -1113,7 +1133,12 @@ async function readTicketFiles(dir: string, effort: string): Promise<TicketFileE
  * is noticed from its entry and never entered. `prefix` is the Effort
  * directory relative to the workspace root, for the Diagnostics' paths.
  */
-async function readIssues(dir: string, effort: string, prefix: string): Promise<IssuesListing> {
+async function readIssues(
+  dir: string,
+  effort: string,
+  prefix: string,
+  visit?: VisitTicket,
+): Promise<IssuesListing> {
   const issues = join(dir, ISSUES_DIR);
   const relative = `${prefix}${ISSUES_DIR}/`;
   // Not followed: a link would serve, and let writes land in, a directory
@@ -1190,8 +1215,10 @@ async function readIssues(dir: string, effort: string, prefix: string): Promise<
     }
     const { filename, contents, classified } = file;
     const path = `${relative}${filename}`;
-    if (classified.kind === 'ticket') entries.push({ filename, ticket: classified.ticket });
-    else if (classified.kind === 'excluded') {
+    if (classified.kind === 'ticket') {
+      entries.push({ filename, ticket: classified.ticket });
+      visit?.(classified.ticket, contents);
+    } else if (classified.kind === 'excluded') {
       const found = classified.problems.map(problem => excludedAt(path, problem));
       diagnostics.push(...found);
       excluded.push({ names: classified.names, diagnostics: found });
@@ -1253,6 +1280,7 @@ async function readEffort(
   storage: string,
   slug: string,
   relativeStorage = '',
+  visit?: VisitTicket,
 ): Promise<ScannedEffort | undefined> {
   const dir = join(storage, slug);
   const listing = await readDir(dir);
@@ -1281,7 +1309,7 @@ async function readEffort(
     .toSorted();
 
   const [issues, destination, specOpening, misplaced] = await Promise.all([
-    readIssues(dir, slug, prefix),
+    readIssues(dir, slug, prefix, visit),
     headerDocs.includes('map')
       ? readText(join(dir, 'map.md')).then(contents =>
           readSection(contents, SECTION_HEADINGS.destination),

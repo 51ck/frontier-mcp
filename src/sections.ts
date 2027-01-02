@@ -91,6 +91,13 @@ export function sectionsOf(body: string): readonly BodySection[] {
   return sections;
 }
 
+/** The text above the first `##` heading, which {@link sectionsOf} leaves out. */
+export function openingOf(body: string): string {
+  const lines = body.split('\n');
+  const first = sectionStarts(lines).indexOf(true);
+  return (first === -1 ? lines : lines.slice(0, first)).join('\n').trimEnd();
+}
+
 /** CommonMark's heading text: a closing `#` run counts only after whitespace, so `C#` keeps its `#`. */
 export function headingOf(line: string): string {
   return line

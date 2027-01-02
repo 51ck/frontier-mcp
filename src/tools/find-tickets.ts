@@ -5,7 +5,7 @@ import { boardOrder } from '../board-order.ts';
 import { frontierOf } from '../frontier.ts';
 import { indexNames } from '../names.ts';
 import { onOneLine, quoted } from '../one-line.ts';
-import { finder } from '../text-match.ts';
+import { occursIn, type Place } from '../text-match.ts';
 import { filesWith } from './diagnostics.ts';
 import {
   appendWarnings,
@@ -32,12 +32,29 @@ export function assertNarrowed(slug: string | undefined, filters: Filters): void
   );
 }
 
+/** What the bodies are searched for: every text given, and the words {@link nothingFound} counts. */
+export function textsOf({ match = [], match_any: any = [] }: Filters): readonly string[] {
+  return [...new Set([...match, ...any, ...match.flatMap(wordsOf)])];
+}
+
+function wordsOf(text: string): readonly string[] {
+  return text.trim().split(/\s+/);
+}
+
 /** One read of the workspace, which the Frontier, the Edges and the warnings are computed over. */
 export interface Workspace {
   readonly efforts: readonly Effort[];
   readonly tickets: readonly TicketSummary[];
   /** The workspace's own, as a Board shows them. */
   readonly warnings: readonly string[];
+  /** Where each body holds the texts of {@link textsOf}, when the call has any. */
+  readonly places: ReadonlyMap<TicketSummary, readonly Place[]> | undefined;
+}
+
+/** A Ticket that fits, and the place in its body when its summary fields alone do not satisfy the search. */
+interface Found {
+  readonly ticket: TicketSummary;
+  readonly place: Place | undefined;
 }
 
 /** Tickets a search by text shows, or finished ones a read of every Effort does; the rest are counted. */
@@ -52,7 +69,7 @@ export function renderFound(
   effort: Effort | undefined,
   filters: Filters,
 ): string {
-  const { tickets } = workspace;
+  const { tickets, places } = workspace;
   const names = indexNames(tickets);
   const frontier = frontierOf(tickets, names);
   const read = effort === undefined ? workspace.efforts : [effort];
@@ -65,29 +82,48 @@ export function renderFound(
       ),
     )
     .filter(ticket => fits(ticket, filters, frontier.has(ticket)));
-  const byText = filters.match !== undefined || filters.match_any !== undefined;
-  const fitting = byText ? inScope.filter(holdsAll(filters)) : inScope;
-  const shown = byText
-    ? firstPlaces(fitting)
-    : withoutOldWork(fitting, effort === undefined ? SHOWN : Infinity);
+  const found =
+    places === undefined
+      ? inScope.map(ticket => ({ ticket, place: undefined }))
+      : inScope.flatMap(ticket => textHit(ticket, filters, places.get(ticket) ?? []));
+  const shown =
+    places === undefined
+      ? withoutOldWork(found, effort === undefined ? SHOWN : Infinity)
+      : firstPlaces(found);
 
-  const lines = [opening(fitting.length, effort, filters)];
-  if (byText && fitting.length === 0) lines.push(...nothingFound(inScope, filters));
-  if (shown.length > 0) {
-    lines.push('', ...grouped(shown, ticket => ticketLines([ticket], { frontier, names }, BLOCKS)));
+  const bySummary = found.filter(({ place }) => place === undefined).length;
+  const lines = [
+    opening(found.length, effort, filters) +
+      (places === undefined || found.length === 0
+        ? ''
+        : `: ${String(bySummary)} by id, name, title, gist or reason alone, ` +
+          `${String(found.length - bySummary)} needed the text`),
+  ];
+  if (places !== undefined && found.length === 0) {
+    lines.push(...nothingFound(inScope, filters, places));
   }
-  const left = fitting.filter(ticket => !shown.includes(ticket));
+
+  const line = ({ ticket }: Found) => ticketLines([ticket], { frontier, names }, { blocks: true });
+  const first = shown.filter(({ place }) => place === undefined);
+  const second = shown.filter(({ place }) => place !== undefined);
+  if (first.length > 0) lines.push('', ...grouped(first, line));
+  if (second.length > 0) {
+    lines.push('', 'in the text:', ...grouped(second, hit => [...line(hit), ...excerptLine(hit)]));
+  }
+  const left = found.filter(hit => !shown.includes(hit));
   if (left.length > 0) lines.push(leftOut(left, effort, filters));
 
   appendWarnings(lines, [
     ...workspace.warnings,
-    ...ticketWarnings(shown, names, names.addressOf),
+    ...ticketWarnings(
+      shown.map(({ ticket }) => ticket),
+      names,
+      names.addressOf,
+    ),
     ...unseenFiles(read),
   ]);
   return lines.join('\n');
 }
-
-const BLOCKS = { blocks: true };
 
 function fits(ticket: TicketSummary, filters: Filters, takeable: boolean): boolean {
   const { status, kind, triage } = filters;
@@ -99,39 +135,47 @@ function fits(ticket: TicketSummary, filters: Filters, takeable: boolean): boole
   );
 }
 
-/** Whether every text of `match` occurs in a Ticket, and one of `match_any`. */
-function holdsAll({ match = [], match_any: any }: Filters): (ticket: TicketSummary) => boolean {
-  const all = match.map(holds);
-  const some = any?.map(holds);
-  return ticket =>
-    all.every(held => held(ticket)) && (some === undefined || some.some(held => held(ticket)));
-}
-
 /** One text, looked up field by field, so that none is found across two of them. */
-function holds(text: string): (ticket: TicketSummary) => boolean {
-  const found = finder(text);
-  return ({ name, title, answerGist = '', droppedReason = '' }) =>
-    [name, title, answerGist, droppedReason].some(found);
+function inSummary(ticket: TicketSummary, text: string): boolean {
+  const { name, title, answerGist = '', droppedReason = '' } = ticket;
+  return [name, title, answerGist, droppedReason].some(field => occursIn(text, field));
 }
 
-/** The first {@link SHOWN}, unfinished Tickets before finished ones, in the order given. */
-function firstPlaces(tickets: readonly TicketSummary[]): readonly TicketSummary[] {
-  const places = new Set(
-    [...tickets.filter(isUnfinished), ...tickets.filter(ticket => !isUnfinished(ticket))].slice(
-      0,
-      SHOWN,
-    ),
-  );
-  return tickets.filter(ticket => places.has(ticket));
+/**
+ * The Ticket when its summary fields and its body together hold every text of
+ * `match` and one of `match_any`. The place shown is the body's first of a text
+ * the summary fields lack, since that is what the body was needed for.
+ */
+function textHit(
+  ticket: TicketSummary,
+  { match = [], match_any: any = [] }: Filters,
+  places: readonly Place[],
+): Found[] {
+  const inBody = (text: string) => places.some(place => place.text === text);
+  const lacking = match.filter(text => !inSummary(ticket, text));
+  if (!lacking.every(inBody)) return [];
+  if (any.length > 0 && !any.some(text => inSummary(ticket, text))) {
+    if (!any.some(inBody)) return [];
+    lacking.push(...any);
+  }
+  return [{ ticket, place: places.find(({ text }) => lacking.includes(text)) }];
+}
+
+/**
+ * The first {@link SHOWN}, in the order given. Those the summary fields alone
+ * satisfy go before the others, and in each group unfinished Tickets before finished.
+ */
+function firstPlaces(found: readonly Found[]): readonly Found[] {
+  const rank = ({ ticket, place }: Found) =>
+    (place === undefined ? 0 : 2) + (isUnfinished(ticket) ? 0 : 1);
+  const places = new Set(found.toSorted((a, b) => rank(a) - rank(b)).slice(0, SHOWN));
+  return found.filter(hit => places.has(hit));
 }
 
 /** Every unfinished Ticket and the first `limit` finished ones, in the order given. */
-function withoutOldWork(
-  tickets: readonly TicketSummary[],
-  limit: number,
-): readonly TicketSummary[] {
+function withoutOldWork(found: readonly Found[], limit: number): readonly Found[] {
   let finished = 0;
-  return tickets.filter(ticket => isUnfinished(ticket) || (finished += 1) <= limit);
+  return found.filter(({ ticket }) => isUnfinished(ticket) || (finished += 1) <= limit);
 }
 
 /**
@@ -139,13 +183,20 @@ function withoutOldWork(
  * and whether a phrase fails only as a phrase. Counted among `tickets`, which
  * every other filter has let through.
  */
-function nothingFound(tickets: readonly TicketSummary[], { match }: Filters): string[] {
+function nothingFound(
+  tickets: readonly TicketSummary[],
+  { match }: Filters,
+  places: ReadonlyMap<TicketSummary, readonly Place[]>,
+): string[] {
+  const holding = (texts: readonly string[]) =>
+    tickets.filter(
+      ticket => textHit(ticket, { match: [...texts] }, places.get(ticket) ?? []).length,
+    ).length;
   const counts = match?.map(text => {
-    const words = text.trim().split(/\s+/);
-    const apart = tickets.filter(holdsAll({ match: words })).length;
+    const words = wordsOf(text);
     return (
-      `${quoted(text)} ${String(tickets.filter(holds(text)).length)}` +
-      (words.length > 1 ? ` (its words apart ${String(apart)})` : '')
+      `${quoted(text)} ${String(holding([text]))}` +
+      (words.length > 1 ? ` (its words apart ${String(holding(words))})` : '')
     );
   });
   return [
@@ -170,22 +221,23 @@ function opening(count: number, effort: Effort | undefined, filters: Filters): s
 }
 
 /** Lines under one heading per Effort. The Tickets come Effort by Effort already. */
-function grouped(
-  tickets: readonly TicketSummary[],
-  linesOf: (ticket: TicketSummary) => readonly string[],
-): string[] {
-  return tickets.flatMap((ticket, index) => [
-    ...(ticket.effort === tickets[index - 1]?.effort ? [] : [`${onOneLine(ticket.effort)}:`]),
-    ...linesOf(ticket),
-  ]);
+function grouped(found: readonly Found[], linesOf: (hit: Found) => readonly string[]): string[] {
+  return found.flatMap((hit, index) => {
+    const { effort } = hit.ticket;
+    const heading = effort === found[index - 1]?.ticket.effort ? [] : [`${onOneLine(effort)}:`];
+    return [...heading, ...linesOf(hit)];
+  });
 }
 
-function leftOut(
-  left: readonly TicketSummary[],
-  effort: Effort | undefined,
-  filters: Filters,
-): string {
-  const unfinished = left.filter(isUnfinished).length;
+/** Indented, so that no excerpt can be read as a Ticket's line. */
+function excerptLine({ place }: Found): string[] {
+  if (place === undefined) return [];
+  const section = place.section ? `## ${onOneLine(place.section)}: ` : '';
+  return [`  ${section}${onOneLine(place.excerpt)}`];
+}
+
+function leftOut(left: readonly Found[], effort: Effort | undefined, filters: Filters): string {
+  const unfinished = left.filter(({ ticket }) => isUnfinished(ticket)).length;
   const narrower = [
     effort === undefined ? 'effort' : undefined,
     ...(['status', 'kind', 'triage'] as const).filter(name => filters[name] === undefined),

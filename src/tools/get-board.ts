@@ -27,17 +27,18 @@ export const getBoardInputSchema = z.strictObject({
   kind: z.enum(KINDS).optional(),
   triage: z.enum(TRIAGE_ROLES).optional(),
   match: texts.describe(
-    'Literal texts, case ignored, that must all occur in the Ticket, e.g. ["token cache","stale"].',
+    'Texts that must all occur in the Ticket: id, title, gist or body. Literal, case ignored, ' +
+      'e.g. ["token cache","stale"].',
   ),
-  match_any: texts.describe('Of these, one is enough: several wordings of one thing.'),
+  match_any: texts.describe('At least one of these occurs: give several wordings of one thing.'),
   root: z.string().optional().describe('Workspace directory. Defaults to the session workspace.'),
 });
 
 export const getBoardDescription =
   "An Effort's Destination, then one line per Ticket — name, title, kind, status, Edges — with the " +
   'Frontier marked. With a filter, only the Tickets that fit, across every Effort if effort is ' +
-  'omitted: what is takeable by kind or triage, or every Ticket about X by text, as before filing one. ' +
-  'Never returns bodies; fetch those with get_tickets. ' +
+  'omitted: find by text whether something was filed, done or decided, or see what is takeable by ' +
+  'kind or triage. Never returns bodies; fetch those with get_tickets. ' +
   'For what was done or decided; what to work on next is in list_efforts.';
 
 export interface Board {

@@ -45,7 +45,7 @@ import {
   getBoardInputSchema,
   renderBoard,
 } from './tools/get-board.ts';
-import { assertNarrowed, hasFilter, renderFound } from './tools/find-tickets.ts';
+import { assertNarrowed, hasFilter, renderFound, textsOf } from './tools/find-tickets.ts';
 import {
   getTicketsDescription,
   getTicketsInputSchema,
@@ -370,7 +370,20 @@ function buildServer(
       assertNarrowed(slug, filters);
       const workspace = resolveWorkspace(root, context);
       const driver = registry.forWorkspace(workspace);
-      const [efforts, tickets] = await Promise.all([driver.listEfforts(), driver.listTickets()]);
+      const texts = textsOf(filters);
+      if (texts.length > 0 && driver.searchBodies === undefined) {
+        throw new Error(
+          'Nothing was searched: the storage driver of this server cannot look a text up in ' +
+            'the bodies of Tickets. Leave out match and match_any.',
+        );
+      }
+      const [listed, all, search] = await Promise.all([
+        driver.listEfforts(),
+        driver.listTickets(),
+        texts.length > 0 ? driver.searchBodies?.(texts) : undefined,
+      ]);
+      // A search answers from its own read, which the cached scan may lag behind.
+      const { efforts, tickets } = search ?? { efforts: listed, tickets: all };
 
       const effort = efforts.find(candidate => candidate.slug === slug);
       if (slug !== undefined && effort === undefined) {
@@ -380,7 +393,7 @@ function buildServer(
       const warnings = driver.workspaceWarnings();
       const text =
         effort === undefined || hasFilter(filters)
-          ? renderFound({ efforts, tickets, warnings }, effort, filters)
+          ? renderFound({ efforts, tickets, warnings, places: search?.places }, effort, filters)
           : renderBoard(boardFor(effort, tickets, warnings));
       return { content: [{ type: 'text', text }] };
     },

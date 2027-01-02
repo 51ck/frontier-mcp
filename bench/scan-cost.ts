@@ -22,6 +22,7 @@
  *
  * Run: `pnpm run bench:scan [--out=<path>] [--no-gc]`
  * T49 create-only comparison: add `--group=create` (raw samples included).
+ * T1g1ezn text search beside the scan it repeats: add `--group=search`.
  */
 /*
  * `no-await-in-loop` is right about production code and wrong about this file.
@@ -814,6 +815,42 @@ async function measureCreates(fixture: Fixture, batchSize: number) {
   };
 }
 
+/** Words most of this repository's Tickets hold, so nearly every body costs an excerpt too. */
+const SEARCHED = ['commit', 'tracker', 'scan', 'workspace'];
+
+async function runSearchBenchmark(): Promise<void> {
+  say(`T1g1ezn text search — ${JSON.stringify(attribution())}`);
+  say('OS-warm clones; one driver, watcher settle disabled; the driver call only, no rendering.');
+  const { dir, fixtures } = await buildFixtures(join(import.meta.dirname, '../.scratch'), false);
+  try {
+    for (const fixture of fixtures.filter(({ name }) => !name.includes('~200 '))) {
+      const scans: number[] = [];
+      const searches: number[] = [];
+      let hits = 0;
+      for (let i = 0; i < SCAN_WARMUPS + fixture.iterations; i += 1) {
+        const driver = createMarkdownDriver(fixture.root, { watcherSettleMs: [] });
+        const scan = await timed(() => driver.listTickets());
+        const search = await timed(async () => {
+          hits = (await driver.searchBodies?.(SEARCHED))?.places.size ?? 0;
+        });
+        driver.close();
+        if (i < SCAN_WARMUPS) continue;
+        scans.push(scan);
+        searches.push(search);
+      }
+      say(
+        `${fixture.name}: ${String(fixture.ticketCount)} Tickets, ` +
+          `${String(Math.round(fixture.totalTicketBytes / 1024))}KB; ${String(hits)} bodies hit`,
+      );
+      say(HEADER);
+      say(row(summarize(scans), 'cold scan'));
+      say(row(summarize(searches), 'search'));
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 async function runCreateBenchmark(): Promise<void> {
   const machine = attribution();
   const out = option('out') ?? join(tmpdir(), 'frontier-create-cost.json');
@@ -1038,4 +1075,5 @@ const role = option('role') ?? 'benchmark';
 if (role === 'session') await runSession();
 else if (role === 'memory') await runMemoryProbe();
 else if (option('group') === 'create') await runCreateBenchmark();
+else if (option('group') === 'search') await runSearchBenchmark();
 else await runBenchmark();
