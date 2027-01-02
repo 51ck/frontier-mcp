@@ -14,6 +14,7 @@ import {
   ticketWarnings,
   type getBoardInputSchema,
 } from './get-board.ts';
+import { carries, renderTags, tagsInUse } from './tags.ts';
 import { unreadIn } from './unread.ts';
 
 /** The arguments of `get_board` that say which Tickets it shows. */
@@ -28,7 +29,7 @@ export function assertNarrowed(slug: string | undefined, filters: Filters): void
   if (slug !== undefined || hasFilter(filters)) return;
   throw new Error(
     'Pass effort for one Board, or a filter to find Tickets in every Effort: ' +
-      'status, kind, triage, match, match_any. list_efforts shows the Efforts and what is unfinished.',
+      'status, kind, triage, tags, match, match_any. list_efforts shows the Efforts and what is unfinished.',
   );
 }
 
@@ -74,14 +75,13 @@ export function renderFound(
   const frontier = frontierOf(tickets, names);
   const read = effort === undefined ? workspace.efforts : [effort];
 
-  const inScope = read
-    .flatMap(({ slug }) =>
-      boardOrder(
-        tickets.filter(ticket => ticket.effort === slug),
-        names,
-      ),
-    )
-    .filter(ticket => fits(ticket, filters, frontier.has(ticket)));
+  const all = read.flatMap(({ slug }) =>
+    boardOrder(
+      tickets.filter(ticket => ticket.effort === slug),
+      names,
+    ),
+  );
+  const inScope = all.filter(ticket => fits(ticket, filters, frontier.has(ticket)));
   const found =
     places === undefined
       ? inScope.map(ticket => ({ ticket, place: undefined }))
@@ -102,6 +102,7 @@ export function renderFound(
   if (places !== undefined && found.length === 0) {
     lines.push(...nothingFound(inScope, filters, places));
   }
+  lines.push(...unknownTags(all, filters));
 
   const line = ({ ticket }: Found) => ticketLines([ticket], { frontier, names }, { blocks: true });
   const first = shown.filter(({ place }) => place === undefined);
@@ -126,12 +127,13 @@ export function renderFound(
 }
 
 function fits(ticket: TicketSummary, filters: Filters, takeable: boolean): boolean {
-  const { status, kind, triage } = filters;
+  const { status, kind, triage, tags = [] } = filters;
   return (
     (status === undefined ||
       status.some(wanted => (wanted === 'takeable' ? takeable : wanted === ticket.status))) &&
     (kind === undefined || kind === ticket.kind) &&
-    (triage === undefined || triage === ticket.triage)
+    (triage === undefined || triage === ticket.triage) &&
+    tags.every(tag => carries(ticket.tags, tag))
   );
 }
 
@@ -205,14 +207,33 @@ function nothingFound(
   ];
 }
 
+/** Tags in use named for a caller that guessed one, before the rest are counted. */
+const TAGS_NAMED = 10;
+
+/** A tag none of the Tickets read carries is a guess, so the tags there are follow it. */
+function unknownTags(tickets: readonly TicketSummary[], { tags = [] }: Filters): string[] {
+  const unknown = tags.filter(tag => !tickets.some(ticket => carries(ticket.tags, tag)));
+  if (unknown.length === 0) return [];
+  const used = tagsInUse(tickets.map(ticket => ticket.tags));
+  const rest = used.length - TAGS_NAMED;
+  return [
+    `no Ticket read carries ${renderTags(unknown)}; ` +
+      (used.length === 0
+        ? 'no tag is in use'
+        : `tags in use: ${renderTags(used.slice(0, TAGS_NAMED))}` +
+          (rest > 0 ? ` and ${String(rest)} more` : '')),
+  ];
+}
+
 function opening(count: number, effort: Effort | undefined, filters: Filters): string {
-  const { status, kind, triage, match, match_any: any } = filters;
+  const { status, kind, triage, tags, match, match_any: any } = filters;
   return [
     `${String(count)} ${count === 1 ? 'Ticket' : 'Tickets'}`,
     effort === undefined ? undefined : `effort=${onOneLine(effort.slug)}`,
     status === undefined ? undefined : `status=${status.join(',')}`,
     kind === undefined ? undefined : `kind=${kind}`,
     triage === undefined ? undefined : `triage=${triage}`,
+    tags === undefined ? undefined : `tags=${renderTags(tags)}`,
     match === undefined ? undefined : `match=${match.map(quoted).join(',')}`,
     any === undefined ? undefined : `match_any=${any.map(quoted).join(',')}`,
   ]
@@ -241,6 +262,7 @@ function leftOut(left: readonly Found[], effort: Effort | undefined, filters: Fi
   const narrower = [
     effort === undefined ? 'effort' : undefined,
     ...(['status', 'kind', 'triage'] as const).filter(name => filters[name] === undefined),
+    'tags',
     'match',
   ].filter(name => name !== undefined);
   return (

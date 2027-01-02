@@ -184,13 +184,13 @@ describe('the cut of a text search', () => {
     ).toBe('aaaaaaccccc');
     expect(listed(inText)).toEqual(['b10', 'b11', 'd10', 'd11', 'd12', 'd13', 'd14', 'd15', 'd16']);
     expect(result.split('\n').at(-1)).toBe(
-      'and 7 more, none unfinished; narrow with effort, status, kind, triage, match',
+      'and 7 more, none unfinished; narrow with effort, status, kind, triage, tags, match',
     );
     expect(await search({ match: ['caching'] })).toBe(result);
 
     const unfinished = await connect(some('beta', 'b', 23, 'Other', 'On caching.'));
     expect(await unfinished.search({ match: ['caching'], effort: 'beta' })).toMatch(
-      /\nand 3 more, 3 unfinished; narrow with status, kind, triage, match$/,
+      /\nand 3 more, 3 unfinished; narrow with status, kind, triage, tags, match$/,
     );
   });
 });

@@ -580,7 +580,8 @@ Rendering rules that are load-bearing, not cosmetic:
     heading is left out of an excerpt from below it, since the line names the section.
 - **`get_board` narrowed by a filter reads every Effort** (`frontier-v1.Tik4z0t`; the specification is the
   answer of `frontier-search.search-capabilities`). `status` is a list, any of which fits; `kind` and
-  `triage` are one value; different arguments combine with AND. `takeable` is a filter value, exactly what
+  `triage` are one value; `tags` is a list, every one of which the Ticket carries, compared whole with case
+  ignored and nothing trimmed; different arguments combine with AND. `takeable` is a filter value, exactly what
   a Board marks `>`, and never a Status: it is in the input schema and in `src/tools/find-tickets.ts`, and
   reaches neither the domain type nor a file. `effort` alone is the plain Board, byte-identical to the one
   before filters, pinned in `test/find-tickets.test.ts`. Neither `effort` nor a filter is refused, naming
@@ -597,12 +598,16 @@ Rendering rules that are load-bearing, not cosmetic:
     dropped blockers, `wontfix`, stale claims. They name a Ticket as a call takes it (`Names.addressOf`),
     since two Efforts may share a bare name. `files no filter saw` counts the excluded files of the Efforts
     read, and the unread ones by the rule of the unread line. Nothing found is a zero count, not an error.
-  - The one takeable Ticket of three Efforts costs 31 tokens against 1,164 for the three Boards, pinned in
-    `test/read-path-cost.test.ts` with the schema, which a client that defers loads on first use only.
-- **`match` and `match_any` find a literal text** (`frontier-v1.Tiovvu9`, `frontier-v1.T1g1ezn`). Every text of `match` occurs in
-  the Ticket, and at least one of `match_any`. The rule is `src/text-match.ts`, above the seam, so that a
-  driver asks the same question: a substring, case folded character by character, each whitespace run one
-  space on both sides; no regex, fuzzy match or ranking. A space at the end of a text belongs to it.
+  - A tag no Ticket of the Efforts read carries is named, with the tags in use there, most used first, ten
+    and a count (`frontier-search.filter-by-tag`), since an agent can only guess which tags exist.
+  - The one takeable Ticket of three Efforts costs 31 tokens against 1,164 for the three Boards. The
+    filters and what the description says of them took the tool entry from 173 tokens to 402, which
+    Claude Code loads on first use only. Both are pinned in `test/read-path-cost.test.ts`.
+- **`match` and `match_any` find a literal text** (`frontier-v1.Tiovvu9`, `frontier-v1.T1g1ezn`). Every
+  text of `match` occurs in the Ticket, and at least one of `match_any`. The rule is `src/text-match.ts`,
+  above the seam, so that a driver asks the same question: a substring, case folded character by character,
+  each whitespace run one space on both sides; no regex, fuzzy match or ranking. A space at the end of a
+  text belongs to it.
   - Looked up in what a Board line opens with (the id, or the bare name of a Ticket without one, never
     `<effort>.<name>` nor the filename of a Ticket with an id), the title, `answer_gist`, `dropped_reason`,
     and always the body, comments and code included: most of what was looked for here stands in bodies
@@ -924,7 +929,7 @@ Rendering rules that are load-bearing, not cosmetic:
   verbatim between `check_tracker contract` markers, pinned by `test/check-tracker.test.ts`; its
   Diagnostics table is pinned to the contract's codes. A clean result is ~1350 tokens and the tool
   entry 177, against `migrate_effort`'s 181, pinned in `test/read-path-cost.test.ts`.
-- **A Board line never shows tags** — showing and filtering them belongs to `frontier-search`.
+- **A Board line never shows tags**, a narrowed one included: `get_board` filters by them, `get_tickets` shows them.
   Two tags on each of the 15 lines of the named Board would cost 81 tokens (354 to 435), pinned in
   `test/read-path-cost.test.ts`. `get_tickets` shows them in its header line as `tags=a,b`, a tag
   holding a comma, whitespace, a quote, a control character or U+2028/U+2029 JSON-quoted, with no

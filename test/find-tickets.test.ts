@@ -192,7 +192,7 @@ describe('get_board narrowed by Status, kind and Triage role', () => {
       // oxlint-disable-next-line no-await-in-loop -- two calls, each its own message
       const error = await frontier.callExpectingError('get_board', args);
       expect(error).toContain('list_efforts');
-      expect(error).toContain('status, kind, triage, match, match_any');
+      expect(error).toContain('status, kind, triage, tags, match, match_any');
     }
     expect(await frontier.callExpectingError('get_board', { status: [] })).toContain('status');
     expect(await frontier.callExpectingError('get_board', { status: 'open' })).toContain('status');
@@ -209,7 +209,7 @@ describe('get_board narrowed by Status, kind and Triage role', () => {
     expect(all.filter(line => line.startsWith('> '))).toHaveLength(25);
     expect(all.filter(line => line.includes('build/resolved'))).toHaveLength(20);
     expect(all.at(-1)).toBe(
-      'and 10 more, none unfinished; narrow with effort, status, triage, match',
+      'and 10 more, none unfinished; narrow with effort, status, triage, tags, match',
     );
 
     const one = await board({ effort: 'beta', kind: 'build' });
@@ -266,5 +266,81 @@ describe('get_board narrowed by Status, kind and Triage role', () => {
       'T1  Other  build/open  blocks=T2',
       'T2  Waits  build/open  blocked_by=T1@alpha',
     ]);
+  });
+});
+
+/** {@link named}, carrying `tags` as YAML has them. */
+function tagged(tags: string, fields: TicketFields = {}): string {
+  return named('Tagged', fields).replace('blocked_by:', `tags: [${tags}]\nblocked_by:`);
+}
+
+const names = (result: string) =>
+  [...result.matchAll(/^(?:> )?(\w) {2}/gm)].map(([, name]) => name);
+
+describe('get_board narrowed by tags', () => {
+  const TAGGED: FixtureTree = {
+    '.scratch/alpha/issues/a.md': tagged('Hotfix, needs review'),
+    '.scratch/alpha/issues/b.md': tagged('hotfix', DONE),
+    '.scratch/alpha/issues/c.md': tagged('hotfixes, backend, backend, Backend'),
+    '.scratch/beta/issues/d.md': tagged('HOTFIX, api'),
+    '.scratch/beta/issues/e.md': named('Plain'),
+  };
+
+  it('finds the open Tickets carrying a tag, whole and case ignored, in every Effort', async () => {
+    const { board } = await connect(TAGGED);
+    expect(await board({ tags: ['hotfix'], status: ['open'] })).toBe(
+      [
+        '2 Tickets  status=open  tags=hotfix',
+        '',
+        'alpha:',
+        '> a  Tagged  build/open',
+        'beta:',
+        '> d  Tagged  build/open',
+      ].join('\n'),
+    );
+  });
+
+  it('requires every tag, beside every other filter', async () => {
+    const { board } = await connect(TAGGED);
+    expect(names(await board({ tags: ['hotfix', 'NEEDS REVIEW'] }))).toEqual(['a']);
+    expect(names(await board({ tags: ['hotfix'], effort: 'beta' }))).toEqual(['d']);
+    expect(names(await board({ tags: ['hotfix'], match: ['landed'] }))).toEqual(['b']);
+    // Both are in use, on no Ticket together: nothing to explain.
+    expect(await board({ tags: ['api', 'backend'] })).toBe('0 Tickets  tags=api,backend');
+    // A search by text does not look at tags.
+    expect(names(await board({ match: ['needs review'] }))).toEqual([]);
+  });
+
+  it('names a tag no Ticket read carries, with those in use, the most used first', async () => {
+    const { board } = await connect(TAGGED);
+    expect(await board({ tags: ['hot', 'hotfix', 'a,b'] })).toBe(
+      '0 Tickets  tags=hot,hotfix,"a,b"\n' +
+        'no Ticket read carries hot,"a,b"; tags in use: Hotfix,api,backend,hotfixes,"needs review"',
+    );
+    // Of the Effort read, whatever the other filters let through.
+    expect(await board({ tags: ['backend'], effort: 'beta', kind: 'decision' })).toMatch(
+      /\nno Ticket read carries backend; tags in use: api,HOTFIX$/,
+    );
+  });
+
+  it('counts the tags in use past ten, and says when there are none', async () => {
+    const { board } = await connect({
+      '.scratch/alpha/issues/a.md': tagged(
+        Array.from({ length: 12 }, (_, index) => `t${String(index + 10)}`).join(', '),
+      ),
+      '.scratch/beta/issues/b.md': named('Plain'),
+    });
+    expect(await board({ tags: ['x'] })).toMatch(/tags in use: t10,t11,.*,t19 and 2 more$/);
+    expect(await board({ tags: ['x'], effort: 'beta' })).toMatch(
+      /\nno Ticket read carries x; no tag is in use$/,
+    );
+  });
+
+  it('refuses an empty list, a bare string and a blank tag', async () => {
+    const { frontier } = await connect(TAGGED);
+    for (const tags of [[], 'hotfix', ['hotfix', ' ']]) {
+      // oxlint-disable-next-line no-await-in-loop -- each refusal is its own message
+      expect(await frontier.callExpectingError('get_board', { tags })).toContain('tags');
+    }
   });
 });

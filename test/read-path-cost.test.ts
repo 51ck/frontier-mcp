@@ -429,13 +429,12 @@ describe('the cost of telling get_board from list_efforts', () => {
     const entry = (await client.listTools()).tools.find(tool => tool.name === 'get_board');
 
     // Both show the unfinished Tickets. Measured: 155 without the sentence, 173
-    // with it. The filters and the sentence that says what they find took the
-    // entry to 295, match and match_any to 400, paid only in a session that
-    // loads the schema.
+    // with it. The six filters and the sentence that says what they find took the
+    // entry to 402, paid only in a session that loads the schema.
     expect(entry?.description).toMatch(
       / For what was done or decided; what to work on next is in list_efforts\.$/,
     );
-    expect(tokens(JSON.stringify(entry))).toBe(400);
+    expect(tokens(JSON.stringify(entry))).toBe(402);
   });
 });
 

@@ -7,6 +7,7 @@ import { frontierOf, holding } from '../frontier.ts';
 import { fullNameOf, indexNames, type Names } from '../names.ts';
 import { flat, onOneLine, onOneLineOrFlat } from '../one-line.ts';
 import { groupedDiagnostics } from './diagnostics.ts';
+import { tagsWanted } from './tags.ts';
 import { unreadLine } from './unread.ts';
 
 const texts = z
@@ -18,27 +19,27 @@ export const getBoardInputSchema = z.strictObject({
   effort: z
     .string()
     .optional()
-    .describe('Effort slug, as reported by list_efforts. Omit to read every Effort with a filter.'),
+    .describe('Effort slug, as reported by list_efforts. Optional with a filter.'),
   status: z
     .array(z.enum([...STATUSES, 'takeable']))
     .min(1)
     .optional()
-    .describe('Any of these; takeable is what a Board marks >.'),
+    .describe('Any of these; takeable is what is marked >.'),
   kind: z.enum(KINDS).optional(),
   triage: z.enum(TRIAGE_ROLES).optional(),
+  tags: tagsWanted.describe('Must carry them all. Case ignored.'),
   match: texts.describe(
-    'Texts that must all occur in the Ticket: id, title, gist or body. Literal, case ignored, ' +
-      'e.g. ["token cache","stale"].',
+    'Must all occur in the Ticket, body included. Literal, case ignored, e.g. ["token cache","stale"].',
   ),
-  match_any: texts.describe('At least one of these occurs: give several wordings of one thing.'),
+  match_any: texts.describe('At least one must occur: several wordings of one thing.'),
   root: z.string().optional().describe('Workspace directory. Defaults to the session workspace.'),
 });
 
 export const getBoardDescription =
   "An Effort's Destination, then one line per Ticket — name, title, kind, status, Edges — with the " +
-  'Frontier marked. With a filter, only the Tickets that fit, across every Effort if effort is ' +
-  'omitted: find by text whether something was filed, done or decided, or see what is takeable by ' +
-  'kind or triage. Never returns bodies; fetch those with get_tickets. ' +
+  'Frontier marked. Or, with filters, the Tickets that fit in every Effort: by text, as before ' +
+  'filing one, or what is takeable by kind, triage or tag. ' +
+  'Never returns bodies; fetch those with get_tickets. ' +
   'For what was done or decided; what to work on next is in list_efforts.';
 
 export interface Board {

@@ -28,6 +28,7 @@ Measured on 2026-11-24 for `Tu3qzvu`, 148 Tickets: to judge the 19 body-only hit
 ## Decisions so far
 
 <!-- GENERATED: overwritten on every mutation through the server. Do not hand-edit. -->
+- [filter-by-tag — A Board can be narrowed to the Tickets carrying a tag](issues/filter-by-tag.md) — get_board takes tags: every one must be carried, whole and case ignored, with every other filter; a tag nobody carries is named with the tags in use
 - [search-capabilities — Which search and retrieval capabilities Frontier agent workflows actually need](issues/search-capabilities.md) — get_board gains optional status, kind, triage, tags, match and match_any over every Effort; text search always reads bodies; narrowed lines show blocks=
 - [tag-filter-rules — How a tag filter matches, combines and is discovered](issues/tag-filter-rules.md) — tags on get_board is a list: every tag required, whole and case ignored, no exclusion; never on a Board line; an unknown tag lists those in use
 <!-- /GENERATED -->
