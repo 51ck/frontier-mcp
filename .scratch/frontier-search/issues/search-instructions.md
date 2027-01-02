@@ -2,9 +2,10 @@
 frontier: ticket
 title: An agent learns from the server's instructions that it can search
 kind: build
-status: open
+status: resolved
 triage: ready-for-agent
 blocked_by: [T1g1ezn, filter-by-tag]
+answer_gist: "The instructions stay as they are: a bullet naming match_any stopped Haiku 5.5 from reading whole Boards first (0 of 16 against 9 of 16), but the small code change without a Ticket failed the cost rule written beforehand"
 ---
 
 ## Problem
@@ -16,9 +17,66 @@ The instructions stand at their token ceiling, and their wording was measured in
 ## Acceptance criteria
 
 - [x] Sessions of the build as it is show whether agents find the search without a word in the instructions, for a duplicate check, a Ticket that mentions a path, and a decision asked for by topic
-- [ ] If they do not, a wording that names the search is counted against it in the same sessions, and the small request with no Ticket is not made dearer beyond what those sessions show
-- [ ] The ceiling in `test/read-path-cost.test.ts` holds, or its change is stated with what it costs a session
-- [ ] AGENTS.md records the wording and the counts
+- [x] If they do not, a wording that names the search is counted against it in the same sessions, and the small request with no Ticket is not made dearer beyond what those sessions show
+- [x] The ceiling in `test/read-path-cost.test.ts` holds, or its change is stated with what it costs a session
+- [x] AGENTS.md records the wording and the counts
+
+## Answer
+
+**The instructions stay as they are.** The bullet that names the search did what it was for, and it failed the third of three conditions written down before the first session: a small code change that no Ticket describes must not get dearer.
+
+The wording tried, in place of ``What was done or decided: `get_board { effort }`.`` and only where a Ticket is unfinished:
+
+> What was done or decided, or which Tickets mention X: `get_board { match_any: ["X", "other wording"] }`; one Effort: `get_board { effort }`.
+
+It costs 22 tokens by bytes over four, 347 in place of 325. The code, the pins and the ceiling are back as they were.
+
+### The three conditions
+
+1. Haiku 5.5 asks for whole Boards first in fewer sessions on a and b together, one-sided Fisher p at most 0.05. **Holds:** 9 of 16 without the bullet, 0 of 16 with it, p = 0.0004.
+2. No cell has more wrong answers. **Holds:** all 96 are right.
+3. Task d is not dearer. **Fails**, on Haiku, in two of its parts:
+   - The new median had to lie within the range of the old sessions. It is 558,448 input tokens; the dearest old session took 552,957.
+   - No larger share of sessions may look in the tracker beyond one `list_efforts`. One of 8 did, with `get_board { match_any: ["zero-width", "U+200B", "onOneLine"] }` and no hit; none of the 8 old ones did.
+   - The third part, a rank test, passes: p = 0.14. On Opus 5.6 d was not dearer.
+
+### The counts
+
+Old is the build without the bullet: the sessions of the first stage and 16 more on Haiku. Tasks, prompts and method are those of the first stage, in the comment below. 64 new sessions, the two builds in turn, none lost, $5.19.
+
+| Task | Model | Bullet | Right | Searched by text | Whole Boards first | Requests, median | Input tokens, median (range, thousands) | Output, median |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a. Duplicate check | Haiku | old | 8 of 8 | 7 | 4 | 4 | 174,430 (113 to 220) | 2,121 |
+| a. | Haiku | new | 8 of 8 | 8 | 0 | 3 | 104,231 (97 to 272) | 1,678 |
+| a. | Opus | old | 4 of 4 | 4 | 0 | 5 | 210,238 (199 to 218) | 1,725 |
+| a. | Opus | new | 4 of 4 | 4 | 0 | 5 | 214,154 (206 to 237) | 1,864 |
+| b. Tickets that mention a path | Haiku | old | 8 of 8 | 8 | 5 | 4 | 169,172 (94 to 244) | 2,272 |
+| b. | Haiku | new | 8 of 8 | 8 | 0 | 2 | 59,912 (60 to 60) | 1,300 |
+| b. | Opus | old | 4 of 4 | 4 | 0 | 4 | 128,479 (94 to 133) | 1,157 |
+| b. | Opus | new | 4 of 4 | 4 | 0 | 4 | 123,354 (122 to 126) | 1,088 |
+| c. What was decided | Haiku | old | 8 of 8 | 0 | 0 | 5 | 164,494 (140 to 225) | 2,506 |
+| c. | Haiku | new | 8 of 8 | 8 | 0 | 5 | 165,077 (139 to 256) | 2,648 |
+| c. | Opus | old | 4 of 4 | 1 | 0 | 3 | 101,182 (100 to 146) | 1,167 |
+| c. | Opus | new | 4 of 4 | 4 | 0 | 3 | 98,744 (98 to 103) | 1,034 |
+| d. Small change, no Ticket | Haiku | old | 8 of 8 | 0 | 0 | 10 | 475,431 (289 to 553) | 5,713 |
+| d. | Haiku | new | 8 of 8 | 1 | 0 | 12 | 558,448 (353 to 756) | 6,890 |
+| d. | Opus | old | 4 of 4 | 0 | 0 | 7 | 319,264 (287 to 529) | 5,216 |
+| d. | Opus | new | 4 of 4 | 0 | 0 | 6 | 277,637 (225 to 286) | 4,275 |
+
+### What the sessions on d show
+
+All 24 were read call by call. The requests that make the new Haiku sessions longer are spent on the code: reading and editing `test/one-line.test.ts`, running the suite, comparing with a clean tree. The one search took one request of eleven, and that session, at 415,272 tokens, was below the median of both builds. So the sessions do not show that the bullet made the others longer, and eight a build are too few to exclude it.
+
+### Besides the conditions
+
+- On c the bullet made every session search, and all twelve still read or searched the files as well. It saved nothing there.
+- On a Haiku began with words as common as `header` and `diff` and got 73 to 161 hits. The right Ticket was among them.
+
+### Not settled
+
+- Whether d gets dearer on Haiku. More sessions of d alone on both builds would tell; that needs a new rule written first, not a second reading of this one.
+- What the bullet adds to a session's first request in Claude Code. It was not measured, since the bullet is not kept.
+- The points under "Not known" in the comment below stand.
 
 ## Comments
 
