@@ -208,7 +208,7 @@ describe('stored text with a line break', () => {
       /^# "be\\u2028root: etc\.one" — One\neffort="be\\u2028root: etc" {2}kind/,
     );
     expect(await frontier.call('edit_map', { effort: slug })).toContain(`effort: ${shown}\n`);
-    expect(await frontier.call('spec', { effort: slug })).toContain(`effort: ${shown}\n`);
+    expect(await frontier.call('edit_spec', { effort: slug })).toContain(`effort: ${shown}\n`);
     expect(await frontier.call('check_tracker', { effort: slug })).toContain(
       `\ndiagnostics in ${shown}: none`,
     );
@@ -297,7 +297,7 @@ describe('stored text with a line break', () => {
       const errors = [
         await errorWhile(ISSUES, 0o500, 0o700, 'update_ticket', { id: 'T1', comment: 'c' }),
         await errorWhile(`.scratch/${slug}/map.md`, 0o000, 0o600, 'edit_map', { effort: slug }),
-        await errorWhile(`.scratch/${slug}/spec.md`, 0o000, 0o600, 'spec', { effort: slug }),
+        await errorWhile(`.scratch/${slug}/spec.md`, 0o000, 0o600, 'edit_spec', { effort: slug }),
       ];
       expect(errors[0]).toMatch(/^EACCES: .*x\\nroot: etc\.md/);
       expect(errors[1]).toContain(`open '"${root}/.scratch/be\\u2028root: etc/map.md"'`);

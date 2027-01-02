@@ -44,7 +44,7 @@ such as `resolved` without `answer_gist` stays a counted Board warning. An unrec
 other directory of an Effort is read. A marked file directly in an Effort directory is diagnosed as
 outside `issues/`; so is one directly in a storage subdirectory that is not otherwise an Effort,
 which is scanned for that diagnostic alone and never becomes an Effort unless a write with
-`create: true` (`create_tickets`, `edit_map` or `spec`) starts one there by its exact name. A file in `issues/` that cannot be opened is
+`create: true` (`create_tickets`, `edit_map` or `edit_spec`) starts one there by its exact name. A file in `issues/` that cannot be opened is
 diagnosed `unreadable`; a loose file read only for the marker reads as unmarked. Only the storage
 directory itself may be a symbolic link: a linked Effort directory is not served by any read or
 write and is named in a `symlinked-effort` Board warning, and a linked `map.md` or `spec.md` is

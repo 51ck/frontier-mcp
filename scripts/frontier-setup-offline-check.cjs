@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
-// The setup cases that need no registry and no real client: the doctor and
-// Claude Code apply against a stand-in `claude`. CI runs this on every OS;
+// The setup cases that need no registry and no real client: the tool lists the
+// handshake takes, the doctor, and Claude Code apply against a stand-in `claude`. CI runs this on every OS;
 // symlink and shell stand-in cases are POSIX-only.
 
 const assert = require('node:assert/strict');
@@ -33,6 +33,7 @@ async function main() {
   try {
     windowsShimCheck();
     if (POSIX) posixQuotingCheck();
+    await toolListCheck(temporary);
     await doctorCheck(temporary);
     await codexProjectCheck(temporary);
     await claudeShadowCheck(temporary);
@@ -43,6 +44,55 @@ async function main() {
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
+}
+
+// The lists are written out rather than taken from the script: they are what
+// published servers answer, and what the next major is planned to.
+async function toolListCheck(temporary) {
+  const server = path.join(temporary, 'tool-list-server.cjs');
+  await writeFile(
+    server,
+    `'use strict';
+const tools = process.argv.slice(2).map(name => ({ name }));
+require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
+  const { id } = JSON.parse(line);
+  if (id !== undefined)
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result: { tools } }) + '\\n');
+});
+`,
+    'utf8',
+  );
+  const check = names =>
+    testing.protocolCheck({ command: process.execPath, args: [server, ...names] }, temporary);
+
+  const always = 'list_efforts get_board get_tickets create_tickets update_ticket edit_map'.split(
+    ' ',
+  );
+  const until30 = [...always, 'spec', 'migrate_effort'];
+  const until45 = [...always, 'spec', 'check_tracker'];
+  const withBoth = [...until45, 'edit_spec'];
+  const nextMajor = [...always, 'check_tracker', 'edit_spec'];
+
+  const refused = [
+    [],
+    [...until30, 'check_tracker'],
+    [...withBoth, 'unknown_tool'],
+    ...until30.map(missing => without(until30, missing)),
+    ...until45.map(missing => without(until45, missing)),
+    ...nextMajor.map(missing => without(nextMajor, missing)),
+    // Without spec or edit_spec the nine are another list, which is right.
+    ...[...always, 'check_tracker'].map(missing => without(withBoth, missing)),
+  ];
+  await Promise.all([
+    ...[until30, until45, withBoth, nextMajor].map(check),
+    ...refused.map(names =>
+      assert.rejects(check(names), /take the script from that release/, names.join()),
+    ),
+  ]);
+}
+
+function without(names, missing) {
+  return names.filter(name => name !== missing);
 }
 
 function windowsShimCheck() {

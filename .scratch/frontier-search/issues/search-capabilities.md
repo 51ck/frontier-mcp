@@ -85,3 +85,23 @@ is built from it directly.
 4. Which of the seven are in.
 
 Still unrecorded: the maintainer's 2026-11-24 answers on `Tu3qzvu` exist only in thread `mcp:ea92bfec`, positions 23 and 38 to 40.
+
+2027-01-02, orchestrator: the questions were put to the maintainer again, with fresh counts on this tracker at `b54259c`. 208 Tickets, 41 unfinished.
+
+**What changed since the research of 2026-11-30:**
+
+- `list_efforts` now lists the unfinished Tickets up to 40, so "what can I take" needs no Board there. This tracker has just passed 40 and shows ten of 28 takeable ones.
+- All 11 Boards cost about 18,300 tokens, 14,258 in November. The lines of the unfinished Tickets are about 1,300 of them, and the 3 takeable builds that are `ready-for-agent` are 3 lines.
+- Claude Code loads the schema of `get_board` only when an agent looks it up, so the 80 to 130 tokens by which one string `q` is shorter are not paid by every session.
+
+**Text search:** 14 words that name features or topics here were looked up in id, title, gist and dropped reason, and then in the bodies. Every one had more Tickets that hold it in the body alone. Examples, summary fields then body alone: `stale` 9 and 43, `watcher` 8 and 23, `reopen` 2 and 26, `alwaysLoad` 0 and 2, `sqlite` 0 and 3. The words were chosen by hand, and it is one tracker.
+
+**Open for the maintainer, each with the recommendation given:**
+
+1. Typed arguments or one string `q`. Recommended: typed.
+2. Whether a text search always reads the bodies. Recommended: always, hits in title or gist first, so there is no `bodies` argument.
+3. Several words in one search. Recommended: all must occur in the Ticket; another phrasing is another call.
+4. Tags. Recommended: a `tags` filter, all given tags required, case ignored, no exclusion, not shown on a Board line.
+5. Whether a Board line also shows what the Ticket blocks. Recommended: no, `get_tickets` shows it already.
+
+2027-01-02: the answers that the comment of 2026-11-30 calls unrecorded stand on `Tu3qzvu` since today.

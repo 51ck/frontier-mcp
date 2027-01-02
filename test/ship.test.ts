@@ -69,18 +69,20 @@ function objectsIn(node: unknown, path: string): Array<[string, unknown]> {
 }
 
 describe('the shipped surface', () => {
-  it('exposes exactly eight tools and no ninth', async () => {
+  it('exposes exactly eight tools, and spec until the next major', async () => {
     const root = await makeFixtureTree({ '.git/HEAD': 'ref: refs/heads/main\n' });
     const { client } = await connectFrontier({ cwd: root, env: {} });
 
     const { tools } = await client.listTools();
 
     // The cap is a design constraint, not an outcome — every tool schema is
-    // context in every session. See AGENTS.md, Local Contracts.
+    // context in every session. `spec` is the old name of `edit_spec`, an
+    // exception that ends with the next major. See AGENTS.md, Local Contracts.
     expect(tools.map(tool => tool.name).toSorted()).toEqual([
       'check_tracker',
       'create_tickets',
       'edit_map',
+      'edit_spec',
       'get_board',
       'get_tickets',
       'list_efforts',
@@ -150,7 +152,7 @@ describe('the shipped surface', () => {
   it('marks four tools to load at session start, only where a Ticket is unfinished', async () => {
     const path = '.scratch/checkout/issues/coupon-codes.md';
     const bare = await listedTools({ '.git/HEAD': 'ref: refs/heads/main\n' });
-    expect(bare).toHaveLength(8);
+    expect(bare).toHaveLength(9);
     expect(bare.filter(({ _meta: meta }) => meta !== undefined)).toEqual([]);
 
     // Every session pays for a marked tool. See AGENTS.md, Local Contracts.
@@ -276,7 +278,7 @@ describe('the shipped surface', () => {
     expect(text).toContain('update_ticket');
     expect(text).toContain('create_tickets');
     expect(text).toContain('edit_map');
-    expect(text).toContain('spec');
+    expect(text).toContain('edit_spec');
     expect(text).toContain('check_tracker');
     expect(text).toContain('get_tickets');
     expect(text).toContain('.scratch/');
@@ -507,13 +509,13 @@ describe('tool annotations', () => {
   });
 
   it('declares the overwriting writers destructive, and says so out loud', async () => {
-    // These three replace or remove what was there: update_ticket rewrites
+    // These replace or remove what was there: update_ticket rewrites
     // fields and sections, edit_map replaces Destination/Notes and graduates
-    // fog away, spec puts a whole new body. True is also the default, and
+    // fog away, edit_spec puts a whole new body. True is also the default, and
     // stated anyway — see AGENTS.md, Local Contracts.
     const annotations = await annotationsByTool();
 
-    for (const name of ['update_ticket', 'edit_map', 'spec']) {
+    for (const name of ['update_ticket', 'edit_map', 'edit_spec', 'spec']) {
       expect(annotations[name], name).toMatchObject({
         readOnlyHint: false,
         destructiveHint: true,

@@ -215,7 +215,10 @@ export function trackerContract(storage: string): TrackerContract {
       role: `an Effort once it holds ${MAP_FILE}, ${SPEC_FILE} or ${ISSUES_DIR}/; the slug is ${SLUG_RULE}, and a directory whose name breaks that is never one`,
     },
     { path: `${effort}/${MAP_FILE}`, role: 'the Map: typed sections, edited with edit_map' },
-    { path: `${effort}/${SPEC_FILE}`, role: 'the Spec: one opaque document, written with spec' },
+    {
+      path: `${effort}/${SPEC_FILE}`,
+      role: 'the Spec: one opaque document, written with edit_spec',
+    },
     { path: `${effort}/${ISSUES_DIR}/`, role: 'Ticket files, listed and never recursed' },
     {
       path: `${effort}/${ISSUES_DIR}/<name>.md`,

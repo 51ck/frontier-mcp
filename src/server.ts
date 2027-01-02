@@ -32,6 +32,14 @@ import {
 } from './tools/create-tickets.ts';
 import { editMapDescription, editMapInputSchema, mapEditFor, renderMap } from './tools/edit-map.ts';
 import {
+  editSpecDescription,
+  editSpecInputSchema,
+  renderSpec,
+  specDescription,
+  specInputSchema,
+  type EditSpecInput,
+} from './tools/edit-spec.ts';
+import {
   boardFor,
   getBoardDescription,
   getBoardInputSchema,
@@ -49,7 +57,6 @@ import {
   renderEfforts,
   renderNoTracker,
 } from './tools/list-efforts.ts';
-import { renderSpec, specDescription, specInputSchema } from './tools/spec.ts';
 import { withWorkspace } from './tools/workspace-line.ts';
 import {
   claimEffect,
@@ -139,9 +146,9 @@ When done, before reporting, \`update_ticket\`: \`tick\` each criterion you veri
 /**
  * The tools Claude Code loads at session start where a Ticket is unfinished,
  * instead of deferring them until a search costs a request: those that find,
- * read, change and create Tickets. The other four stay deferred, because every
+ * read, change and create Tickets. The others stay deferred, because every
  * session pays for a loaded schema. `"alwaysLoad": false` on the server's entry in
- * the client's configuration defers all eight again.
+ * the client's configuration defers them all again.
  */
 const LOADED_AT_START: ReadonlySet<string> = new Set([
   'list_efforts',
@@ -651,37 +658,59 @@ function buildServer(
     },
   );
 
+  const specAnnotations: ToolAnnotations = {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: false,
+  };
+  const editSpec = async ({
+    effort,
+    create,
+    content,
+    expected_revision,
+    root,
+  }: EditSpecInput): Promise<CallToolResult> => {
+    const workspace = resolveWorkspace(root, context);
+    const driver = registry.forWorkspace(workspace);
+
+    const document =
+      content === undefined
+        ? await driver.readSpec(effort)
+        : await driver.putSpec(effort, content, expected_revision, {
+            createEffort: create === true,
+          });
+
+    const wrote = content !== undefined;
+
+    const rendered = renderSpec(effort, document);
+    return {
+      content: [{ type: 'text', text: wrote ? withWorkspace(workspace, rendered) : rendered }],
+    };
+  };
+
+  registerTool(
+    'edit_spec',
+    {
+      title: 'Edit Spec',
+      description: editSpecDescription,
+      inputSchema: editSpecInputSchema,
+      annotations: specAnnotations,
+    },
+    editSpec,
+  );
+
+  // The old name, until the next major. Listed, because a client offers its
+  // model only what tools/list holds.
   registerTool(
     'spec',
     {
-      title: 'Spec',
+      title: 'Spec (deprecated)',
       description: specDescription,
       inputSchema: specInputSchema,
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: true,
-        idempotentHint: false,
-        openWorldHint: false,
-      },
+      annotations: specAnnotations,
     },
-    async ({ effort, create, content, expected_revision, root }) => {
-      const workspace = resolveWorkspace(root, context);
-      const driver = registry.forWorkspace(workspace);
-
-      const document =
-        content === undefined
-          ? await driver.readSpec(effort)
-          : await driver.putSpec(effort, content, expected_revision, {
-              createEffort: create === true,
-            });
-
-      const wrote = content !== undefined;
-
-      const rendered = renderSpec(effort, document);
-      return {
-        content: [{ type: 'text', text: wrote ? withWorkspace(workspace, rendered) : rendered }],
-      };
-    },
+    editSpec,
   );
 
   registerTool(

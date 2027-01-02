@@ -15,7 +15,8 @@ export const getBoardInputSchema = z.strictObject({
 
 export const getBoardDescription =
   "An Effort's Destination, then one line per Ticket — name, title, kind, status, Edges — with the " +
-  'Frontier marked. Never returns bodies; fetch those with get_tickets.';
+  'Frontier marked. Never returns bodies; fetch those with get_tickets. ' +
+  'For what was done or decided; what to work on next is in list_efforts.';
 
 export interface Board {
   readonly effort: Effort;

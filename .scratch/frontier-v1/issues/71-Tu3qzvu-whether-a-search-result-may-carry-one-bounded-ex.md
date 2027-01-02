@@ -39,3 +39,16 @@ From `docs/research/2026-11-13-ticket-search.md`, sections 4 and 5:
 Recommendation from triage, for the maintainer to accept or reject: amend. Allow a search result one line per body-only hit, holding the section heading and at most 120 characters of flattened text around the first match; require that it come from a fresh read, that nothing read is cached, and that no call ever returns a whole body on a Board-shaped result. The reason is the fetch-to-triage cost recorded in the body. That figure is an estimate from file sizes and was not measured.
 
 `T1g1ezn` waits on this by Edge.
+
+2027-01-02, orchestrator, recording the maintainer's answers of 2026-11-24, read today in the thread where they were given. They had not reached this Ticket. The triage recommendation of 120 characters above is superseded.
+
+- **What the rule protects:** mostly cost, and keeping the context small.
+- **Where an excerpt may stand:** only on a call that searches bodies, never on a plain or filtered Board.
+- **Never a whole body or a whole section** on a Board-shaped result. A wider excerpt needs a new decision.
+- **Width:** at most 160 characters, "the size of an oldschool sms".
+- **A hit above the first heading** keeps its excerpt, with no section named.
+- **Whole words:** the maintainer questioned an excerpt cut in mid-word, and the proposal became: the window snaps inward to whole words. That last wording was not answered.
+- **One excerpt for each hit found in the body alone.** A Ticket that hit on its title or gist gets none.
+- **An excerpt never crosses the edge of its section.**
+
+The Ticket stays open until the search answers asked for on `frontier-search.search-capabilities` are in, because they decide which call searches bodies.

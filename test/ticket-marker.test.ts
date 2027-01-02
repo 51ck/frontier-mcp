@@ -67,7 +67,7 @@ function withoutElsewhere(files: Record<string, string>): Record<string, string>
 let runs = 0;
 
 /**
- * Each of the eight tools once: reads and refused writes aimed at the named
+ * Each tool once, a deprecated name aside: reads and refused writes aimed at the named
  * file and Effort, and the writers that cannot be aimed at it landing in an
  * Effort of their own beside it.
  */
@@ -85,7 +85,7 @@ async function everyTool(frontier: ConnectedFrontier, effort: string, id: string
     tickets: [{ name: 'other', title: 'Other' }],
   });
   await frontier.call('edit_map', { effort: elsewhere, create: true, destination: 'Away.' });
-  await frontier.call('spec', { effort: elsewhere, create: true, content: '# Away\n' });
+  await frontier.call('edit_spec', { effort: elsewhere, create: true, content: '# Away\n' });
   await frontier.call('check_tracker', { effort });
 }
 
@@ -682,8 +682,8 @@ describe('a symlinked Effort directory', () => {
       ['create_tickets', { effort: 'alpha', create: true, tickets: [{ name: 'new', title: 'N' }] }],
       ['edit_map', { effort: 'alpha' }],
       ['edit_map', { effort: 'alpha', create: true, destination: 'Moved.' }],
-      ['spec', { effort: 'alpha' }],
-      ['spec', { effort: 'alpha', create: true, content: '# Overwritten\n' }],
+      ['edit_spec', { effort: 'alpha' }],
+      ['edit_spec', { effort: 'alpha', create: true, content: '# Overwritten\n' }],
     ] as const) {
       expect(await frontier.callExpectingError(tool, args)).toContain('symbolic link');
     }
@@ -737,8 +737,8 @@ describe('a symlinked Header doc', () => {
     const before = await snapshot(outside);
 
     for (const [tool, args] of [
-      ['spec', { effort: 'alpha' }],
-      ['spec', { effort: 'alpha', content: '# Overwritten\n', expected_revision: 'x' }],
+      ['edit_spec', { effort: 'alpha' }],
+      ['edit_spec', { effort: 'alpha', content: '# Overwritten\n', expected_revision: 'x' }],
       ['edit_map', { effort: 'alpha' }],
       ['edit_map', { effort: 'alpha', destination: 'Moved.', expected_revision: 'x' }],
     ] as const) {

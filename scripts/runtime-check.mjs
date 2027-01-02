@@ -11,6 +11,7 @@ const TOOL_NAMES = [
   'check_tracker',
   'create_tickets',
   'edit_map',
+  'edit_spec',
   'get_board',
   'get_tickets',
   'list_efforts',
@@ -76,7 +77,7 @@ async function verifyPublicSurface(root) {
     assertEqual(
       tools.map(tool => tool.name).toSorted(),
       TOOL_NAMES,
-      'the server exposes exactly the eight public tools',
+      'the server exposes exactly the public tools',
     );
 
     const { resources } = await client.listResources();

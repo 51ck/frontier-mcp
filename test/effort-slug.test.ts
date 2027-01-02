@@ -34,7 +34,7 @@ const REFUSED: ReadonlyArray<readonly [name: string, slug: string]> = [
 
 const CALLS: ReadonlyArray<readonly [name: string, tool: string, args: Record<string, unknown>]> = [
   ['edit_map read', 'edit_map', {}],
-  ['spec read', 'spec', {}],
+  ['edit_spec read', 'edit_spec', {}],
   [
     'create_tickets create',
     'create_tickets',
@@ -42,7 +42,7 @@ const CALLS: ReadonlyArray<readonly [name: string, tool: string, args: Record<st
   ],
   ['edit_map create', 'edit_map', { create: true }],
   ['edit_map create with a section', 'edit_map', { create: true, destination: 'Out.' }],
-  ['spec create', 'spec', { create: true, content: '# Out\n' }],
+  ['edit_spec create', 'edit_spec', { create: true, content: '# Out\n' }],
 ];
 
 async function snapshot(root: string): Promise<Record<string, string>> {
@@ -95,8 +95,8 @@ describe('an Effort slug that is one directory name', () => {
       await frontier.call('edit_map', { effort: slug, create: true, destination: 'Somewhere.' });
       expect(await frontier.call('edit_map', { effort: slug })).toContain('Somewhere.');
 
-      await frontier.call('spec', { effort: slug, content: '# Kept\n' });
-      expect(await frontier.call('spec', { effort: slug })).toContain('# Kept');
+      await frontier.call('edit_spec', { effort: slug, content: '# Kept\n' });
+      expect(await frontier.call('edit_spec', { effort: slug })).toContain('# Kept');
       expect(await readFile(join(dir, 'spec.md'), 'utf8')).toBe('# Kept\n');
 
       expect(await frontier.call('get_board', { effort: slug })).toContain('Kept');

@@ -593,7 +593,7 @@ describe('an Effort slug that is not one directory name', () => {
 
     const errors = await Promise.all([
       frontier.callExpectingError('edit_map', { effort }),
-      frontier.callExpectingError('spec', { effort }),
+      frontier.callExpectingError('edit_spec', { effort }),
     ]);
 
     for (const error of errors) {
@@ -615,7 +615,7 @@ describe('an Effort slug that is not one directory name', () => {
         tickets: [{ name: 'ok', title: 'Should land nowhere' }],
       }),
       frontier.callExpectingError('edit_map', { effort, create: true, destination: 'Nowhere.' }),
-      frontier.callExpectingError('spec', { effort, create: true, content: '# Nowhere' }),
+      frontier.callExpectingError('edit_spec', { effort, create: true, content: '# Nowhere' }),
     ]);
 
     for (const error of errors) {
