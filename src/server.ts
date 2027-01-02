@@ -45,7 +45,13 @@ import {
   getBoardInputSchema,
   renderBoard,
 } from './tools/get-board.ts';
-import { assertNarrowed, hasFilter, renderFound, textsOf } from './tools/find-tickets.ts';
+import {
+  assertNarrowed,
+  hasFilter,
+  renderFound,
+  textsOf,
+  type Workspace,
+} from './tools/find-tickets.ts';
 import {
   getTicketsDescription,
   getTicketsInputSchema,
@@ -222,6 +228,13 @@ function unknownEffort(
   );
 }
 
+/** The workspace as the driver holds it, for a call that looks nothing up in a body. */
+async function listedWorkspace(driver: StorageDriver): Promise<Workspace> {
+  const [efforts, tickets] = await Promise.all([driver.listEfforts(), driver.listTickets()]);
+  // Asked last: they are about the scan the two lists were read from.
+  return { efforts, tickets, warnings: driver.workspaceWarnings(), places: undefined };
+}
+
 /** What `get_tickets` returns for these names, and the read it was rendered from. */
 async function readText(
   driver: StorageDriver,
@@ -377,23 +390,20 @@ function buildServer(
             'the bodies of Tickets. Leave out match and match_any.',
         );
       }
-      const [listed, all, search] = await Promise.all([
-        driver.listEfforts(),
-        driver.listTickets(),
-        texts.length > 0 ? driver.searchBodies?.(texts) : undefined,
-      ]);
-      // A search answers from its own read, which the cached scan may lag behind.
-      const { efforts, tickets } = search ?? { efforts: listed, tickets: all };
+      // One read either way: a search answers from its own, which the cached scan may lag behind.
+      const read =
+        (texts.length > 0 ? await driver.searchBodies?.(texts) : undefined) ??
+        (await listedWorkspace(driver));
+      const { efforts, tickets, warnings } = read;
 
       const effort = efforts.find(candidate => candidate.slug === slug);
       if (slug !== undefined && effort === undefined) {
         throw unknownEffort(slug, workspace, efforts);
       }
 
-      const warnings = driver.workspaceWarnings();
       const text =
         effort === undefined || hasFilter(filters)
-          ? renderFound({ efforts, tickets, warnings, places: search?.places }, effort, filters)
+          ? renderFound(read, effort, filters)
           : renderBoard(boardFor(effort, tickets, warnings));
       return { content: [{ type: 'text', text }] };
     },

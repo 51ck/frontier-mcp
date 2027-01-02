@@ -71,6 +71,7 @@ import {
   SECTION_HEADINGS,
 } from './header-doc.ts';
 import {
+  belowFence,
   classifyTicketFile,
   diagnosedNames,
   isMarked,
@@ -237,6 +238,15 @@ export function createMarkdownDriver(
     }
   };
 
+  /** What is wrong with the workspace as one read found it. */
+  const warningsOf = (claims: DuplicateClaims, linked: readonly string[]): string[] => {
+    const warnings = ignoredConfig === undefined ? [] : [ignoredConfig];
+    if (linked.length > 0) warnings.push(symlinkedEffortWarning(linked, relativeStorage));
+    if (claims.ids.length > 0) warnings.push(duplicateWarning(claims.ids, DUPLICATE_IDS));
+    if (claims.names.length > 0) warnings.push(duplicateWarning(claims.names, DUPLICATE_NAMES));
+    return warnings;
+  };
+
   const watcher: StorageWatcher = watchStorage(root, storageDir, invalidate, {
     debounceMs: watcherDebounceMs,
     settleMs: watcherSettleMs,
@@ -257,15 +267,7 @@ export function createMarkdownDriver(
     },
 
     workspaceWarnings() {
-      const warnings = ignoredConfig === undefined ? [] : [ignoredConfig];
-      if (linkedEfforts.length > 0) {
-        warnings.push(symlinkedEffortWarning(linkedEfforts, relativeStorage));
-      }
-      if (duplicates.ids.length > 0) warnings.push(duplicateWarning(duplicates.ids, DUPLICATE_IDS));
-      if (duplicates.names.length > 0) {
-        warnings.push(duplicateWarning(duplicates.names, DUPLICATE_NAMES));
-      }
-      return warnings;
+      return warningsOf(duplicates, linkedEfforts);
     },
 
     async assertAddressable(handle) {
@@ -314,11 +316,19 @@ export function createMarkdownDriver(
       // Fresh, as readTickets is, and in one walk: each file is opened once, so
       // a Ticket's title and body are of one moment and no body outlives its visit.
       const places = new Map<TicketSummary, readonly Place[]>();
-      const scanned = await walk((ticket, contents) => {
-        const found = placesIn(ticketBody(contents), texts);
-        if (found.length > 0) places.set(ticket, found);
-      });
-      return { efforts: effortsOf(scanned), tickets: scanned.flatMap(summariesOf), places };
+      const [scanned, linked] = await Promise.all([
+        walk((ticket, contents) => {
+          const found = placesIn(belowFence(contents), texts);
+          if (found.length > 0) places.set(ticket, found);
+        }),
+        readLinkedDirectories(storage),
+      ]);
+      return {
+        efforts: effortsOf(scanned),
+        tickets: scanned.flatMap(summariesOf),
+        warnings: warningsOf(duplicateClaims(scanned), linked),
+        places,
+      };
     },
 
     appliesTextEdits: true,

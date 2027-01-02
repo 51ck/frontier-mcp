@@ -90,11 +90,11 @@ Decided by the maintainer on 2027-01-02. This is the one specification of search
 - With text, 20 Tickets at most are shown, then one line with the exact number left out, how many of those are unfinished, and how to narrow. Places go to the first group before the second, and in each to unfinished Tickets before finished ones, then by Board order. (build)
 - Without text every unfinished Ticket is shown. Finished ones are cut at 20, with the same line, only when `effort` is left out. (build)
 - The Frontier, `blocks=` and warnings are computed over the whole workspace before anything is filtered.
-- Warnings kept: the workspace's own, and dangling Edges, dropped blockers, `wontfix` and stale claims of the Tickets shown. One more line, only when it applies, counts the excluded and unread files of the Efforts read, which no filter saw. (build)
+- Warnings kept: the workspace's own, and dangling Edges, dropped blockers, `wontfix` and stale claims of the Tickets shown. One more line, only when it applies, counts the files of the Efforts read that no filter saw: the excluded ones, the unmarked look-alikes, which `list_efforts` names `unmarked`, because such a file can hold the text while the search says zero, and the unread ones, those only while their Effort holds no Ticket, because beside Tickets they are notes.
 
 **Nothing found is an answer, not an error**
 
-- With `match`, each term's own count under the same other filters, and for a term with spaces also how many Tickets hold its words apart.
+- With text, every term given, in `match` and in `match_any` alike, with its own count under the filters that are not text, and for a term with spaces also how many Tickets hold its words apart.
 - With text, a word that Maps and Specs were not searched.
 - A given tag that no Ticket of the Efforts read carries is named, with the tags in use there, most used first, ten and then a count, or that there are none.
 

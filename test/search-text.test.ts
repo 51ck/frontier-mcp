@@ -1,4 +1,5 @@
-import { rm, writeFile } from 'node:fs/promises';
+import { createHook } from 'node:async_hooks';
+import { rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -126,16 +127,23 @@ describe('a text search over what a Board line shows', () => {
   it('counts each text and the words of a phrase when nothing is found', async () => {
     const { search } = await connect(FIELDS);
     expect(await search({ match: ['cache token', 'login', 'zebra'] })).toMatch(
-      /\neach alone, under the other filters: "cache token" 0 \(its words apart 1\), "login" 1, "zebra" 0\nMaps and Specs were not searched\.$/,
+      /\neach text alone, under the filters that are not text: "cache token" 0 \(its words apart 1\), "login" 1, "zebra" 0\nMaps and Specs were not searched\.$/,
     );
     // Under the filters of the call, which a count over every Ticket would hide.
     expect(await search({ match: ['cache', 'zebra'], status: ['open'] })).toContain(
-      'filters: "cache" 1, "zebra" 0\n',
+      'not text: "cache" 1, "zebra" 0\n',
     );
-    const any = await search({ match_any: ['zebra'] });
-    expect(any).toMatch(/^0 Tickets {2}match_any="zebra"/);
-    expect(any).not.toContain('each alone');
-    expect(any).toContain('\nMaps and Specs were not searched.');
+    // A text of match_any too, or nobody could tell which of the two arguments failed.
+    expect(await search({ match: ['cache'], match_any: ['zebra', 'hour token', 'cache'] })).toMatch(
+      /^3 Tickets/,
+    );
+    expect(await search({ match: ['cache'], match_any: ['zebra', 'hour the'] })).toContain(
+      'not text: "cache" 3, "zebra" 0, "hour the" 0 (its words apart 1)\n',
+    );
+    // A space at the edge of a text can be what it fails for. One given twice counts once.
+    expect(await search({ match: ['gives '], match_any: ['gives '] })).toContain(
+      'not text: "gives " 0 (its words apart 1)\n',
+    );
   });
 
   it('shows a text on one line, whatever it holds', async () => {
@@ -247,8 +255,9 @@ describe('a text search over bodies', () => {
     );
     // Nothing found: each count takes the body in too.
     expect(await search({ match: ['first login', 'cache'] })).toContain(
-      'filters: "first login" 0 (its words apart 1), "cache" 1\n',
+      'not text: "first login" 0 (its words apart 1), "cache" 1\n',
     );
+    expect(await search({ match_any: ['first login'] })).toContain('(its words apart 1)');
   });
 
   it('finds a phrase across a line break and from a heading into its text, never across sections', async () => {
@@ -265,6 +274,14 @@ describe('a text search over bodies', () => {
       // oxlint-disable-next-line no-await-in-loop -- three reads of one file
       expect(listed(await search({ match: [text] })), text).toEqual([]);
     }
+  });
+
+  it('finds a text that ends in a space at the end of a section and of the body', async () => {
+    const { search } = await one('A first  \n## Design\n\na needle\n\n## Notes\n\nthe last  ');
+    expect(place(await search({ match: ['first '] }))).toBe('A first');
+    expect(place(await search({ match: ['needle '] }))).toBe('## Design: a needle');
+    expect(place(await search({ match: ['last '] }))).toBe('## Notes: the last');
+    expect(listed(await search({ match: ['first ## design'] }))).toEqual([]);
   });
 
   it('takes a fenced ## line for text of the section around it', async () => {
@@ -359,6 +376,22 @@ describe('a text search over bodies', () => {
   });
 });
 
+/** How many files are opened while `call` runs, by the handles Node creates for them. */
+async function filesOpened(call: () => Promise<unknown>): Promise<number> {
+  let opened = 0;
+  const hook = createHook({
+    init: (_id, type) => {
+      if (type === 'FILEHANDLE') opened += 1;
+    },
+  }).enable();
+  try {
+    await call();
+  } finally {
+    hook.disable();
+  }
+  return opened;
+}
+
 describe('the read behind a text search', () => {
   const TREE: FixtureTree = {
     '.scratch/alpha/issues/one.md': named('One', 'Nothing yet.'),
@@ -380,7 +413,38 @@ describe('the read behind a text search', () => {
     expect(listed(await search({ match: ['renamed', 'needle'] }))).toEqual(['one']);
   });
 
-  it('leaves out a file that is no valid Ticket, and counts it', async () => {
+  it('opens each file once, in a workspace the server has not read before too', async () => {
+    const { frontier, search } = await connect(TREE);
+    const other = await makeFixtureTree(TREE);
+    expect(await filesOpened(() => search({ match: ['needle'] }))).toBe(2);
+    expect(
+      await filesOpened(() => frontier.call('get_board', { root: other, match: ['needle'] })),
+    ).toBe(2);
+  });
+
+  it('carries the warnings of its own read, not of the scan before it', async () => {
+    const { root, search } = await connect({
+      ...TREE,
+      '.scratch/alpha/issues/T1.md': ticket('T1', 'First needle'),
+    });
+    expect(await search({ match: ['needle'] })).not.toContain('warnings:');
+
+    await writeFile(join(root, '.scratch/alpha/issues/again.md'), ticket('T1', 'Second needle'));
+    await writeFile(join(root, '.scratch/alpha/issues/05-two.md'), named('Third needle'));
+    await symlink(join(root, '.scratch/alpha'), join(root, '.scratch/linked'));
+    const result = await search({ match: ['needle'] });
+    expect(listed(result)).toHaveLength(4);
+    expect(result).toMatch(/\n {2}symlinked-effort.*\.scratch\/linked/);
+    expect(result).toMatch(/\n {2}duplicate ids, .*T1/);
+    expect(result).toMatch(/\n {2}duplicate names, .*alpha\.two/);
+
+    await rm(join(root, '.scratch/linked'));
+    await rm(join(root, '.scratch/alpha/issues/again.md'));
+    await rm(join(root, '.scratch/alpha/issues/05-two.md'));
+    expect(await search({ match: ['needle'] })).not.toContain('warnings:');
+  });
+
+  it('leaves out a marked file whose fence does not parse, and counts it', async () => {
     const { search } = await connect({
       ...TREE,
       '.scratch/alpha/issues/broken.md': '---\nfrontier: ticket\ntitle: [\n---\n\nA needle.\n',

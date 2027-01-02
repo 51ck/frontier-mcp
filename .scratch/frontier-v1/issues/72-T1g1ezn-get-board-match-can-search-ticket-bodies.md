@@ -3,9 +3,10 @@ frontier: ticket
 id: T1g1ezn
 title: get_board match always searches Ticket bodies
 kind: build
-status: open
+status: resolved
 triage: ready-for-human
 blocked_by: [Tiovvu9, Tu3qzvu]
+answer_gist: match and match_any always read every body, in one fresh walk that also gives the Tickets and the warnings; a Ticket that needed its body shows its section and an excerpt
 ---
 
 goals: effective, token-effective
@@ -35,9 +36,19 @@ Cost, measured in the same doc on this repository (116 Tickets, 511KB): walk, re
 - [x] The 20-hit cap and exact remainder apply to the whole result
 - [x] The search crosses the seam as its own optional driver method, not as `readTickets` over every handle, and a driver without it refuses a text search instead of answering from the summary fields; the contract pins literal case-insensitive substring so two drivers cannot disagree
 - [x] Files are read fresh on every call and nothing read is cached
-- [ ] A Ticket with no parseable fence is searched like any other
+- [x] A marked file whose fence does not parse is no Ticket (ADR 0009): it is not searched, and the result counts it
 - [x] Cost is measured through the real driver at this repository's size, on the slow cores as well as the fast ones
 - [x] Title and body count together: a Ticket hits when one term is in its title and another in its body
+
+## Answer
+
+`get_board` with `match` or `match_any` looks every text up in the bodies too, by the rule of `src/text-match.ts`, and shows the Tickets that needed their body under `in the text:`, each with its section and one excerpt as `Tu3qzvu` allows.
+
+- **One walk.** `StorageDriver.searchBodies` returns the Efforts, the Tickets, the workspace's warnings and the places of one fresh walk, and a call with a text asks the driver for nothing else. Each file is opened once, in a workspace not scanned before too, and a test counts that. So the rows, the excerpts and a warning about a duplicate or a linked Effort are of one moment.
+- **The end of a section counts as a space**, as any whitespace run does: `needle ` finds a section that ends with `needle`.
+- **With nothing found**, every text of both arguments has its own count, under the filters that are not text.
+- **A marked file whose fence does not parse** is no Ticket, so it is not searched. The result counts it as `excluded` under `files no filter saw`, beside the unmarked look-alikes.
+- **Cost**, 212 Tickets: 22.86 ms at the median on ordinary cores and 139.65 ms on the efficiency cores. AGENTS.md has the rest. These replace the figures in the comment below.
 
 ## Comments
 

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { quoted } from '../one-line.ts';
+import { folded } from '../text-match.ts';
 
 const nonBlankTags = z.array(
   z.string().refine(value => value.trim() !== '', 'a tag must not be blank'),
@@ -17,7 +18,7 @@ export const tagsWanted = nonBlankTags.min(1).optional();
 
 /** Whether a Ticket carrying `held` carries `wanted`: the whole tag, case ignored. */
 export function carries(held: readonly string[], wanted: string): boolean {
-  return held.some(tag => sameTag(tag) === sameTag(wanted));
+  return held.some(tag => folded(tag) === folded(wanted));
 }
 
 /** The tags on any of these lists, the one on most lists first, each in the first spelling met. */
@@ -25,18 +26,14 @@ export function tagsInUse(lists: readonly (readonly string[])[]): readonly strin
   const uses = new Map<string, { readonly tag: string; readonly on: Set<readonly string[]> }>();
   for (const list of lists) {
     for (const tag of list) {
-      const use = uses.get(sameTag(tag)) ?? { tag, on: new Set() };
+      const use = uses.get(folded(tag)) ?? { tag, on: new Set() };
       use.on.add(list);
-      uses.set(sameTag(tag), use);
+      uses.set(folded(tag), use);
     }
   }
   return [...uses]
     .toSorted(([a, one], [b, other]) => other.on.size - one.on.size || (a < b ? -1 : 1))
     .map(([, { tag }]) => tag);
-}
-
-function sameTag(tag: string): string {
-  return tag.toLowerCase();
 }
 
 /**

@@ -6,7 +6,7 @@
  */
 
 import { onOneLine } from './one-line.ts';
-import { openingOf, sectionsOf } from './sections.ts';
+import { partsOf } from './sections.ts';
 
 /** Every whitespace run as one space. A run that is one already is passed over, which most are. */
 function spaced(text: string): string {
@@ -14,7 +14,7 @@ function spaced(text: string): string {
 }
 
 /** Case ignored, each character by itself: only sigma lower-cases by its place in a word. */
-function folded(text: string): string {
+export function folded(text: string): string {
   return text.toLowerCase().replaceAll('ς', 'σ');
 }
 
@@ -50,10 +50,7 @@ export function placesIn(body: string, texts: readonly string[]): readonly Place
   if (wanted.length === 0) return [];
 
   const places: Place[] = [];
-  for (const { heading, text } of [
-    { heading: undefined, text: openingOf(body) },
-    ...sectionsOf(body),
-  ]) {
+  for (const { heading, text } of partsOf(body)) {
     const shown = spaced(text);
     const compared = folded(shown);
     const here = wanted

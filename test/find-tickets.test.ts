@@ -230,6 +230,9 @@ describe('get_board narrowed by Status, kind and Triage role', () => {
       }),
       '.scratch/beta/issues/gap.md': named('No gist', { status: 'resolved', blocked_by: ['lost'] }),
       '.scratch/beta/issues/broken.md': '---\nfrontier: ticket\ntitle: [\n---\n',
+      // Notes beside Tickets are not counted; a file that looks like a Ticket is, wherever it stands.
+      '.scratch/beta/issues/README.md': '# Notes\n',
+      '.scratch/beta/issues/unmarked.md': '---\ntitle: Looks like one\nstatus: open\n---\n',
       '.scratch/stock/issues/01-a.md': '# Written without this server\n',
     });
     const text = await board({ status: ['open', 'claimed'] });
@@ -240,7 +243,7 @@ describe('get_board narrowed by Status, kind and Triage role', () => {
       '  blocked by a dropped Ticket, which never unblocks (1): beta.cache',
       '  takeable but triaged wontfix — somebody declined these (2): alpha.cache beta.cache',
       '  stale claim, held longer than 24h (1): beta.old (x) — flagged only, never released; ask the holder',
-      '  files no filter saw: 1 excluded, 1 unread; check_tracker says more',
+      '  files no filter saw: 1 excluded, 1 unmarked, 1 unread; check_tracker says more',
     ]);
     // Of the Efforts read alone, and nothing of a Ticket that is not shown.
     expect(await board({ effort: 'alpha', status: ['dropped'] })).not.toMatch(
@@ -298,6 +301,16 @@ describe('get_board narrowed by tags', () => {
         '> d  Tagged  build/open',
       ].join('\n'),
     );
+  });
+
+  it('folds case as a text search does', async () => {
+    const { board } = await connect({ '.scratch/alpha/issues/a.md': tagged('ΟΣ, ος') });
+    for (const tag of ['οσ', 'ος', 'ΟΣ']) {
+      // oxlint-disable-next-line no-await-in-loop -- three reads of one tree
+      expect(await board({ tags: [tag] }), tag).toMatch(/^1 Ticket {2}tags=\S+\n\nalpha:/);
+    }
+    // One tag in two spellings is named once.
+    expect(await board({ tags: ['x'] })).toMatch(/tags in use: ΟΣ$/);
   });
 
   it('requires every tag, beside every other filter', async () => {

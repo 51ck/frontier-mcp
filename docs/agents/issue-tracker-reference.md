@@ -183,14 +183,15 @@ the Destination:
 - `>`, `blocked_by=` and `blocks=` take the whole workspace into account, whatever you filter. The
   warnings about Edges, `wontfix` and stale claims cover only the Tickets shown.
 
-**When nothing is found**, the result helps you change the call. For `match` it gives the count of each
-text alone, and for a text with spaces how many Tickets hold its words apart. For a tag that no Ticket
-there carries, it names the tags in use.
+**When nothing is found**, the result helps you change the call. It gives the count of each text of `match`
+and `match_any` alone, under your filters that are not text, and for a text with spaces how many Tickets
+hold its words apart. For a tag that no Ticket there carries, it names the tags in use.
 
 Before you conclude that no Ticket exists, try other words in `match_any`. Maps and Specs need a separate
-read, with `edit_map` and `edit_spec`. If a line counts excluded or unread files, no filter saw those:
-`check_tracker` lists the excluded ones and the Efforts with unread ones. That line does not count files
-that look like Tickets but lack the marker: `list_efforts` shows them as `unmarked=N`.
+read, with `edit_map` and `edit_spec`. If a line counts files no filter saw, the Ticket may be one of them:
+`excluded` files are marked but not valid, `unmarked` ones look like Tickets but lack the marker, and
+`unread` ones are other Markdown in `issues/` of an Effort without a Ticket. `check_tracker` lists the
+first two and names the Efforts with unread ones.
 
 ### Names and references
 
@@ -480,7 +481,8 @@ links. Over several Efforts it is one line with the total; `list_efforts` puts e
 count beside it as `unread=N`, and `check_tracker` without `effort` names each with its count.
 FrontierMCP opens these files only to tell that they are not Tickets, and shows nothing of them but
 the number, so its answer about that Effort may be incomplete: read them directly. A `get_board` call with
-a filter or without `effort` counts them, and the excluded files, on one line for all the Efforts it read. Once the Effort
+a filter or without `effort` counts them, and the excluded and look-alike files, on one line for all the
+Efforts it read. Once the Effort
 holds a Ticket, whatever its Status, nothing is said of them. The contract below lists them under
 `ignored, no diagnostic` either way: the count is not a diagnostic.
 

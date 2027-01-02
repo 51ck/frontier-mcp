@@ -50,6 +50,8 @@ export interface BodySearch {
   /** As {@link StorageDriver.listEfforts} and {@link StorageDriver.listTickets} give them. */
   readonly efforts: readonly Effort[];
   readonly tickets: readonly TicketSummary[];
+  /** As {@link StorageDriver.workspaceWarnings} words them, but about this read and no cached one. */
+  readonly warnings: readonly string[];
   /** Keyed by the Tickets of {@link tickets}. One whose body holds none of the texts is left out. */
   readonly places: ReadonlyMap<TicketSummary, readonly Place[]>;
 }
@@ -175,8 +177,9 @@ export interface StorageDriver {
    * whitespace run one space, never across two sections. The summary fields
    * are the caller's to search.
    *
-   * Every body is read for the call and none is kept or returned. The Tickets
-   * come from the same read, so a title and a body are never of two moments.
+   * Every body is read for the call and none is kept or returned. The Efforts,
+   * the Tickets and the warnings come from the same read, so a title and a body
+   * are never of two moments, and a caller needs no other method beside this.
    *
    * Left out by a driver that cannot search, and then a call with a text is
    * refused rather than answered from the summary fields alone.

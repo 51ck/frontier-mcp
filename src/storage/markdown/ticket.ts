@@ -262,7 +262,12 @@ function found(value: unknown): string {
  * ever read, and a Ticket always has a fence.
  */
 export function ticketBody(contents: string): string {
-  return withoutOuterBlankLines(contents.slice(fenceBounds(contents)?.bodyStart ?? 0));
+  return withoutOuterBlankLines(belowFence(contents));
+}
+
+/** {@link ticketBody} with the blank lines around it, which a search takes for the spaces they are. */
+export function belowFence(contents: string): string {
+  return contents.slice(fenceBounds(contents)?.bodyStart ?? 0);
 }
 
 /**

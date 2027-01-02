@@ -32,4 +32,4 @@ The rules are the answer of `tag-filter-rules`, and the whole specification is t
 - A Ticket fits when it carries every tag given. A tag is compared whole with case ignored, and nothing is trimmed. The filter combines with `status`, `kind`, `triage`, `match` and `match_any` by AND, and reads no file: the tags are in the cached scan.
 - A tag that no Ticket of the Efforts read carries is named, followed by the tags in use there, most used first, ten and a count, or `no tag is in use`.
 - A blank tag and an empty list are refused at input.
-- The argument costs 28 tokens. The whole entry of `get_board` is 402 tokens with all six filters, 173 before them, pinned in `test/read-path-cost.test.ts`.
+- The argument costs 29 tokens. The whole entry of `get_board` is 402 tokens with all six filters, 173 before them, pinned in `test/read-path-cost.test.ts`.

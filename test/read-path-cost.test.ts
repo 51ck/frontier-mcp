@@ -417,8 +417,8 @@ describe('the cost of a text search', () => {
     expect(tokens(excerpts.join('\n'))).toBe(555);
     expect(tokens(read)).toBeCloseTo(14677, -2.5);
 
-    // Nothing found, which an agent may take for an answer. Measured: 36.
-    expect(tokens(await frontier.call('get_board', { match: ['zebra crossing'] }))).toBe(36);
+    // Nothing found, which an agent may take for an answer. Measured: 40.
+    expect(tokens(await frontier.call('get_board', { match: ['zebra crossing'] }))).toBe(40);
   });
 });
 

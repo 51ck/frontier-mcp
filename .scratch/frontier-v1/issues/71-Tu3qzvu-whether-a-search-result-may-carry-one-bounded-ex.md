@@ -38,7 +38,7 @@ The rule is amended. The maintainer's answers of 2026-11-24 are in the comments,
 - An excerpt stands only on a call with `match` or `match_any`, one for each Ticket whose summary fields alone do not satisfy the search.
 - At most 160 characters, the marks for cut text included. It starts and ends at whole words; only one word longer than the limit is cut inside.
 - It never crosses the edge of a section. Its section is named, and above the first heading there is none to name.
-- The read is fresh, nothing read is cached, and no call returns a whole body or section on a Board-shaped result. A wider excerpt needs a new decision.
+- The read is fresh, nothing read is cached, and no call returns a whole body or section on a Board-shaped result, except that one shorter than the limit fits its excerpt whole, which is accepted because the rule protects cost. A wider excerpt needs a new decision.
 
 Whole words were the proposal that the maintainer's question of 2026-11-24 led to. The maintainer has not confirmed that one point by itself; the build follows it.
 

@@ -35,7 +35,8 @@ export function assertNarrowed(slug: string | undefined, filters: Filters): void
 
 /** What the bodies are searched for: every text given, and the words {@link nothingFound} counts. */
 export function textsOf({ match = [], match_any: any = [] }: Filters): readonly string[] {
-  return [...new Set([...match, ...any, ...match.flatMap(wordsOf)])];
+  const given = [...match, ...any];
+  return [...new Set([...given, ...given.flatMap(wordsOf)])];
 }
 
 function wordsOf(text: string): readonly string[] {
@@ -111,7 +112,8 @@ export function renderFound(
   if (second.length > 0) {
     lines.push('', 'in the text:', ...grouped(second, hit => [...line(hit), ...excerptLine(hit)]));
   }
-  const left = found.filter(hit => !shown.includes(hit));
+  const isShown = new Set(shown);
+  const left = found.filter(hit => !isShown.has(hit));
   if (left.length > 0) lines.push(leftOut(left, effort, filters));
 
   appendWarnings(lines, [
@@ -181,28 +183,26 @@ function withoutOldWork(found: readonly Found[], limit: number): readonly Found[
 }
 
 /**
- * What a zero does not say by itself: which text of `match` is the one missing,
- * and whether a phrase fails only as a phrase. Counted among `tickets`, which
- * every other filter has let through.
+ * What a zero does not say by itself: which text is the one missing, and
+ * whether one with spaces fails only for them. Counted among `tickets`, which
+ * every filter that is not a text has let through.
  */
 function nothingFound(
   tickets: readonly TicketSummary[],
-  { match }: Filters,
+  { match = [], match_any: any = [] }: Filters,
   places: ReadonlyMap<TicketSummary, readonly Place[]>,
 ): string[] {
   const holding = (texts: readonly string[]) =>
     tickets.filter(
       ticket => textHit(ticket, { match: [...texts] }, places.get(ticket) ?? []).length,
     ).length;
-  const counts = match?.map(text => {
-    const words = wordsOf(text);
-    return (
+  const counts = [...new Set([...match, ...any])].map(
+    text =>
       `${quoted(text)} ${String(holding([text]))}` +
-      (words.length > 1 ? ` (its words apart ${String(holding(words))})` : '')
-    );
-  });
+      (/\s/.test(text) ? ` (its words apart ${String(holding(wordsOf(text)))})` : ''),
+  );
   return [
-    ...(counts === undefined ? [] : [`each alone, under the other filters: ${counts.join(', ')}`]),
+    `each text alone, under the filters that are not text: ${counts.join(', ')}`,
     'Maps and Specs were not searched.',
   ];
 }
@@ -271,12 +271,13 @@ function leftOut(left: readonly Found[], effort: Effort | undefined, filters: Fi
   );
 }
 
-/** What no filter could see: a file that should be a Ticket may be the one looked for. */
+/** What no filter could see: a file that is a Ticket to its author may be the one looked for. */
 function unseenFiles(efforts: readonly Effort[]): string[] {
   const sum = (count: (effort: Effort) => number) =>
     efforts.reduce((total, effort) => total + count(effort), 0);
   const counts = [
     [sum(({ diagnostics }) => filesWith(diagnostics, 'excluded')), 'excluded'],
+    [sum(({ diagnostics }) => filesWith(diagnostics, 'suggestion')), 'unmarked'],
     [sum(unreadIn), 'unread'],
   ] as const;
   const seen = counts.filter(([count]) => count > 0).map(([count, as]) => `${String(count)} ${as}`);

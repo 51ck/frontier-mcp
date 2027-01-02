@@ -504,10 +504,10 @@ exactly that, so the number is representative rather than an artifact. The volum
 this starts to matter is ~1000 Tickets, thirty times every Ticket in this repo put together and
 forty times its largest single Effort.
 
-**A text search costs a fresh walk and the matching: 21.78ms median / 25.11ms p95 at this repo's size on
-2027-01-02**, 212 Tickets and 1121KB, beside 12.82ms / 14.71ms for a cold scan of the same files, on the
-machine above at a core index of 7ms. On its efficiency cores (`taskpolicy -b`, index 58ms) it is 163.22ms /
-197.79ms beside 109.59ms / 154.13ms. At 1000 synthesized Tickets, 3213KB, it is 75.78ms, and 525.68ms on
+**A text search costs a fresh walk and the matching: 22.86ms median / 25.66ms p95 at this repo's size on
+2027-01-02**, 212 Tickets and 1129KB, beside 13.21ms / 14.87ms for a cold scan of the same files, on the
+machine above at a core index of 7ms. On its efficiency cores (`taskpolicy -b`, index 57ms) it is 139.65ms /
+248.66ms beside 79.98ms / 160.94ms. At 1000 synthesized Tickets, 3213KB, it is 80.65ms, and 565.18ms on
 the efficiency cores. Measured is the real driver's `searchBodies` alone, with no rendering, for four words
 of which 171 of the 212 bodies hold one: `pnpm run bench:scan --group=search`, n=30. It walks rather than
 reading the bodies alone, because the Tickets and their text must be of one moment.
@@ -574,14 +574,15 @@ Rendering rules that are load-bearing, not cosmetic:
   - **A search result may carry one excerpt** (`frontier-v1.Tu3qzvu`): only on a call that searches
     text, one for each Ticket that needed its body to hit, at most 160 characters of whole words, never
     across the edge of a section. It comes from a fresh read through the driver's own search method, and
-    nothing read is cached. No call returns a whole body or section on a Board-shaped result; a wider
+    nothing read is cached. No call returns a whole body or section on a Board-shaped result, except that
+    one shorter than the limit fits its excerpt whole, accepted because the rule protects cost; a wider
     excerpt is a new decision. An excerpt is `placesIn` of `src/text-match.ts`: a word is cut inside only
     when it does not fit by itself, the `…` marks and the escapes of a control character count, and the
     heading is left out of an excerpt from below it, since the line names the section.
 - **`get_board` narrowed by a filter reads every Effort** (`frontier-v1.Tik4z0t`; the specification is the
   answer of `frontier-search.search-capabilities`). `status` is a list, any of which fits; `kind` and
   `triage` are one value; `tags` is a list, every one of which the Ticket carries, compared whole with case
-  ignored and nothing trimmed; different arguments combine with AND. `takeable` is a filter value, exactly what
+  folded as a text search folds it and nothing trimmed; different arguments combine with AND. `takeable` is a filter value, exactly what
   a Board marks `>`, and never a Status: it is in the input schema and in `src/tools/find-tickets.ts`, and
   reaches neither the domain type nor a file. `effort` alone is the plain Board, byte-identical to the one
   before filters, pinned in `test/find-tickets.test.ts`. Neither `effort` nor a filter is refused, naming
@@ -596,8 +597,9 @@ Rendering rules that are load-bearing, not cosmetic:
   - The Frontier, `blocks=` and the warnings are computed over the whole workspace before anything is
     filtered. Kept are the workspace's own warnings and those about the Tickets shown: dangling Edges,
     dropped blockers, `wontfix`, stale claims. They name a Ticket as a call takes it (`Names.addressOf`),
-    since two Efforts may share a bare name. `files no filter saw` counts the excluded files of the Efforts
-    read, and the unread ones by the rule of the unread line. Nothing found is a zero count, not an error.
+    since two Efforts may share a bare name. `files no filter saw` counts, of the Efforts
+    read, the excluded files, the look-alikes as `unmarked`, since one can hold the text while the search
+    says zero, and the unread ones by the rule of the unread line. Nothing found is a zero count, not an error.
   - A tag no Ticket of the Efforts read carries is named, with the tags in use there, most used first, ten
     and a count (`frontier-search.filter-by-tag`), since an agent can only guess which tags exist.
   - The one takeable Ticket of three Efforts costs 31 tokens against 1,164 for the three Boards. The
@@ -607,7 +609,7 @@ Rendering rules that are load-bearing, not cosmetic:
   text of `match` occurs in the Ticket, and at least one of `match_any`. The rule is `src/text-match.ts`,
   above the seam, so that a driver asks the same question: a substring, case folded character by character,
   each whitespace run one space on both sides; no regex, fuzzy match or ranking. A space at the end of a
-  text belongs to it.
+  text belongs to it, and the line break or blank lines ending a section or the body satisfy it.
   - Looked up in what a Board line opens with (the id, or the bare name of a Ticket without one, never
     `<effort>.<name>` nor the filename of a Ticket with an id), the title, `answer_gist`, `dropped_reason`,
     and always the body, comments and code included: most of what was looked for here stands in bodies
@@ -621,12 +623,13 @@ Rendering rules that are load-bearing, not cosmetic:
     then Board order; what is shown stands in Board order. One line counts the rest.
   - **The body search crosses the seam as `StorageDriver.searchBodies`**, which is optional, as the package
     exports the interface: a driver without it refuses a call with a text and is never answered from the
-    summary fields alone. It returns places, never a body, and the Efforts and Tickets of the same walk,
-    which the whole result is built from. So each file is opened once, a title and a body are of one
-    moment, and a file another process changed just before the call is found as it is; only the
-    workspace's own warnings come from the cached scan. Nothing read is kept.
-  - With nothing found, each text of `match` has its own count among the Tickets every argument but
-    `match` and `match_any` lets through, a phrase also the count of its words apart, and one line says
+    summary fields alone. It returns places, never a body, the Efforts and Tickets of the same walk,
+    and the workspace's warnings about that walk, which the whole result is built from: a call with a text
+    asks the driver for nothing else. So each file is opened once, in a workspace not scanned before too, a
+    title and a body are of one moment, and a duplicate or a linked Effort made just before the call is
+    shown with the warning that explains it. Nothing read is kept.
+  - With nothing found, each text of `match` and `match_any` alike has its own count among the Tickets that
+    every other argument lets through, one with spaces also the count of its words apart, and one line says
     that Maps and Specs were not searched.
 - **A write names the workspace it resolved; a read does not** ([T11](./.scratch/frontier-v1/issues/11-T11-should-a-mutating-call-report-the-workspace-it-r.md)).
   A Ticket's name is unique within a repository, not across repositories, so `T10 updated` is as plausible
