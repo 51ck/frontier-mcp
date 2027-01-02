@@ -1,6 +1,6 @@
 # Issue tracker — FrontierMCP and file fallback
 
-Tracker doc revision 37. To check a vendored copy of this text, compare this number with the one in
+Tracker doc revision 38. To check a vendored copy of this text, compare this number with the one in
 the `frontier://tracker-doc` resource of the server you run; a lower number, or no revision line, is
 stale. The short `issue-tracker.md` a session opens has no revision line and is not a copy of this.
 
@@ -71,7 +71,7 @@ takes keys of your choosing.
 | Tool | Use when |
 | --- | --- |
 | `list_efforts` | Orient — list Efforts with Ticket counts, header doc kinds, and Frontier size; `excluded=N` and `unmarked=N` when an Effort holds files that are not Tickets, and `unread=N` only while it holds no Ticket at all (see [Diagnostics](#diagnostics)). Below them, the unfinished Tickets of every Effort: up to 40 as their Board lines, `>` on the takeable ones; more than 40 as their number and the first ten takeable ones. A repository with no `.scratch/` at all gets `no tracker here`, the marker that located the root, and a `start one` line to copy; an empty `.scratch/` still reads `(no efforts)`. The `root:` line ends with the server version (see [Workspace](#workspace)). |
-| `get_board` | See the whole Effort cheaply — Destination, one summary line per Ticket, Frontier marked. The line of an `open` or `claimed` Ticket shows in `blocked_by=` only the Edges that still hold it, here and in `list_efforts`; `get_tickets` shows every Edge. Never returns bodies. |
+| `get_board` | See the whole Effort cheaply — Destination, one summary line per Ticket, Frontier marked. The line of an `open` or `claimed` Ticket shows in `blocked_by=` only the Edges that still hold it, here and in `list_efforts`; `get_tickets` shows every Edge. With filters or a text, finds Tickets in one Effort or in all (see [Finding Tickets](#finding-tickets)). Never returns bodies. |
 | `get_tickets` | Fetch full bodies for specific Tickets, by name or id, after the Board tells you which matter. The header's `blocks=` lists the Tickets naming it in `blocked_by`. `sections` (e.g. `["Acceptance criteria"]`) returns only the `##` sections with those headings, case ignored, under the same header; a Ticket lacking one says `no section: ## <name>`. Text above the first heading is left out, and `Unimported frontmatter` is kept only when named. Given the name of an excluded file, returns its diagnostics. |
 | `create_tickets` | Publish a breakdown in one call. You give each Ticket its `name`, and optionally `tags` and `extra` keys; Edges may name a sibling from the same call. All are written or none. |
 | `update_ticket` | Claim, resolve, drop, reopen, release, set title/kind/type, set triage, replace Edges or add and remove some (`add_blocked_by`, `remove_blocked_by`), replace tags, comment, `edit_text` to correct a passage of the text, `add_criteria` to append unticked acceptance criteria, tick them, set `extra` keys, or `drop_keys` to delete Unimported frontmatter keys. One Ticket per call. |
@@ -85,7 +85,8 @@ takes keys of your choosing.
    or `triage=ready-for-human`. Where two Efforts show the same name, claim it in full: the group's
    slug, a dot and the name.
 2. `get_board` on an Effort — for what was done or decided, for its warnings, or when `list_efforts`
-   says that more than 40 Tickets are unfinished.
+   says that more than 40 Tickets are unfinished. Without an Effort, to find Tickets by Status, Triage
+   role, tag or text (see [Finding Tickets](#finding-tickets)).
 3. `get_tickets` only to read a Ticket you are not about to claim: step 4 returns the text of the one
    you claim.
 4. `update_ticket` with `claim` before starting work, `by` naming this session alone (see
@@ -102,6 +103,7 @@ takes keys of your choosing.
 | publish to the issue tracker | `create_tickets` |
 | fetch the relevant ticket | `get_tickets` |
 | what can I work on / frontier | `list_efforts` |
+| find Tickets by Status, Triage role, tag or text; check for a duplicate | `get_board` with filters (see [Finding Tickets](#finding-tickets)) |
 | claim before work | `update_ticket` with `claim` |
 | resolve with an answer | `update_ticket` with `resolve` |
 | correct what a Ticket says | `update_ticket` with `edit_text` (see [Correcting the text](#correcting-the-text)) |
@@ -110,6 +112,80 @@ takes keys of your choosing.
 | release a stale claim | `update_ticket` with `{ release: true }` |
 | edit the Map | `edit_map` |
 | publish, write or read a Spec | `edit_spec`. A Spec has no label and no status. Write neither, even where a skill asks for `ready-for-agent` |
+
+### Finding Tickets
+
+`get_board` also filters Tickets and searches their text, in one Effort or in all of them. Versions 4.5
+and older take only `effort`, which they require, and `root`.
+
+| Argument | Value | A Ticket fits when |
+| --- | --- | --- |
+| `effort` | one slug | it is in that Effort. Left out, every Effort in the workspace is read |
+| `status` | list of `open`, `claimed`, `resolved`, `dropped`, `takeable` | one of them applies to it |
+| `kind` | `build` or `decision` | it has that kind |
+| `triage` | one Triage role | it has that role |
+| `tags` | list of tags | it carries every one, each compared whole, case ignored |
+| `match` | list of texts | every one occurs in it |
+| `match_any` | list of texts | at least one occurs in it |
+
+- A Ticket must fit every argument you pass, `match` and `match_any` together included.
+- `takeable` selects what a Board marks `>`. It is not a Status: no file holds it and no write takes it.
+- Write a list even for one value: `status: ["open"]`. A bare string, an empty list and a blank entry are
+  refused.
+- `effort` alone returns the whole Board. A call with neither `effort` nor a filter is refused.
+
+What an agent can start now. Change `triage` for another role:
+
+```
+get_board { status: ["takeable"], triage: "ready-for-agent" }
+```
+
+Whether a Ticket for a problem exists already, in any Status. You do not know which words its author
+used, so give several in `match_any`; `match` would ask for all of them in one Ticket:
+
+```
+get_board { match_any: ["orphan", "zombie", "still running", "disconnect"] }
+```
+
+Unfinished Tickets with a tag:
+
+```
+get_board { status: ["open", "claimed"], tags: ["hotfix"] }
+```
+
+**What a text matches.** The exact characters, case ignored, also inside a word: `claim` finds `reclaimed`.
+Spaces count, so `token cache` finds only the two words in that order. Any run of spaces and line breaks
+counts as one space. There are no wildcards, regular expressions, similar spellings or ranking.
+
+- Searched: the id or name, `title`, `answer_gist`, `dropped_reason` and the whole body, with its comments
+  and code. The body is read from disk on every call.
+- One text may be in the title and another in the body. A single text must stand whole in one field or in
+  one section of the body.
+- Not searched: tags, which have their own argument, other frontmatter keys, Maps, Specs, and files that
+  are not Tickets.
+
+**What comes back.** A call with a filter or without `effort` returns Board lines grouped by Effort, without
+the Destination:
+
+- First the exact number of Tickets found and the filters used. With a text it also says how many were
+  found without their body and how many needed it.
+- The line of an `open` or `claimed` Ticket also has `blocks=`: the unfinished Tickets it blocks, up to ten
+  and then a count. A whole Board and `list_efforts` do not show it.
+- With a text, Tickets that needed their body come second, under `in the text:`. Each has one line below it
+  with the section and an excerpt of at most 160 characters. Read the rest with `get_tickets`.
+- A search by text shows at most 20 Tickets. Without a text, all unfinished ones are shown, and `resolved`
+  and `dropped` ones stop at 20 when `effort` is left out. One line then gives the exact number left out.
+  There is no next page: add a filter.
+- `>`, `blocked_by=` and `blocks=` take the whole workspace into account, whatever you filter. The Ticket
+  warnings are only those of the Tickets shown.
+
+**When nothing is found**, the result helps you change the call. For `match` it gives the count of each
+text alone, and for a text with spaces how many Tickets hold its words apart. For a tag that no Ticket
+there carries, it names the tags in use.
+
+Before you conclude that no Ticket exists, try other words in `match_any`. Maps and Specs need a separate
+read, with `edit_map` and `edit_spec`. If a line counts excluded or unread files, no filter saw those:
+`check_tracker` lists the excluded ones and the Efforts with unread ones.
 
 ### Names and references
 
@@ -216,7 +292,8 @@ one. Each tag is kept exactly as given — no case folding, trimming or deduplic
 non-string tag is refused. `get_tickets` shows them in its header line as `tags=a,b`, quoting a tag
 that holds a comma, whitespace, a quote, a control character or a line separator as a JSON string,
 in which no control character or line separator is left raw. Tags never change Status, Edges or what is takeable. A
-Board line does not show them: showing and filtering by tag is left to the `frontier-search` Effort.
+Board line does not show them. `get_board` `tags` finds the Tickets that carry them (see
+[Finding Tickets](#finding-tickets)).
 
 Writes carry the `revision` from the last read; a mismatch is refused, never retried over the
 caller's edit.
@@ -397,7 +474,8 @@ unmarked `.md` files in its `issues/` on one `unread` line: regular files the se
 links. Over several Efforts it is one line with the total; `list_efforts` puts each Effort's own
 count beside it as `unread=N`, and `check_tracker` without `effort` names each with its count.
 FrontierMCP opens these files only to tell that they are not Tickets, and shows nothing of them but
-the number, so its answer about that Effort may be incomplete: read them directly. Once the Effort
+the number, so its answer about that Effort may be incomplete: read them directly. A `get_board` call with
+a filter or without `effort` counts them, and the excluded files, on one line for all the Efforts it read. Once the Effort
 holds a Ticket, whatever its Status, nothing is said of them. The contract below lists them under
 `ignored, no diagnostic` either way: the count is not a diagnostic.
 

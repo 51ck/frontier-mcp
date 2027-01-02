@@ -24,9 +24,15 @@ A suggestion earns its place when it would move at least one goal for the next a
    awkwardness.
 2. **Name the goal.** Tag the capture with `usable`, `effective`, `fast`, and/or `token-effective`.
    Done when at least one goal is named.
-3. **Scan before filing.** `get_board` on `frontier-v1` (and `get_tickets` on near matches) for an
-   open Ticket that already covers this friction.
-   Done when you either have a matching Ticket or know none exists.
+3. **Scan before filing.** Look for a Ticket that already covers this friction, in every Effort.
+   - Unfinished Tickets: `get_board { status: ["open", "claimed"] }`. Judge by the titles, and read near
+     matches with `get_tickets`.
+   - If none matches, closed ones: `get_board { status: ["resolved", "dropped"], match_any: [...] }` with
+     several short phrasings of the friction. It searches the bodies too. If one covers it, comment
+     on it, or `reopen` it when it was resolved and the friction is still there.
+   - Versions 4.5 and older refuse these calls. There, read the Board of each Effort that could hold it.
+
+   Done when you either have a matching Ticket or both calls showed none.
 4. **Land the signal.**
    - Match found → append a comment with your capture (tool, args, expectation, result, goal tags).
    - No match → `create_tickets` on `frontier-v1`: a `name` for what it covers, `kind: build`,
